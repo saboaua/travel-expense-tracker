@@ -35,6 +35,18 @@ type Added = { product_key: string; product_name: string; size_label: string | n
  * found from the phone's position, used once and never sent or saved; the full list of shops only opens when searched.
  */
 export function AddShelfPrice() {
+  // The photo input lives out here, on every step, so the camera can open right when the shop is confirmed (from Scan > Shelf price labels)
+  const fileRef = useRef<HTMLInputElement>(null);
+  const onFile = useRef<(f: File | undefined) => void>(() => {});
+  return (
+    <>
+      <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" data-testid="shelf-file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; onFile.current(f); }} />
+      <AddShelfPriceBody fileRef={fileRef} onFile={onFile} />
+    </>
+  );
+}
+
+function AddShelfPriceBody({ fileRef, onFile }: { fileRef: React.RefObject<HTMLInputElement | null>; onFile: React.MutableRefObject<(f: File | undefined) => void> }) {
   const online = useOnline();
   const cn = useCountry();
   const country = cn.country;
@@ -59,7 +71,6 @@ export function AddShelfPrice() {
   const [added, setAdded] = useState<Added[]>([]);
   const [saved, setSaved] = useState(false);
   const lastKey = useRef<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const [scanning, setScanning] = useState(false);
   const [scanFail, setScanFail] = useState<Extract<ShelfScanOutcome, { ok: false }> | null>(null);
   const [scanned, setScanned] = useState<{ cur: string | null; basic: boolean } | null>(null); // filled from a photo: ask the shopper to check
@@ -69,6 +80,14 @@ export function AddShelfPrice() {
   const [closer, setCloser] = useState(false);
 
   const currency = currencyOfCountry(country) ?? "AWG";
+
+  // Opened from Scan > Shelf price labels: the camera opens as soon as the shop is confirmed (a tap, so the browser allows it)
+  const autoScan = useRef(false);
+  useEffect(() => { autoScan.current = new URLSearchParams(window.location.search).get("scan") === "1"; }, []);
+  const pick = (s: Shop) => {
+    setShop(s);
+    if (autoScan.current) { autoScan.current = false; fileRef.current?.click(); }
+  };
 
   useEffect(() => {
     (async () => {
@@ -207,6 +226,7 @@ export function AddShelfPrice() {
     if (stop) setErr(stop);
     else if (left.some((r) => r.check)) setErr("Some prices are far from what others reported. Look at those tags. Tap Add again to keep them.");
   };
+  onFile.current = (f) => { void onPhoto(f); };
   const dropPhoto = () => { setPhoto((old) => { if (old) URL.revokeObjectURL(old); return null; }); setScanFail(null); setScanned(null); };
 
   const undo = async () => {
@@ -263,7 +283,7 @@ export function AddShelfPrice() {
         {!choosing && here && (
           <div className="mt-4 rounded-2xl border-2 border-emerald-600 bg-card p-4" data-testid="shelf-here">
             <div className="flex items-center gap-3"><MapPin className="h-6 w-6 shrink-0 text-emerald-600" aria-hidden="true" /><div className="min-w-0 flex-1"><p className="text-[12.5px] text-muted-foreground">You are at</p><p className="truncate text-lg font-extrabold">{here.name}</p><p className="text-[12.5px] text-muted-foreground">{distanceLabel(here.km)} from you</p></div></div>
-            <Button type="button" onClick={() => setShop(here)} className="mt-3 h-12 w-full text-base" data-testid="shelf-here-yes">Yes, add prices here</Button>
+            <Button type="button" onClick={() => pick(here)} className="mt-3 h-12 w-full text-base" data-testid="shelf-here-yes">Yes, add prices here</Button>
             <button type="button" onClick={() => setChoosing(true)} className="flex min-h-11 w-full items-center justify-center text-sm font-bold text-primary" data-testid="shelf-not-here">Not here? Choose another shop</button>
           </div>
         )}
@@ -279,7 +299,7 @@ export function AddShelfPrice() {
               <div className="rounded-2xl border bg-card px-4 py-1" data-testid="shelf-near">
                 <p className="pt-3 text-[13px] font-bold text-muted-foreground">The {near.length} closest to you</p>
                 {near.map((s) => (
-                  <button key={s.id} type="button" onClick={() => setShop(s)} className="flex min-h-14 w-full items-center gap-3 border-t text-left first:border-t-0">
+                  <button key={s.id} type="button" onClick={() => pick(s)} className="flex min-h-14 w-full items-center gap-3 border-t text-left first:border-t-0">
                     <span className="min-w-0 flex-1 truncate text-[15px] font-bold">{s.name}</span><span className="text-[13px] text-muted-foreground">{distanceLabel(s.km)}</span>
                   </button>
                 ))}
@@ -289,7 +309,7 @@ export function AddShelfPrice() {
             <div className="flex items-center gap-2 rounded-2xl border bg-card px-3.5"><Search className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" /><Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search another shop" aria-label="Search another shop" className="h-12 border-0 px-0 shadow-none focus-visible:ring-0" data-testid="shelf-find" /></div>
             {found.length > 0 && (
               <div className="rounded-2xl border bg-card px-4 py-1" data-testid="shelf-found">
-                {found.map((s) => <button key={s.id} type="button" onClick={() => setShop(s)} className="flex min-h-12 w-full items-center border-t text-left text-[15px] font-semibold first:border-t-0">{s.name}</button>)}
+                {found.map((s) => <button key={s.id} type="button" onClick={() => pick(s)} className="flex min-h-12 w-full items-center border-t text-left text-[15px] font-semibold first:border-t-0">{s.name}</button>)}
               </div>
             )}
             <p className="text-[13px] text-muted-foreground">The full list of shops only opens when you search.</p>
@@ -312,7 +332,6 @@ export function AddShelfPrice() {
         <div className="mt-4 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200" data-testid="shelf-saved"><Check className="h-5 w-5 shrink-0" aria-hidden="true" />{savedCount > 1 ? `${savedCount} prices saved. Thank you, other shoppers will see them.` : "Price saved. Thank you, other shoppers will see it."}</div>
       )}
 
-      <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" data-testid="shelf-file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void onPhoto(f); }} />
       {!photo && (
         <>
           <button type="button" onClick={() => fileRef.current?.click()} className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-400 bg-card text-[15px] font-bold text-primary" data-testid="shelf-scan"><Camera className="h-5 w-5" aria-hidden="true" />Scan the shelf labels</button>

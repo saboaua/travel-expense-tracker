@@ -4772,6 +4772,16 @@ try {
       await page.getByTestId("shelf-rows-clear").click();
       await page.getByTestId("shelf-scan").waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll");
+      // Scan > Shelf price labels: confirm the shop and the camera opens by itself
+      await page.goto(`${BASE}/`);
+      await page.getByTestId("scan-more").click();
+      await page.getByTestId("scan-mode-labels").waitFor();
+      assert(/Shelf price labels/.test(await page.getByTestId("scan-mode-sheet").innerText()) && /only read, never kept/.test(await page.getByTestId("scan-mode-sheet").innerText()), "the Scan menu offers shelf price labels and says the photo is not kept");
+      await page.getByTestId("scan-mode-labels").click();
+      await page.waitForURL((u) => u.pathname === "/personal/groceries/price-check" && u.searchParams.get("scan") === "1");
+      await page.getByTestId("shelf-here").waitFor();
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 10000 }), page.getByTestId("shelf-here-yes").click()]);
+      assert(!!chooser, "confirming the shop opens the camera");
     } finally {
       await ctx.close();
       me().share_prices = false;

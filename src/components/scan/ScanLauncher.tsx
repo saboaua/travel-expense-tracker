@@ -167,7 +167,7 @@ export function ScanLauncher({ options: baseOptions, home, showNewTrip }: { opti
       <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handle("scan", e)} />
       <input ref={gallery} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => handle("upload", e)} />
 
-      {mode === "menu" && <ScanModeSheet onClose={() => setMode(null)} onScan={() => { setMode(null); camera.current?.click(); }} onLong={() => setMode("long")} />}
+      {mode === "menu" && <ScanModeSheet onClose={() => setMode(null)} onScan={() => { setMode(null); camera.current?.click(); }} onLong={() => setMode("long")} onLabels={personal ? () => { setMode(null); router.push("/personal/groceries/price-check?scan=1"); } : undefined} />}
       {mode === "long" && <LongReceiptFlow onCancel={() => setMode(null)} onDone={longDone} />}
 
       {pending && (
