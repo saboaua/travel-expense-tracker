@@ -1,8 +1,8 @@
 import { isMissingColumn } from "@/lib/columns";
 /** What the Free plan allows and what only Pro has. The admin sets every number and switch; nothing here removes what people already saved. */
 
-export type LimitKey = "ai_scans" | "documents" | "bills_email" | "telegram_save" | "telegram_summary" | "doc_reminders" | "card_sharing" | "trip_papers" | "projects" | "trip_reports" | "orders_email" | "household" | "price_watches";
-export const LIMIT_KEYS: LimitKey[] = ["ai_scans", "documents", "bills_email", "telegram_save", "telegram_summary", "doc_reminders", "card_sharing", "trip_papers", "projects", "trip_reports", "orders_email", "household", "price_watches"];
+export type LimitKey = "ai_scans" | "documents" | "bills_email" | "telegram_save" | "telegram_summary" | "doc_reminders" | "card_sharing" | "trip_papers" | "projects" | "trip_reports" | "orders_email" | "household" | "telegram_ask" | "price_watches";
+export const LIMIT_KEYS: LimitKey[] = ["ai_scans", "documents", "bills_email", "telegram_save", "telegram_summary", "doc_reminders", "card_sharing", "trip_papers", "projects", "trip_reports", "orders_email", "household", "telegram_ask", "price_watches"];
 export type Limits = {
   /** The day each limit begins. Empty: that limit is off and everything works as before. */
   starts: Record<LimitKey, string | null>;
@@ -18,16 +18,18 @@ export type Limits = {
   /** Products watched for a price drop. */
   free_price_watches: number;
   pro_price_watches: number;
+  /** Questions a Pro person can ask the Telegram bot in a day */
+  pro_telegram_questions: number;
 };
-export type ProFeature = "bills_email" | "telegram_save" | "telegram_summary" | "doc_reminders" | "trip_reports" | "orders_email" | "household";
+export type ProFeature = "bills_email" | "telegram_save" | "telegram_summary" | "doc_reminders" | "trip_reports" | "orders_email" | "household" | "telegram_ask";
 
 const NO_STARTS = Object.fromEntries(LIMIT_KEYS.map((k) => [k, null])) as Record<LimitKey, string | null>;
 /** Business projects are limited from the start (2 active on Free); the admin can switch it off or move the day. */
-export const DEFAULT_LIMITS: Limits = { starts: { ...NO_STARTS, projects: "2026-01-01", orders_email: "2026-01-01", household: "2026-01-01", price_watches: "2026-01-01" }, free_ai_scans: 10, free_documents: 2, pro_documents: 100, free_shared_cards: 1, free_trip_papers: 3, pro_trip_papers: 50, free_projects: 2, pro_projects: 50, free_price_watches: 3, pro_price_watches: 30 };
+export const DEFAULT_LIMITS: Limits = { starts: { ...NO_STARTS, projects: "2026-01-01", orders_email: "2026-01-01", household: "2026-01-01", telegram_ask: "2026-01-01", price_watches: "2026-01-01" }, free_ai_scans: 10, free_documents: 2, pro_documents: 100, free_shared_cards: 1, free_trip_papers: 3, pro_trip_papers: 50, free_projects: 2, pro_projects: 50, free_price_watches: 3, pro_price_watches: 30, pro_telegram_questions: 30 };
 export const startCol = (k: LimitKey) => `starts_${k}`;
-export const LIMITS_COLS = [...LIMIT_KEYS.map(startCol), "free_ai_scans", "free_documents", "pro_documents", "free_shared_cards", "free_trip_papers", "pro_trip_papers", "free_projects", "pro_projects", "free_price_watches", "pro_price_watches"].join(", ");
-export const LIMIT_LABEL: Record<LimitKey, string> = { ai_scans: "AI receipt scans", documents: "Documents", bills_email: "Bills by email", telegram_save: "Saving by chat on Telegram", telegram_summary: "Telegram summaries", doc_reminders: "Document expiry reminders", card_sharing: "Sharing loyalty cards", trip_papers: "Trip papers", projects: "Business projects", trip_reports: "Business trip reports", orders_email: "Online orders by email", household: "Household sharing", price_watches: "Price watches" };
-export const FEATURE_LABEL: Record<ProFeature, string> = { bills_email: LIMIT_LABEL.bills_email, telegram_save: LIMIT_LABEL.telegram_save, telegram_summary: LIMIT_LABEL.telegram_summary, doc_reminders: LIMIT_LABEL.doc_reminders, trip_reports: LIMIT_LABEL.trip_reports, orders_email: LIMIT_LABEL.orders_email, household: LIMIT_LABEL.household };
+export const LIMITS_COLS = [...LIMIT_KEYS.map(startCol), "free_ai_scans", "free_documents", "pro_documents", "free_shared_cards", "free_trip_papers", "pro_trip_papers", "free_projects", "pro_projects", "free_price_watches", "pro_price_watches", "pro_telegram_questions"].join(", ");
+export const LIMIT_LABEL: Record<LimitKey, string> = { ai_scans: "AI receipt scans", documents: "Documents", bills_email: "Bills by email", telegram_save: "Saving by chat on Telegram", telegram_summary: "Telegram summaries", doc_reminders: "Document expiry reminders", card_sharing: "Sharing loyalty cards", trip_papers: "Trip papers", projects: "Business projects", trip_reports: "Business trip reports", orders_email: "Online orders by email", household: "Household sharing", telegram_ask: "Ask the Telegram bot", price_watches: "Price watches" };
+export const FEATURE_LABEL: Record<ProFeature, string> = { bills_email: LIMIT_LABEL.bills_email, telegram_save: LIMIT_LABEL.telegram_save, telegram_summary: LIMIT_LABEL.telegram_summary, doc_reminders: LIMIT_LABEL.doc_reminders, trip_reports: LIMIT_LABEL.trip_reports, orders_email: LIMIT_LABEL.orders_email, household: LIMIT_LABEL.household, telegram_ask: LIMIT_LABEL.telegram_ask };
 
 /** Who is asking: Pro and admins have everything the Free limits would hold back. */
 export type Who = { pro: boolean; admin: boolean };
@@ -42,12 +44,12 @@ export function readLimits(row: Record<string, unknown> | null | undefined): Lim
   const D = DEFAULT_LIMITS;
   const starts = { ...NO_STARTS };
   for (const k of LIMIT_KEYS) { const c = startCol(k); starts[k] = !(c in r) ? D.starts[k] : isIso(r[c]) ? (r[c] as string) : null; }
-  return { starts, free_ai_scans: n(r.free_ai_scans, D.free_ai_scans), free_documents: n(r.free_documents, D.free_documents), pro_documents: n(r.pro_documents, D.pro_documents), free_shared_cards: n(r.free_shared_cards, D.free_shared_cards), free_trip_papers: n(r.free_trip_papers, D.free_trip_papers), pro_trip_papers: n(r.pro_trip_papers, D.pro_trip_papers), free_projects: n(r.free_projects, D.free_projects), pro_projects: n(r.pro_projects, D.pro_projects), free_price_watches: n(r.free_price_watches, D.free_price_watches), pro_price_watches: n(r.pro_price_watches, D.pro_price_watches) };
+  return { starts, free_ai_scans: n(r.free_ai_scans, D.free_ai_scans), free_documents: n(r.free_documents, D.free_documents), pro_documents: n(r.pro_documents, D.pro_documents), free_shared_cards: n(r.free_shared_cards, D.free_shared_cards), free_trip_papers: n(r.free_trip_papers, D.free_trip_papers), pro_trip_papers: n(r.pro_trip_papers, D.pro_trip_papers), free_projects: n(r.free_projects, D.free_projects), pro_projects: n(r.pro_projects, D.pro_projects), free_price_watches: n(r.free_price_watches, D.free_price_watches), pro_price_watches: n(r.pro_price_watches, D.pro_price_watches), pro_telegram_questions: n(r.pro_telegram_questions, D.pro_telegram_questions) };
 }
 
 /** What goes into the table: the start columns and the numbers. */
 export function limitsRow(l: Limits): Record<string, unknown> {
-  const out: Record<string, unknown> = { free_ai_scans: l.free_ai_scans, free_documents: l.free_documents, pro_documents: l.pro_documents, free_shared_cards: l.free_shared_cards, free_trip_papers: l.free_trip_papers, pro_trip_papers: l.pro_trip_papers, free_projects: l.free_projects, pro_projects: l.pro_projects, free_price_watches: l.free_price_watches, pro_price_watches: l.pro_price_watches };
+  const out: Record<string, unknown> = { free_ai_scans: l.free_ai_scans, free_documents: l.free_documents, pro_documents: l.pro_documents, free_shared_cards: l.free_shared_cards, free_trip_papers: l.free_trip_papers, pro_trip_papers: l.pro_trip_papers, free_projects: l.free_projects, pro_projects: l.pro_projects, free_price_watches: l.free_price_watches, pro_price_watches: l.pro_price_watches, pro_telegram_questions: l.pro_telegram_questions };
   for (const k of LIMIT_KEYS) out[startCol(k)] = l.starts[k];
   return out;
 }
@@ -91,6 +93,7 @@ export function parseLimits(body: Record<string, unknown>): { ok: true; value: L
   const scans = whole(body.free_ai_scans, 0, 1000), free = whole(body.free_documents, 0, 1000), pro = whole(body.pro_documents, 1, 10000);
   const shared = whole(body.free_shared_cards, 0, 1000), pfree = whole(body.free_trip_papers, 0, 1000), ppro = whole(body.pro_trip_papers, 1, 10000);
   const jfree = whole(body.free_projects ?? DEFAULT_LIMITS.free_projects, 0, 1000), jpro = whole(body.pro_projects ?? DEFAULT_LIMITS.pro_projects, 1, 10000);
+  const qpro = whole(body.pro_telegram_questions ?? DEFAULT_LIMITS.pro_telegram_questions, 1, 1000);
   const wfree = whole(body.free_price_watches ?? DEFAULT_LIMITS.free_price_watches, 0, 1000), wpro = whole(body.pro_price_watches ?? DEFAULT_LIMITS.pro_price_watches, 1, 10000);
   if (scans == null) return { ok: false, error: "AI scans for Free must be a whole number from 0 to 1000." };
   if (free == null) return { ok: false, error: "Documents on Free must be a whole number from 0 to 1000." };
@@ -106,7 +109,8 @@ export function parseLimits(body: Record<string, unknown>): { ok: true; value: L
   if (wfree == null) return { ok: false, error: "Price watches on Free must be a whole number from 0 to 1000." };
   if (wpro == null) return { ok: false, error: "Price watches on Pro must be a whole number from 1 to 10000." };
   if (wpro < wfree) return { ok: false, error: "Pro must hold at least as many price watches as Free." };
-  return { ok: true, value: { starts, free_ai_scans: scans, free_documents: free, pro_documents: pro, free_shared_cards: shared, free_trip_papers: pfree, pro_trip_papers: ppro, free_projects: jfree, pro_projects: jpro, free_price_watches: wfree, pro_price_watches: wpro } };
+  if (qpro == null) return { ok: false, error: "Telegram questions a day must be a whole number from 1 to 1000." };
+  return { ok: true, value: { starts, free_ai_scans: scans, free_documents: free, pro_documents: pro, free_shared_cards: shared, free_trip_papers: pfree, pro_trip_papers: ppro, free_projects: jfree, pro_projects: jpro, free_price_watches: wfree, pro_price_watches: wpro, pro_telegram_questions: qpro } };
 }
 
 /** True when this one limit is on today. */
@@ -177,6 +181,7 @@ export function proComparison(l: Limits): { label: string; free: string; pro: st
   if (has("ai_scans")) rows.push({ label: "AI receipt scans", free: `${l.free_ai_scans} a month`, pro: "No limit" });
   if (has("orders_email")) rows.push({ label: "Online orders by email", free: "Photo, upload or by hand", pro: "Forward the email" });
   if (has("household")) rows.push({ label: "Household: shared list and spending", free: "No", pro: "Up to 5 people" });
+  if (has("telegram_ask")) rows.push({ label: "Telegram: ask about prices and budget", free: "No", pro: `${l.pro_telegram_questions} a day` });
   if (has("bills_email")) rows.push({ label: "Bills by email", free: "No", pro: "Yes" });
   if (has("telegram_save")) rows.push({ label: "Telegram: save by chat", free: "No", pro: "Yes" });
   if (has("telegram_summary")) rows.push({ label: "Telegram: summaries", free: "No", pro: "Yes" });

@@ -139,9 +139,22 @@ eq("row round trip", readLimits(limitsRow(on)), on);
 
 // The table on the Get Pro page follows the limits that have a start day
 eq("table follows the starts", proComparison({ ...on, starts: starts("2026-12-01", ["ai_scans", "documents"]) }).map((r) => r.label), ["AI receipt scans", "Documents", "Share a reminder with someone", "Photos on a reminder", "Excel and PDF reports"]);
-eq("full table", proComparison(on).length, 16);
+eq("full table", proComparison(on).length, 17);
 eq("table numbers", proComparison(on)[0], { label: "AI receipt scans", free: "10 a month", pro: "No limit" });
 eq("new rows", proComparison({ ...on, starts: starts("2026-12-01", ["card_sharing", "trip_papers"]) }).slice(0, 2), [{ label: "Shared loyalty cards", free: "1", pro: "No limit" }, { label: "Papers per trip", free: "3", pro: "50" }]);
+
+// Telegram questions: a Pro feature with a daily number the admin sets
+eq("telegram questions default", DEFAULT_LIMITS.pro_telegram_questions, 30);
+eq("telegram ask is limited from the start", DEFAULT_LIMITS.starts.telegram_ask, "2026-01-01");
+eq("telegram questions are read", readLimits({ pro_telegram_questions: 12 }).pro_telegram_questions, 12);
+eq("telegram questions fall back", readLimits({ pro_telegram_questions: "x" }).pro_telegram_questions, 30);
+eq("telegram questions are saved", limitsRow({ ...DEFAULT_LIMITS, pro_telegram_questions: 12 }).pro_telegram_questions, 12);
+eq("telegram questions 0 is refused", parseLimits({ ...base, pro_telegram_questions: 0 }).ok, false);
+eq("telegram questions 1001 is refused", parseLimits({ ...base, pro_telegram_questions: 1001 }).ok, false);
+eq("telegram questions 45 is accepted", (parseLimits({ ...base, pro_telegram_questions: 45 }) as { ok: true; value: { pro_telegram_questions: number } }).value.pro_telegram_questions, 45);
+eq("telegram ask is in the Pro table", proComparison(DEFAULT_LIMITS).find((r) => /ask about prices/.test(r.label))?.pro, "30 a day");
+eq("telegram ask is a Pro feature", featureLocked(DEFAULT_LIMITS, { pro: false, admin: false }, "telegram_ask", "2026-11-28"), true);
+eq("telegram ask is open to Pro", featureLocked(DEFAULT_LIMITS, { pro: true, admin: false }, "telegram_ask", "2026-11-28"), false);
 
 if (fail) process.exit(1)
 eq("reminders: sharing and photos are listed as Pro", proComparison(DEFAULT_LIMITS).filter((r) => /reminder/i.test(r.label)), [{ label: "Share a reminder with someone", free: "No", pro: "Yes" }, { label: "Photos on a reminder", free: "3", pro: "10" }]);

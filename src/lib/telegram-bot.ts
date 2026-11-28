@@ -17,6 +17,11 @@ import { decideUpload, destCallback, formatSavedRef, parseDestCallback, parseSav
 import type { DocumentFields } from "@/lib/mrz";
 import { DOC_BUCKET } from "@/lib/document-upload";
 import { todayISO } from "@/lib/utils";
+import { IDEAS_PER_DAY, IDEA_MAX, parseAsk, parseProductCallback, type Ask } from "@/lib/telegram-ask";
+import { askWithAi, askAiConfigured } from "@/lib/telegram-ask-ai";
+import { addProductReply, addReply, addToList, billsReply, budgetReply, checkQuestion, chosenProductReply, claimQuestion, itemFromAsk, listReply, priceReply, type Reply } from "@/lib/telegram-ask-run";
+import { notifySupportRequest } from "@/lib/telegram-alerts";
+import { sendPush } from "@/lib/push";
 
 type Db = SupabaseClient;
 type Profile = { id: string; email?: string | null; full_name: string | null; telegram_id: number; telegram_default_trip_id: string | null; role: string | null };
@@ -30,7 +35,7 @@ export type TgMessage = {
   photo?: { file_id: string }[];
   document?: { file_id: string; mime_type?: string; file_name?: string };
 };
-export type TgCallback = { id: string; data?: string; from: { id: number }; message: { chat: { id: number; type?: string } } };
+export type TgCallback = { id: string; data?: string; from: { id: number }; message: { chat: { id: number; type?: string }; text?: string } };
 
 const HELP = [
   "Send a photo or PDF and I will file it for you:",
@@ -40,6 +45,16 @@ const HELP = [
   "/trips — pick a default trip",
   "/recent — last expenses",
   "/summary — your trips and spending",
+  "",
+  "Ask me (Pro):",
+  "/price corona extra — where it costs least",
+  "/budget — what is left this month",
+  "/bills — what is due soon",
+  "/list — your shopping list, /add milk to add",
+  "You can also write it as a sentence, for example \"where is Corona Extra cheapest?\".",
+  "Nothing you ask is stored or shown to anyone.",
+  "",
+  "/idea your idea — tell the team what to build next (free)",
   "/notify — messages from the app",
   "/help — this message",
 ].join("\n");
@@ -90,6 +105,12 @@ export async function handleMessage(supabase: Db, message: TgMessage) {
     return void (await sendMessage(chatId, reply));
   }
 
+  if (cmd?.name === "idea") return handleIdea(supabase, chatId, profile, text.replace(/^\/\S+\s*/, ""));
+  if (!message.photo && !message.document && text) {
+    const handled = await handleQuestion(supabase, chatId, profile, text, message.chat.type === "private", !!cmd);
+    if (handled) return;
+  }
+
   const photo = message.photo?.[message.photo.length - 1];
   const doc = message.document;
   const fileId = photo?.file_id || doc?.file_id;
@@ -122,6 +143,15 @@ export async function handleCallback(supabase: Db, cq: TgCallback) {
     const pending = await getPending(supabase, profile.telegram_id);
     if (pending && !pending.saved_ref) return saveHeld(supabase, chatId, { ...profile, telegram_default_trip_id: tripId }, `trip:${tripId}`, pending, "Your default trip");
     return void (await sendMessage(chatId, "Default trip updated. Send a receipt whenever you are ready."));
+  }
+
+  const chosen = parseProductCallback(data);
+  if (chosen !== null || data.startsWith("al:") || data.startsWith("ad:")) {
+    if (await isLocked(supabase, profile.id, "telegram_ask").catch(() => false)) return void (await sendMessage(chatId, PRO_TEXT("Asking about prices and your budget is")));
+    const reply = chosen !== null ? await chosenProductReply(supabase, profile.id, chosen)
+      : data.startsWith("al:") ? await addProductReply(supabase, profile.id, data.slice(3))
+      : await addFromAsk(supabase, profile.id, itemFromAsk(cq.message.text), data === "ad:s");
+    return sendReply(chatId, reply);
   }
 
   if (data.startsWith("act:")) return resolveAdminAction(supabase, chatId, cq.message.chat.type === "private", profile, data);
@@ -267,6 +297,74 @@ async function linkAccount(supabase: Db, chatId: number, telegramId: number, cod
     return void (await sendMessage(chatId, "Could not link your account right now. Please try again in a moment."));
   }
   await sendMessage(chatId, `Linked${profile.full_name ? ` as ${escapeHtml(profile.full_name)}` : ""}.\n\n${HELP}`);
+}
+
+const ASK_EXAMPLES = "Try /price corona extra, /budget, /bills or /list.";
+
+async function addFromAsk(db: Db, uid: string, item: string | null, shared: boolean): Promise<Reply> {
+  return item ? addToList(db, uid, item, shared) : { text: "I could not read that item any more. Send /add again." };
+}
+
+async function sendReply(chatId: number, r: Reply) {
+  const markup = r.buttons?.length ? { reply_markup: { inline_keyboard: r.buttons.map((row) => row.map((b) => (b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data ?? "" }))) } } : undefined;
+  await sendMessage(chatId, r.text, markup);
+}
+
+/** A question for the bot: a command or a sentence. Returns false when the message is not a question, so the usual reply is used. Nothing asked is stored or logged. */
+async function handleQuestion(db: Db, chatId: number, profile: Profile, text: string, priv: boolean, isCommand: boolean): Promise<boolean> {
+  let ask: Ask | null = parseAsk(text);
+  if (!ask && isCommand) return false;
+  if (!priv && (ask || !isCommand)) { if (ask) await sendMessage(chatId, "I only answer questions in a private chat with me."); return !!ask; }
+  const today = todayISO();
+  if (!ask) {
+    // a sentence the rules could not read: only for people who can ask, and only when the AI is set up
+    if (!askAiConfigured() || (await isLocked(db, profile.id, "telegram_ask", today).catch(() => true))) return false;
+    const may = await checkQuestion(db, profile.id, today);
+    if (!may.allowed) { await sendMessage(chatId, `You used your ${may.limit ?? 30} questions for today. They reset at midnight.`); return true; }
+    ask = await askWithAi(text);
+    // a sentence nobody could read is free; one that was understood counts
+    if (!ask) { await sendMessage(chatId, `I did not get that. ${ASK_EXAMPLES}`); return true; }
+    const counted = await claimQuestion(db, profile.id, today);
+    if (!counted.allowed) { await sendMessage(chatId, `You used your ${counted.limit ?? 30} questions for today. They reset at midnight.`); return true; }
+  } else {
+    const a = await claimQuestion(db, profile.id, today);
+    if (!a.allowed) {
+      await sendMessage(chatId, a.reason === "pro" ? PRO_TEXT("Asking about prices and your budget is") : `You used your ${a.limit ?? 30} questions for today. They reset at midnight.`);
+      return true;
+    }
+  }
+  try {
+    const reply = ask.kind === "price" ? await priceReply(db, profile.id, ask.q)
+      : ask.kind === "budget" ? await budgetReply(db, profile.id, today)
+      : ask.kind === "bills" ? await billsReply(db, profile.id, today)
+      : ask.kind === "list" ? await listReply(db, profile.id)
+      : ask.kind === "add" ? await addReply(db, profile.id, ask.item)
+      : { text: ASK_EXAMPLES };
+    await sendReply(chatId, reply);
+  } catch (e) {
+    console.error("[telegram] ask failed", e instanceof Error ? e.message : e); // never the question itself
+    await sendMessage(chatId, "I could not answer that right now. Try again in a moment.");
+  }
+  return true;
+}
+
+/** /idea: free for everyone. The text goes to the admins as a support request, with the person's name. Only this text is shared. */
+async function handleIdea(db: Db, chatId: number, profile: Profile, raw: string) {
+  const text = raw.trim().slice(0, IDEA_MAX);
+  if (!text) return void (await sendMessage(chatId, "Write your idea after the command, for example:\n/idea a dark mode for the receipts page"));
+  const email = profile.email || `telegram-${profile.telegram_id}@users.invalid`;
+  const since = new Date(); since.setUTCHours(since.getUTCHours() - 24);
+  const sent = await db.from("support_requests").select("id", { count: "exact", head: true }).eq("email", email).eq("subject", "Idea (Telegram)").gte("created_at", since.toISOString());
+  if ((sent.count ?? 0) >= IDEAS_PER_DAY) return void (await sendMessage(chatId, `You sent ${IDEAS_PER_DAY} ideas today. Try again tomorrow.`));
+  const name = (profile.full_name || email.split("@")[0]).slice(0, 80);
+  const { data: created, error } = await db.from("support_requests").insert({ name, email, subject: "Idea (Telegram)", message: text }).select("id").single();
+  if (error) { console.error("[telegram] idea", error.message); return void (await sendMessage(chatId, "Could not save your idea. Please try again in a moment.")); }
+  await sendMessage(chatId, "Saved, thanks. The Lifolio team reads every idea.\n\nOnly this text is shared with them, with your name.");
+  try {
+    if (created?.id) await notifySupportRequest(db, name, "Idea (Telegram)", String(created.id), null);
+    const { data: admins } = await db.from("profiles").select("id").eq("role", "admin");
+    await Promise.allSettled((admins ?? []).map((a) => sendPush(a.id as string, "support", "support", { by: name.split(/\s+/)[0], subject: "Idea (Telegram)" })));
+  } catch (e) { console.error("[telegram] idea alert", e instanceof Error ? e.message : e); }
 }
 
 async function getProfile(supabase: Db, telegramId: number): Promise<Profile | null> {

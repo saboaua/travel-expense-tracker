@@ -30,6 +30,7 @@ const NOT_EXPORTED = new Set([
   "ai_scan_usage", // monthly AI scan counter, resets by itself
   "bill_email_held", // bills waiting for Pro, added when Pro comes on
   "user_plans", // the plan an admin switched on for you, not data you entered
+  "telegram_ask_usage", // a daily question counter, resets by itself and holds no questions
   "household_members", // who is in your household, shown on the Household page; the lists and receipts are exported as your own
   "trip_places", // map suggestions saved for a trip, deleted the day after it ends
 ]);

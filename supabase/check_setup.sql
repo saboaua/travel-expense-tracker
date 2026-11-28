@@ -36,6 +36,8 @@ need_cols(tbl, col, fix) as (values
   ('pro_limits','pro_projects','migration_projects.sql'),
   ('pro_limits','starts_price_watches','migration_price_watches.sql'),
   ('pro_limits','starts_household','migration_household.sql'),
+  ('pro_limits','starts_telegram_ask','migration_telegram_ask.sql'),
+  ('pro_limits','pro_telegram_questions','migration_telegram_ask.sql'),
   ('shopping_list_items','household_id','migration_household.sql'),
   ('shopping_list_items','done','migration_household.sql'),
   ('grocery_receipts','household','migration_household.sql'),
@@ -153,6 +155,7 @@ need_tables(tbl, fix) as (values
   ('online_order_prefs','migration_online_order_pay.sql'),
   ('price_watches','migration_price_watches.sql'),
   ('households','migration_household.sql'),
+  ('telegram_ask_usage','migration_telegram_ask.sql'),
   ('household_members','migration_household.sql'),
   ('household_invites','migration_household.sql'),
   ('household_settlements','migration_household.sql'),
@@ -294,10 +297,17 @@ other_checks as (
          'migration_help_household.sql'
   from (values ('household')) as s(slug)
   union all
+  select 'help topic', s.slug,
+         case when to_regclass('public.help_topics') is not null
+              and (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.help_topics where slug = %L', s.slug), false, true, '')))[1]::text::int > 0
+              then 'OK' else 'MISSING' end,
+         'migration_help_telegram_ask.sql'
+  from (values ('telegram-ask')) as s(slug)
+  union all
   select 'function', f.fn,
          case when exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = f.fn) then 'OK' else 'MISSING' end,
          f.fix
-  from (values ('share_prices','migration_shared_prices.sql'), ('community_search','migration_shared_prices.sql'), ('household_state','migration_household.sql'), ('household_month','migration_household.sql'), ('household_split_adjust','migration_household.sql'), ('import_prices','migration_community_confirm.sql'), ('my_shared_count','migration_shared_prices.sql'),
+  from (values ('share_prices','migration_shared_prices.sql'), ('community_search','migration_shared_prices.sql'), ('household_state','migration_household.sql'), ('claim_telegram_question','migration_telegram_ask.sql'), ('household_split_adjust_for','migration_telegram_ask.sql'), ('household_month','migration_household.sql'), ('household_split_adjust','migration_household.sql'), ('import_prices','migration_community_confirm.sql'), ('my_shared_count','migration_shared_prices.sql'),
                ('unshare_my_prices','migration_shared_prices.sql'), ('unshare_prices_of','migration_shared_prices.sql'), ('_price_contributor_of','migration_shared_prices.sql'),
                ('sharing_activity_export','migration_sharing_safety.sql'),
                ('grocery_receipt_categories','migration_dashboard_rollup.sql'),
