@@ -37,7 +37,7 @@ export function HouseholdMark({ receiptId, value, onChange }: { receiptId?: stri
     setSaved(v);
   }
   return (
-    <div className="rounded-xl border p-3" data-testid="household-mark">
+    <div className="rounded-xl border bg-card p-3" data-testid="household-mark">
       <div className="flex min-h-11 items-center justify-between gap-3">
         <div className="flex items-start gap-2.5"><Users className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /><div><b className="block text-sm">Household</b><span className="block text-xs text-muted-foreground">Shows in your household spending. Your own budget stays the same unless you share the cost.</span></div></div>
         <Switch on={on} onChange={flip} label="Household receipt" disabled={!!receiptId && saved === null} testId="household-mark-switch" />

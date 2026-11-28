@@ -72,12 +72,12 @@ export function WatchesPage() {
 
       {watchesQ.loading && !watchesQ.data ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
         : watches.length === 0 ? (
-          <div className="rounded-2xl border p-5 text-center" data-testid="watch-empty">
+          <div className="rounded-2xl border bg-card p-5 text-center" data-testid="watch-empty">
             <p className="font-semibold">Nothing watched yet</p>
             <p className="mt-1 text-sm text-muted-foreground">Pick a product you buy. You get one message a morning when it gets cheaper.</p>
           </div>
         ) : (
-          <ul className="rounded-2xl border" data-testid="watch-list">
+          <ul className="rounded-2xl border bg-card" data-testid="watch-list">
             {watches.map((w) => {
               const p = byKey.get(w.product_key);
               const fmt = (n: number) => formatCurrency(n, w.currency);

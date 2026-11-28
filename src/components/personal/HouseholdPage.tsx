@@ -65,14 +65,14 @@ export function HouseholdPage() {
           {!st.household ? (
             <>
               {st.canHost ? (
-                <div className="rounded-2xl border p-4" data-testid="household-start">
+                <div className="rounded-2xl border bg-card p-4" data-testid="household-start">
                   <Users className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                   <p className="mt-1 font-semibold">Start a household</p>
                   <p className="mt-1 text-sm text-muted-foreground">Invite your partner by email. They join free. Your Pro covers the household, up to {HOUSEHOLD_MAX} people.</p>
                   <Button className="mt-3 h-11 w-full" disabled={busy} onClick={() => run("household_create", { p_currency: "AWG" })} data-testid="household-create">Start a household</Button>
                 </div>
               ) : (
-                <div className="rounded-2xl border p-4" data-testid="household-pro">
+                <div className="rounded-2xl border bg-card p-4" data-testid="household-pro">
                   <Users className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                   <p className="mt-1 font-semibold">Share with a partner</p>
                   <p className="mt-1 text-sm text-muted-foreground">Sharing is a Pro feature. Your partner joins free.</p>
@@ -83,7 +83,7 @@ export function HouseholdPage() {
             </>
           ) : (
             <>
-              <section className="rounded-2xl border p-4" data-testid="household-people" aria-label="People">
+              <section className="rounded-2xl border bg-card p-4" data-testid="household-people" aria-label="People">
                 <ul>
                   {st.members.map((m) => (
                     <li key={m.user_id} className="flex min-h-14 items-center gap-3 border-b last:border-b-0" data-testid="household-member">
@@ -119,7 +119,7 @@ export function HouseholdPage() {
               {uid && <HouseholdList state={st} uid={uid} />}
 
               {leaving ? (
-                <div className="rounded-2xl border border-red-300 p-4 dark:border-red-800" data-testid="household-leave-confirm">
+                <div className="rounded-2xl border bg-card border-red-300 p-4 dark:border-red-800" data-testid="household-leave-confirm">
                   <p className="text-sm">{st.household.owner_id === st.me ? "You are the owner. Leaving closes the household for everyone. Shared items stay with whoever added them." : "You leave the household. Your receipts and private items stay yours."}</p>
                   <div className="mt-3 flex gap-2"><Button variant="outline" className="h-11 flex-1" onClick={() => setLeaving(false)}>Stay</Button><Button className="h-11 flex-1 bg-red-700 text-white hover:bg-red-800" disabled={busy} onClick={async () => { await run("household_leave"); setLeaving(false); }} data-testid="household-leave-yes">Leave</Button></div>
                 </div>

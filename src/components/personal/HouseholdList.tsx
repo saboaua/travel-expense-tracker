@@ -91,9 +91,9 @@ export function HouseholdList({ state, uid, onChanged }: { state: State; uid: st
       {error && <p className="text-sm text-red-700 dark:text-red-300" role="alert" data-testid="list-error">{error}</p>}
 
       {shown.length === 0 ? (
-        <p className="rounded-2xl border p-4 text-center text-sm text-muted-foreground" data-testid="list-empty">{rows.length === 0 ? "Your list is empty. Add what you need to buy." : "Nothing here."}</p>
+        <p className="rounded-2xl border bg-card p-4 text-center text-sm text-muted-foreground" data-testid="list-empty">{rows.length === 0 ? "Your list is empty. Add what you need to buy." : "Nothing here."}</p>
       ) : (
-        <ul className="rounded-2xl border" data-testid="list-items">
+        <ul className="rounded-2xl border bg-card" data-testid="list-items">
           {shown.map((r) => (
             <li key={r.id} className="flex items-center gap-1 border-b px-2 last:border-b-0" data-testid="list-item" data-done={r.done ? "yes" : "no"} data-shared={r.household_id ? "yes" : "no"}>
               <button type="button" onClick={() => tick(r)} disabled={locked(r)} aria-label={`${r.done ? "Mark not bought" : "Mark bought"}: ${r.name}`} data-testid="list-tick" className="flex h-14 w-11 shrink-0 items-center justify-center disabled:opacity-50">

@@ -148,7 +148,7 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
         </div>
         )}
         {!shopping && (
-          <Link href="/personal/household" data-testid="household-link" className="flex min-h-14 items-center gap-3 rounded-2xl border p-3 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Link href="/personal/household" data-testid="household-link" className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card p-3 shadow-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300"><Users className="h-5 w-5" aria-hidden="true" /></span>
             <span className="min-w-0"><b className="block text-sm">Household</b><span className="block text-xs text-muted-foreground">One shopping list and the spending you share</span></span>
           </Link>
