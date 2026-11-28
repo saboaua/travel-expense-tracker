@@ -4746,6 +4746,31 @@ try {
       assert(/Could not read this label/.test(await page.getByTestId("shelf-scan-failed").innerText()), "an unreadable label is explained");
       await page.getByTestId("shelf-type-instead").click();
       await page.getByTestId("shelf-scan").waitFor();
+      // a photo of several tags becomes rows: the complete ones are ticked, the others say what is missing, and one tap adds the ticked ones
+      await page.unroute("**/api/ocr");
+      const tag = (product, size, price, cutOff = false) => ({ product, size, price, sale: false, usedCurrency: "AWG", cutOff });
+      await page.route("**/api/ocr", (route) => route.fulfill({ json: { result: tag("Rolda Aqua wax", "115 g", 9.5), labels: [tag("Rolda Aqua wax", "115 g", 9.5), tag("Real vegetable oil", "16 oz", 5.38), tag("Goya vegetable oil", null, 6.41), tag("Garden of the Andes Green tea", "1.4 oz", null, true)] } }));
+      await page.getByTestId("shelf-file").setInputFiles({ name: "shelf.png", mimeType: "image/png", buffer: png });
+      await page.getByTestId("shelf-rows").waitFor();
+      assert(/4 labels read/.test(await page.getByTestId("shelf-rows-count").innerText()) && /2 complete, 2 need a look/.test(await page.getByTestId("shelf-rows").innerText()), "four tags are read, two are complete");
+      assert(await page.getByTestId("shelf-row").count() === 4 && await page.getByTestId("shelf-form").locator("[data-testid=shelf-product]").count() === 0, "the rows replace the single form");
+      const rowText = await page.getByTestId("shelf-row-list").innerText();
+      assert(/Size not readable/.test(rowText) && /Price not readable/.test(rowText), "a row says what is missing");
+      const before = shelf.calls.length;
+      await page.getByTestId("shelf-add-all").click();
+      await page.getByTestId("shelf-saved").waitFor();
+      assert(shelf.calls.length === before + 2 && shelf.calls.slice(before).map((c) => c.p_product_name).join() === "Rolda Aqua wax,Real vegetable oil", "one tap adds only the two ticked prices");
+      assert(/2 prices saved/.test(await page.getByTestId("shelf-saved").innerText()) && await page.getByTestId("shelf-row").count() === 2, "the two saved rows leave the list");
+      // fix the missing size, tick it, and add it
+      await page.getByTestId("shelf-row-open").first().click();
+      await page.getByTestId("shelf-row-size").fill("16 oz");
+      await page.getByTestId("shelf-row-done").click();
+      assert((await page.getByTestId("shelf-row-tick").first().getAttribute("aria-pressed")) === "true", "Done on a fixed row ticks it");
+      await page.getByTestId("shelf-add-all").click();
+      await page.waitForFunction(() => document.querySelectorAll("[data-testid=shelf-row]").length === 1);
+      assert(shelf.calls[shelf.calls.length - 1].p_product_name === "Goya vegetable oil" && shelf.calls[shelf.calls.length - 1].p_size === "454 g", "a fixed row is added with the size typed (16 oz, kept in grams like every price)");
+      await page.getByTestId("shelf-rows-clear").click();
+      await page.getByTestId("shelf-scan").waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll");
     } finally {
       await ctx.close();

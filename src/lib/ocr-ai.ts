@@ -9,7 +9,7 @@ import { GROCERY_CATEGORIES } from "@/lib/personal/constants";
 import { sanitizeDocumentFields, type DocumentFields } from "@/lib/mrz";
 import { attachWeightLines, guessGroceryCategory, type GroceryLine } from "@/lib/personal/grocery";
 import { checkGrocery, type ScanCheck } from "@/lib/receipt-check";
-import { buildShelfPrompt, sanitizeShelfLabel, type ShelfLabelScan } from "@/lib/shelf-label";
+import { buildShelfListPrompt, buildShelfPrompt, sanitizeShelfLabel, sanitizeShelfList, type ShelfLabelScan, type ShelfRow } from "@/lib/shelf-label";
 import { buildCardPrompt, sanitizeCardRead, type CardRead } from "@/lib/loyalty-read";
 import { askGroq, groqConfigured, groqModels } from "@/lib/ocr-groq";
 
@@ -595,6 +595,12 @@ export async function extractFlightWithAi(image: { data: Uint8Array | ArrayBuffe
 export async function extractShelfLabelWithAi(image: { data: Uint8Array | ArrayBuffer; mime: string }, currency: string | null): Promise<ShelfLabelScan> {
   const raw = await askAi(image, buildShelfPrompt(currency), 500, { backup: true });
   return sanitizeShelfLabel(raw, currency);
+}
+
+/** Every tag in a photo of a shelf (up to 12). One scan, however many tags. */
+export async function extractShelfLabelsWithAi(image: { data: Uint8Array | ArrayBuffer; mime: string }, currency: string | null): Promise<ShelfRow[]> {
+  const raw = await askAi(image, buildShelfListPrompt(currency), 2500, { backup: true });
+  return sanitizeShelfList(raw, currency);
 }
 
 export async function extractCardWithAi(image: { data: Uint8Array | ArrayBuffer; mime: string }): Promise<CardRead> {

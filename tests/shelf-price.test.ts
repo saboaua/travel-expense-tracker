@@ -29,5 +29,11 @@ eq(shelfArgs({ shop: "x", product: "Oreo", size: "", price: 2, currency: "AWG", 
 eq(["ok", "off", "limit", "check", "weird", null].map(readShelfStatus), ["ok", "off", "limit", "check", "invalid", "invalid"], "unknown answers are treated as invalid");
 eq([seenBy(1), seenBy(2), seenBy(3)], ["New for this shop", "Seen by 1 other shopper", "Seen by 2 other shoppers"], "your own price is not counted");
 
+// a size the app cannot measure (bags) stays in the name, so the shelf shows which pack the price is for
+const bags20 = shelfArgs({ shop: "x", product: "Garden of the Andes Pure peppermint", size: "20 bags", price: 7.5, currency: "AWG", country: null, sale: false });
+eq(bags20?.p_size, null, "bags are not a measured size");
+eq(bags20?.p_product_name, "Garden of the Andes Pure peppermint 20 bags", "the pack count stays in the name");
+eq(shelfArgs({ shop: "x", product: "Pranutti Duo", size: "350 g", price: 7.95, currency: "AWG", country: null, sale: false })?.p_size, "350 g", "a measured size is sent as the size");
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("shelf-price: all checks passed");

@@ -39,8 +39,11 @@ export type ShelfArgs = {
 export const SHELF_FIELDS = ["p_store_key", "p_store_name", "p_product_key", "p_product_name", "p_size", "p_price", "p_currency", "p_country", "p_sale", "p_force"] as const;
 
 export function shelfArgs(i: ShelfInput, force = false): ShelfArgs | null {
-  const name = cleanName(i.product.trim()).slice(0, 160);
-  const size = parseSize(i.size.trim() || i.product);
+  // a size the app cannot measure ("20 bags") stays in the name, so it still tells two packs apart
+  const rawSize = i.size.trim();
+  const extra = rawSize && !parseSize(rawSize) && !i.product.toLowerCase().includes(rawSize.toLowerCase()) ? ` ${rawSize}` : "";
+  const name = cleanName(`${i.product.trim()}${extra}`.trim()).slice(0, 160);
+  const size = parseSize(rawSize || i.product);
   if (!name || !i.shop.trim() || !(i.price > 0) || i.price >= 100000) return null;
   const cur = i.currency.toUpperCase().slice(0, 3);
   const key = productKey({ name, size: size ? size.label : null, currency: cur, unit: null });

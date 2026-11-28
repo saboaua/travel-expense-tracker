@@ -3,7 +3,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { serviceDb } from "@/lib/service-db";
 import { countAiScan, scanStatusFor } from "@/lib/limits-server";
 import { createClient } from "@/lib/supabase/server";
-import { AI_IMAGE_TYPES, aiOcrConfigured, extractDocumentWithAi, extractFlightWithAi, extractGroceryChecked, recheckGroceryWithAi, type GroceryScan, extractReceiptWithAi, extractShelfLabelWithAi, extractCardWithAi } from "@/lib/ocr-ai";
+import { AI_IMAGE_TYPES, aiOcrConfigured, extractDocumentWithAi, extractFlightWithAi, extractGroceryChecked, recheckGroceryWithAi, type GroceryScan, extractReceiptWithAi, extractShelfLabelsWithAi, extractCardWithAi } from "@/lib/ocr-ai";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -68,8 +68,10 @@ export async function POST(request: Request) {
       { await count(); return NextResponse.json({ result }); }
     }
     if (form.get("mode") === "shelf") {
-      const result = await extractShelfLabelWithAi(image, hints.currency);
-      { await count(); return NextResponse.json({ result }); }
+      // every tag in the photo; `result` (the first one) stays for an older page that reads one label
+      const labels = await extractShelfLabelsWithAi(image, hints.currency);
+      const result = labels[0] ?? { product: null, size: null, price: null, sale: false, usedCurrency: null, cutOff: false };
+      { await count(); return NextResponse.json({ result, labels }); }
     }
     if (form.get("mode") === "loyalty-card") {
       const result = await extractCardWithAi(image);

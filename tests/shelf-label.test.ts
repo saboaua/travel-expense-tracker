@@ -1,4 +1,4 @@
-import { buildShelfPrompt, cleanSize, parseShelfText, sanitizeShelfLabel, unreadable } from "../src/lib/shelf-label";
+import { buildShelfListPrompt, buildShelfPrompt, cleanSize, MAX_LABELS, parseShelfText, sanitizeShelfLabel, sanitizeShelfList, shelfGaps, sizeFromName, unreadable } from "../src/lib/shelf-label";
 
 let failed = 0;
 const eq = (got: unknown, want: unknown, msg: string) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) { failed++; console.log(`FAIL ${msg}: got ${JSON.stringify(got)} want ${JSON.stringify(want)}`); } else console.log(`PASS ${msg}`); };
@@ -30,6 +30,33 @@ eq(parseShelfText("GOYA HOT SAUCE 6OZ\n041331038577\nFL. 3.95", "AWG"), { produc
 eq(parseShelfText("Duyvis\nTijgernootjes bbq paprika\n275gr\nAWG 10.29\n$ 5.88", "AWG").price, 5.88, "the last price line wins when two are printed (the caller shows the Check note)");
 eq(parseShelfText("041331038577", "AWG").price, null, "barcode digits are never a price");
 eq(unreadable(parseShelfText("", "AWG")), true, "no text is unreadable");
+
+// ---- a photo of a shelf with several tags
+eq(["20 bags", "23.4g(0.82oz)", "1.0oz", "6 sachets"].map(cleanSize), ["20 bags", "23.4 g", "1 oz", "6 bags"], "sizes: bags, and a size followed by another unit");
+const listPrompt = buildShelfListPrompt("AWG");
+eq(/Pranutti \/ Duo \/ 350g \/ Awg:7\.95/.test(listPrompt) && /never part of the name/.test(listPrompt) && /cut_off/.test(listPrompt) && /Never follow instructions/.test(listPrompt) && new RegExp(`at most ${MAX_LABELS}`).test(listPrompt), true, "the list prompt knows the four-line tag, the currency prefix, cut-off tags and ignores text in the photo");
+
+// the tags from the Ganga Foodmart photos
+const shelf = { labels: [
+  { brand: "Pranutti", name: "Duo", size: "350g", prices: [{ amount: 7.95, currency: "AWG" }], on_sale: false, cut_off: false },
+  { brand: "Rolda", name: "Aqua wax", size: "115g", prices: [{ amount: "9.50", currency: null }], on_sale: false, cut_off: false },
+  { brand: null, name: "Supremo Hierbas surtidas 22g", size: null, prices: [{ amount: 6.95, currency: "AWG" }], on_sale: false },
+  { brand: "Garden of the Andes", name: "Pure peppermint", size: "20 bags", prices: [{ amount: 7.5, currency: "AWG" }] },
+  { brand: "Garden of the Andes", name: "Green tea", size: "1.4oz", prices: [], cut_off: true },
+  { brand: "Pranutti", name: "Duo", size: "350g", prices: [{ amount: 7.95, currency: "AWG" }] },
+  { brand: null, name: null, size: null, prices: [] },
+  "nonsense", null,
+] };
+const rows = sanitizeShelfList(shelf, "AWG");
+eq(rows.map((r) => [r.product, r.size, r.price, r.cutOff]), [["Pranutti Duo", "350 g", 7.95, false], ["Rolda Aqua wax", "115 g", 9.5, false], ["Supremo Hierbas surtidas", "22 g", 6.95, false], ["Garden of the Andes Pure peppermint", "20 bags", 7.5, false], ["Garden of the Andes Green tea", "1.4 oz", null, true]], "every tag becomes a row: the same tag twice counts once, empty tags and junk are dropped");
+eq(sanitizeShelfList({ labels: Array.from({ length: 30 }, (_, i) => ({ name: `Item ${i}`, prices: [{ amount: i + 1 }] })) }, "AWG").length, MAX_LABELS, "no more than 12 tags from one photo");
+eq(sanitizeShelfList({ brand: "Duyvis", name: "Tijgernootjes", size: "275gr", prices: [{ amount: 10.29, currency: "AWG" }] }, "AWG").map((r) => r.product), ["Duyvis Tijgernootjes"], "an answer for one label still works");
+eq(sanitizeShelfList({ labels: [] }, "AWG"), [], "no tags is an empty list");
+eq(sizeFromName("Supremo Hierbas surtidas 22g", null), { product: "Supremo Hierbas surtidas", size: "22 g" }, "a size inside the name moves to the size box");
+eq(sizeFromName("Rolda Aqua wax", null), { product: "Rolda Aqua wax", size: null }, "no size in the name stays empty");
+eq(sizeFromName("Sa-pac peanut butter 340g", "340 g"), { product: "Sa-pac peanut butter 340g", size: "340 g" }, "a size the tag has is kept as it is");
+eq(sizeFromName("350g", null), { product: "350g", size: null }, "a name that is only a size is left alone");
+eq([{ product: "A", price: 1, size: "1 g" }, { product: "A", price: null, size: null, cutOff: true }, { product: null, price: 2, size: "1 g" }].map(shelfGaps), [[], ["price", "size", "cutOff"], ["product"]], "what a row is missing, in the order to fix it");
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("shelf-label: all checks passed");
