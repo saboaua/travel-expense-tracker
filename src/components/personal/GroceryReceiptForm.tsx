@@ -1,5 +1,6 @@
 "use client";
 
+import { HouseholdMark } from "@/components/personal/HouseholdMark";
 import { PaidWithPicker } from "@/components/personal/PaidWithPicker";
 import { BoughtIn } from "@/components/personal/BoughtIn";
 import { BoughtOnline } from "@/components/personal/BoughtOnline";
@@ -141,6 +142,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
   useEffect(() => { if (!receiptId && !tripTouched.current) setTripRef(suggestedTrip); }, [receiptId, suggestedTrip]);
   const [pricesOnly, setPricesOnly] = useState(false);
   const wasPricesOnly = useRef(false);
+  const [household, setHousehold] = useState(false);
   const wasPaid = useRef(false);
   const wasArea = useRef(false);
   const wasTrip = useRef(false);
@@ -385,7 +387,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
       if (!owner) throw new Error("Sign in again to save.");
 
       // Only sent when it matters, so a database without the price-notes migration still saves the receipt
-      const head = { store: store.trim(), purchase_date: date, total: totalNum, currency, notes: notes.trim() || null, ...(pricesOnly || wasPricesOnly.current ? { prices_only: pricesOnly } : {}), ...(asShopping || typeId || wasArea.current ? { area: typeId ? "other" : asShopping ? "shopping" : "groceries", type_id: typeId } : {}), ...(paidWith || wasPaid.current ? { paid_with: paidWith } : {}), ...(tripRef || wasTrip.current ? { trip_ref: tripRef } : {}) };
+      const head = { store: store.trim(), purchase_date: date, total: totalNum, currency, notes: notes.trim() || null, ...(pricesOnly || wasPricesOnly.current ? { prices_only: pricesOnly } : {}), ...(household ? { household: true } : {}), ...(asShopping || typeId || wasArea.current ? { area: typeId ? "other" : asShopping ? "shopping" : "groceries", type_id: typeId } : {}), ...(paidWith || wasPaid.current ? { paid_with: paidWith } : {}), ...(tripRef || wasTrip.current ? { trip_ref: tripRef } : {}) };
       // Online: the site and arrival date are saved and there is no country. In a shop: a country, and any old online mark is cleared.
       const withCountry = onlineSite
         ? { ...head, online_site: onlineSite, arrives_on: arrivesOn || null, ...(hadCountry.current ? { country: null } : {}), ...(hadCheck.current ? { needs_check: false } : {}) }
@@ -499,6 +501,8 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
               </div>
               {pricesOnly && <p className="flex gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-[13px] text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-100" data-testid="prices-only-note"><Eye className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />The items still go to the Price tracker, so you can compare shops later. Nothing is added to your spending, budget or reports.</p>}
             </div>
+
+            {!receiptId && !pricesOnly && <HouseholdMark value={household} onChange={setHousehold} />}
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <div className="col-span-2 min-w-0 space-y-2 sm:col-span-3">

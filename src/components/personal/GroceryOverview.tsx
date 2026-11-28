@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChevronLeft, ChevronRight, Globe, CloudOff, Plus, Tag, TrendingUp, ShoppingCart, ShoppingBag, Map as MapIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, Users, Globe, CloudOff, Plus, Tag, TrendingUp, ShoppingCart, ShoppingBag, Map as MapIcon } from "lucide-react";
 import { Bars } from "@/components/personal/Bars";
 import { categoryTotals, monthlyTotals, monthOf, percentChange, topItems, type ReceiptLite } from "@/lib/personal/grocery";
 import { fetchMonthItems, fetchOverview, monthItemsKey, monthItemsLoaded, overviewItemsWithWaiting, overviewKey, type Overview } from "@/lib/offline-grocery";
@@ -146,6 +146,12 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
           <ActionTile href="/personal/groceries/basket" label="Best Prices" testid="best-store-link" tint="bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300"><MapIcon className="h-5 w-5" aria-hidden="true" /></ActionTile>
           <ActionTile href="/personal/groceries/price-check" label="Add a price" testid="price-check-link" tint="bg-slate-100 text-slate-600 dark:bg-slate-500/20 dark:text-slate-300"><Tag className="h-5 w-5" aria-hidden="true" /></ActionTile>
         </div>
+        )}
+        {!shopping && (
+          <Link href="/personal/household" data-testid="household-link" className="flex min-h-14 items-center gap-3 rounded-2xl border p-3 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300"><Users className="h-5 w-5" aria-hidden="true" /></span>
+            <span className="min-w-0"><b className="block text-sm">Household</b><span className="block text-xs text-muted-foreground">One shopping list and the spending you share</span></span>
+          </Link>
         )}
         {!shopping && (
           <Link href="/personal/groceries/smart-cart" data-testid="smart-cart-link" className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-100 to-emerald-50 p-3 shadow-sm transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-emerald-500/30 dark:from-emerald-500/20 dark:to-emerald-500/5">

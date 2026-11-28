@@ -27,6 +27,7 @@ export const PUSH_TEXT = {
   gambling: { title: "Lifolio", body: "A reminder about your gambling limit. Open the app to check it." },
   recap: { title: "Lifolio", body: "Your monthly recap is ready." },
   priceDrop: { title: "Lifolio", body: "A price you watch dropped. Open the app to see it." },
+  householdList: { title: "Lifolio", body: "Something was added to the shared list." },
   fixedYearly: { title: "Lifolio", body: "A yearly bill is coming up. Open the app to check it." },
   fixedMonthly: { title: "Lifolio", body: "A payment is due tomorrow. Open the app to check it." },
   support: { title: "Lifolio", body: "A new support request arrived." },
@@ -144,6 +145,7 @@ function detailed(kind: PushKind, d: PushData, today?: string): string | null {
       if (!month) return null;
       return `Your ${month} recap is ready.${d.item === "under" ? " You finished under budget." : d.item === "over" ? " You went over budget." : ""}`;
     }
+    case "householdList": { const who = clean(d.item, 40); return who ? `${who} added to the shared list.` : null; }
     case "priceDrop": {
       const n = d.count ?? 0;
       const item = clean(d.item, 60), store = clean(d.label, 40);

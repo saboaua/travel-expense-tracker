@@ -1,5 +1,6 @@
 "use client";
 
+import { withColumnFallback } from "@/lib/columns";
 import { useMemo } from "react";
 import Link from "next/link";
 import { ChevronRight, Store, TrendingUp } from "lucide-react";
@@ -67,8 +68,8 @@ export function PricesGlance() {
   const prices = useCachedQuery<TrackerRow[]>((uid) => pricesKey(uid), (sb) => fetchPrices(sb), []);
   const matches = useCachedQuery<MatchDecision[]>((uid) => priceMatchesKey(uid), (sb) => fetchPriceMatches(sb), []);
   const listQ = useCachedQuery<{ product_key: string; qty: number }[]>((uid) => `${uid}:basket:list`, async (sb) => {
-    const r = await sb.from("shopping_list_items").select("id, product_key, name, qty").order("created_at");
-    return { data: (r.data ?? []) as { product_key: string; qty: number }[], error: r.error };
+    const r = await withColumnFallback((cols) => sb.from("shopping_list_items").select(cols).order("created_at"), "id, product_key, name, qty, done", "id, product_key, name, qty");
+    return { data: ((r.data ?? []) as unknown as { product_key: string; qty: number; done?: boolean }[]).filter((x) => !x.done), error: r.error };
   }, []);
   const now = useMemo(() => new Date(), []);
   const glance = useMemo(() => priceGlance(prices.data ?? [], matches.data ?? [], listQ.data ?? [], now), [prices.data, matches.data, listQ.data, now]);

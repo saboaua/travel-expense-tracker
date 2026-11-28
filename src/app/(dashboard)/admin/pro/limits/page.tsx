@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, BellRing, Briefcase, Check, FileSpreadsheet, ChevronDown, ChevronUp, Mail, Plane, Send, Share2, Sparkles, FileText, type LucideIcon } from "lucide-react";
+import { Bell, BellRing, Briefcase, Check, FileSpreadsheet, ChevronDown, ChevronUp, Mail, Plane, Send, Share2, Users, Sparkles, FileText, type LucideIcon } from "lucide-react";
 import { ProSubHeader } from "@/components/admin/ProSubHeader";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ const FREE_LIMITS: { key: LimitKey; icon: LucideIcon }[] = [
 const PRO_ONLY: { key: LimitKey; icon: LucideIcon; hint: string }[] = [
   { key: "bills_email", icon: Mail, hint: "Free people see Get Pro" },
   { key: "orders_email", icon: Mail, hint: "Free keeps photo, upload and by hand" },
+  { key: "household", icon: Users, hint: "Free cannot share. The owner's Pro covers the household, up to 5 people" },
   { key: "telegram_save", icon: Send, hint: "Pro only" },
   { key: "telegram_summary", icon: Send, hint: "Pro only" },
   { key: "doc_reminders", icon: Bell, hint: "By push and Telegram" },

@@ -1,5 +1,6 @@
 "use client";
 
+import { HouseholdMark } from "@/components/personal/HouseholdMark";
 import { useConfirm } from "@/components/ui/confirm";
 import { Money } from "@/components/ui/money";
 import { useEffect, useMemo, useState } from "react";
@@ -110,6 +111,8 @@ export function GroceryReceiptDetail({ id }: { id: string }) {
           <Button variant="outline" size="icon" className="text-red-600" onClick={remove} aria-label="Delete"><Trash2 className="h-4 w-4" /></Button>
         </div>
       </div>
+
+      {!receipt.prices_only && <HouseholdMark receiptId={id} />}
 
       {items.length > 0 && (() => {
         const sp = splitReceipt(items, shop);

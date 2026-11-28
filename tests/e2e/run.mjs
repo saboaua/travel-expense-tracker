@@ -88,7 +88,29 @@ const communityCalls = [];
 const travelerCountries = new Set();
 let travelerSeen = false;
 const shelf = { rows: [], check: false, calls: [] };
+// Household: a small stand-in for the database functions of migration_household.sql
+const hh = { household: null, members: [], invites: [], settled: [], canHost: false, receipts: [], calls: [] };
+const hhState = (uid) => {
+  const mine = hh.household && hh.members.some((m) => m.user_id === uid);
+  if (!mine) return { household: null, my_invites: [], can_host: hh.canHost };
+  return { household: hh.household, me: uid, members: hh.members, invites: hh.household.owner_id === uid ? hh.invites : [], settled: hh.settled, my_invites: [], can_host: hh.canHost };
+};
+const hhRpc = (name, body, uid) => {
+  hh.calls.push([name, body]);
+  if (name === "household_state") return { status: 200, body: hhState(uid) };
+  if (name === "household_create") { hh.household = { id: "a1000000-0000-4000-8000-000000000001", owner_id: uid, currency: "AWG", split_on: false, split_from: null, active: true }; hh.members = [{ user_id: uid, role: "owner", name: "Pat" }]; return { status: 200, body: hh.household.id }; }
+  if (name === "household_invite") { hh.invites.push({ id: `i${hh.invites.length + 1}`, email: body.p_email }); return { status: 200, body: null }; }
+  if (name === "household_decline") { hh.invites = hh.invites.filter((i) => i.id !== body.p_invite); return { status: 200, body: null }; }
+  if (name === "household_leave") { hh.household = null; hh.members = []; hh.invites = []; return { status: 200, body: null }; }
+  if (name === "household_set_split") { hh.household.split_on = body.p_on === true; hh.household.split_from = body.p_on ? "2026-11-01" : null; return { status: 200, body: null }; }
+  if (name === "household_settle") { hh.settled.push(String(body.p_month).slice(0, 7) + "-01"); return { status: 200, body: null }; }
+  if (name === "household_month") return { status: 200, body: hh.receipts.filter((r) => String(r.purchase_date).slice(0, 7) === String(body.p_month).slice(0, 7)).map((r) => ({ ...r, mine: r.paid_by === uid })) };
+  if (name === "household_split_adjust") return { status: 200, body: [] };
+  if (name === "household_others") return { status: 200, body: hh.members.filter((m) => m.user_id !== uid).map((m) => m.user_id) };
+  return null;
+};
 fake.setRpcHook(async (name, body, uid, bearer) => {
+  if (name.startsWith("household_")) return hhRpc(name, body, uid);
   if (name === "share_shelf_price") {
     shelf.calls.push(body);
     if (shelf.check && !body.p_force) return { status: 200, body: "check" };
@@ -4017,6 +4039,95 @@ try {
     }
   });
 
+  await test("household: Free sees Get Pro, a Pro owner starts one, the list mixes shared and private, spending shows who paid and the split settles", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const stash = { shopping_list_items: fake.table("shopping_list_items").splice(0) };
+    const MARIA = "b2000000-0000-4000-8000-000000000002";
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+
+      // Free: sharing is a Pro feature, the list still works for you alone
+      hh.canHost = false;
+      await page.goto(`${BASE}/personal/household`);
+      await page.getByTestId("household-pro").waitFor();
+      assert((await page.getByTestId("household-get-pro").getAttribute("href")) === "/personal/pro", "Get Pro opens the plans");
+      await page.getByTestId("list-add-input").fill("Oat milk");
+      await page.getByTestId("list-add").click();
+      await page.getByTestId("list-item").first().waitFor();
+      assert((await page.getByTestId("list-scope").count()) === 0 && (await page.getByTestId("list-filter-shared").count()) === 0, "no sharing controls without a household");
+      assert(fake.table("shopping_list_items")[0].household_id == null, "the item is private");
+
+      // Pro: start a household and invite
+      hh.canHost = true;
+      await page.reload();
+      await page.getByTestId("household-create").click();
+      await page.getByTestId("household-email").waitFor();
+      await page.getByTestId("household-email").fill("maria@example.com");
+      await page.getByTestId("household-invite").click();
+      await page.getByTestId("household-pending").waitFor();
+      assert(/maria@example.com/.test(await page.getByTestId("household-pending").textContent()), "the invite is listed");
+
+      // Maria joins: the list shows both kinds
+      hh.members.push({ user_id: MARIA, role: "member", name: "Maria" });
+      hh.invites = [];
+      await page.reload();
+      await page.getByTestId("list-filter-shared").waitFor();
+      await page.getByTestId("list-add-input").fill("Gouda");
+      await page.getByTestId("list-add").click();
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="list-item"]').length === 2);
+      const gouda = fake.table("shopping_list_items").find((r) => r.name === "Gouda");
+      assert(gouda && gouda.household_id === "a1000000-0000-4000-8000-000000000001", "new items are shared by default");
+      for (let i = 0; i < 40 && !hh.calls.some(([n]) => n === "household_others"); i++) await new Promise((r) => setTimeout(r, 250));
+      assert(hh.calls.some(([n]) => n === "household_others") === true, "the others are told once");
+      await page.getByTestId("list-scope").click();
+      await page.getByTestId("list-add-input").fill("Razor blades");
+      await page.getByTestId("list-add").click();
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="list-item"]').length === 3);
+      assert(fake.table("shopping_list_items").find((r) => r.name === "Razor blades").household_id == null, "a private item stays private");
+      await page.getByTestId("list-filter-mine").click();
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="list-item"]').length === 2);
+      await page.getByTestId("list-filter-shared").click();
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="list-item"]').length === 1);
+      await page.getByTestId("list-tick").first().click();
+      await page.waitForFunction(() => document.querySelector('[data-testid="list-item"]')?.getAttribute("data-done") === "yes");
+      assert(fake.table("shopping_list_items").find((r) => r.name === "Gouda").done === true, "bought is saved");
+      assert((await page.getByTestId("list-tick").first().boundingBox()).height >= 44, "the tick is a full tap target");
+
+      // spending: Pat paid 340, Maria 240
+      const rc = (id, paid_by, total, currency = "AWG") => ({ id: `c000000${id}-0000-4000-8000-000000000001`, paid_by, store: `Store ${id}`, purchase_date: "2026-11-05", total, currency });
+      const meId = hh.members[0].user_id;
+      hh.receipts = [rc(1, meId, 200), rc(2, meId, 140), rc(3, MARIA, 240), rc(4, MARIA, 50, "USD")];
+      await page.getByTestId("household-spending-link").click();
+      await page.waitForURL((u) => u.pathname === "/personal/household/spending");
+      await page.getByTestId("spending-person").first().waitFor();
+      const ppl = await page.getByTestId("spending-people").textContent();
+      assert(/340/.test(ppl) && /240/.test(ppl), "what each paid: " + ppl);
+      assert(/580/.test(await page.getByTestId("spending-total").textContent()), "the household total");
+      assert((await page.getByTestId("spending-balance").count()) === 0, "no balance while the cost is not shared");
+      assert(/another currency/.test(await page.getByTestId("spending-left").textContent()), "the other currency is left out and says so");
+      await page.getByTestId("spending-split-switch").click();
+      await page.getByTestId("spending-balance").waitFor();
+      const bal = await page.getByTestId("spending-balance").textContent();
+      assert(/Maria owes you/.test(bal) && /50/.test(bal), "the balance: " + bal);
+      await page.getByTestId("spending-settle").click();
+      await page.getByTestId("spending-settled").waitFor();
+      assert((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), "no sideways scroll");
+
+      // the owner's Pro ended: the household is paused and the shared list is read-only
+      hh.household.active = false;
+      await page.goto(`${BASE}/personal/household`);
+      await page.getByTestId("list-paused").waitFor();
+      assert((await page.getByTestId("list-scope").count()) === 0, "nothing new is shared while paused");
+    } finally {
+      await ctx.close();
+      hh.household = null; hh.members = []; hh.invites = []; hh.settled = []; hh.receipts = []; hh.canHost = false;
+      const a = fake.table("shopping_list_items"); a.splice(0); a.push(...stash.shopping_list_items);
+    }
+  });
+
   await test("savings: a plan starts from what is already saved, counts its months, can skip, add extra and pause, and shows in the budget", async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     ctx.setDefaultTimeout(60_000);
@@ -5563,7 +5674,7 @@ try {
     await card.waitFor();
     await card.getByText(/not set up on the server/).waitFor();
     assert(!(await card.getByRole("switch", { name: "Alerts on this device" }).isEnabled()), "the device switch cannot be turned on without keys");
-    assert((await card.locator("[role=switch]:not([aria-label$=\" on Telegram\"])").count()) === 20, "device switch, eighteen kinds of alert and quiet hours (no admin-only rows for a normal person)");
+    assert((await card.locator("[role=switch]:not([aria-label$=\" on Telegram\"])").count()) === 21, "device switch, nineteen kinds of alert and quiet hours (no admin-only rows for a normal person)");
     const key = await (await d.page.request.get(`${BASE}/api/push/key`)).json();
     assert(key.configured === false && !("key" in key), "the key route says not set up and gives no key");
     await d.page.goto(`${BASE}/profile#your-data`);

@@ -66,11 +66,14 @@ export async function fetchMonthInputs(supabase: SupabaseClient, monthStart: str
   ]);
   const costs = fc.error ? [] : ((fc.data ?? []) as unknown as Record<string, unknown>[]).map(readCost).filter((c): c is FixedCost => !!c);
   const entries = fe.error ? [] : ((fe.data ?? []) as unknown as Record<string, unknown>[]).map(readEntry).filter((e): e is NonNullable<ReturnType<typeof readEntry>> => !!e);
+  // a household that shares the cost: your share of its receipts instead of what you paid (nothing when it is off or not set up)
+  const split = await supabase.rpc("household_split_adjust", { p_month: monthStart });
+  const splitRows = split.error || !Array.isArray(split.data) ? [] : (split.data as { currency: string; amount: number | string }[]).filter((x) => Number.isFinite(Number(x.amount)) && Number(x.amount) !== 0).map((x) => ({ total: Number(x.amount), currency: x.currency }));
   return {
     fixed: monthLines(costs, entries, monthStart),
     shopping,
     savings,
-    groceries: g.error ? [] : (g.data ?? []),
+    groceries: [...(g.error ? [] : (g.data ?? [])), ...splitRows],
     utilities: u.error ? [] : ((u.data ?? []) as MonthInputs["utilities"]),
     utilitiesDue: ud.error ? [] : ((ud.data ?? []) as MonthInputs["utilities"]),
     spends: s.error ? [] : ((s.data ?? []) as unknown as MonthInputs["spends"]),

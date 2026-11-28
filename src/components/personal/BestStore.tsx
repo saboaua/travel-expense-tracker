@@ -1,5 +1,6 @@
 "use client";
 
+import { withColumnFallback } from "@/lib/columns";
 import { getFix, lastFix } from "@/lib/geo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Money } from "@/components/ui/money";
@@ -58,7 +59,7 @@ export function BestStore() {
   const country = cn.country;
   const prices = useCachedQuery<TrackerRow[]>((uid) => pricesKey(uid), (sb) => fetchPrices(sb), []);
   const matches = useCachedQuery<MatchDecision[]>((uid) => priceMatchesKey(uid), (sb) => fetchPriceMatches(sb), []);
-  const listQ = useCachedQuery<ListRow[]>((uid) => `${uid}:basket:list`, async (sb) => { const r = await sb.from("shopping_list_items").select("id, product_key, name, qty").order("created_at"); return { data: (r.data ?? []) as ListRow[], error: r.error }; }, []);
+  const listQ = useCachedQuery<ListRow[]>((uid) => `${uid}:basket:list`, async (sb) => { const r = await withColumnFallback((cols) => sb.from("shopping_list_items").select(cols).order("created_at"), "id, product_key, name, qty, done", "id, product_key, name, qty"); return { data: ((r.data ?? []) as unknown as (ListRow & { done?: boolean })[]).filter((x) => !x.done) as ListRow[], error: r.error }; }, []);
   const locQ = useCachedQuery<Loc[]>((uid) => `${uid}:basket:locs`, async (sb) => { const r = await sb.from("store_locations").select("id, name, lat, lng, source"); return { data: (r.data ?? []) as Loc[], error: r.error }; }, []);
 
   const placesQ = useCachedQuery<Osm[]>((uid) => `${uid}:basket:places:${country ?? "all"}`, async (sb) => {
