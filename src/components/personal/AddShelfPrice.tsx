@@ -3,7 +3,7 @@
 import { getFix, lastFix } from "@/lib/geo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Camera, Check, Crosshair, Loader2, MapPin, Search, Square, SquareCheck, Users } from "lucide-react";
+import { ArrowLeft, Bookmark, Camera, Check, ChevronRight, Crosshair, Loader2, MapPin, Receipt, Repeat, Search, Square, SquareCheck, Users } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -284,7 +284,7 @@ function AddShelfPriceBody({ fileRef, onFile }: { fileRef: React.RefObject<HTMLI
           <div className="mt-4 rounded-2xl border-2 border-emerald-600 bg-card p-4" data-testid="shelf-here">
             <div className="flex items-center gap-3"><MapPin className="h-6 w-6 shrink-0 text-emerald-600" aria-hidden="true" /><div className="min-w-0 flex-1"><p className="text-[12.5px] text-muted-foreground">You are at</p><p className="truncate text-lg font-extrabold">{here.name}</p><p className="text-[12.5px] text-muted-foreground">{distanceLabel(here.km)} from you</p></div></div>
             <Button type="button" onClick={() => pick(here)} className="mt-3 h-12 w-full text-base" data-testid="shelf-here-yes">Yes, add prices here</Button>
-            <button type="button" onClick={() => setChoosing(true)} className="flex min-h-11 w-full items-center justify-center text-sm font-bold text-primary" data-testid="shelf-not-here">Not here? Choose another shop</button>
+            <button type="button" onClick={() => setChoosing(true)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border text-[15px] font-semibold hover:bg-muted" data-testid="shelf-not-here"><Repeat className="h-4 w-4" aria-hidden="true" />Choose another shop</button>
           </div>
         )}
         {(choosing || !here) && (
@@ -315,8 +315,19 @@ function AddShelfPriceBody({ fileRef, onFile }: { fileRef: React.RefObject<HTMLI
             <p className="text-[13px] text-muted-foreground">The full list of shops only opens when you search.</p>
           </div>
         )}
-        <p className="mt-4 text-[13px] text-muted-foreground">{!online ? "You are offline: a price can only be shared when you are online. " : ""}<button type="button" onClick={() => setMine(true)} className="min-h-11 font-semibold text-primary">Save a price just for me</button></p>
-        <Link href="/personal/groceries/contribute" className="mt-1 flex min-h-11 items-center text-[13px] font-semibold text-primary" data-testid="shelf-contribute-link">Have receipts to share? Upload many at once</Link>
+        {!online && <p className="mt-4 text-[13px] text-muted-foreground">You are offline: a price can only be shared when you are online.</p>}
+        <div className="mt-2 space-y-2.5">
+          <button type="button" onClick={() => setMine(true)} className="flex min-h-16 w-full items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left hover:bg-muted" data-testid="shelf-mine">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-muted"><Bookmark className="h-5 w-5" aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1"><b className="block text-[15px] font-semibold leading-tight">Save just for me</b><span className="block text-[13px] text-muted-foreground">Keep a price private</span></span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </button>
+          <Link href="/personal/groceries/contribute" className="flex min-h-16 w-full items-center gap-3 rounded-xl border bg-card px-3.5 py-3 hover:bg-muted" data-testid="shelf-contribute-link">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><Receipt className="h-5 w-5" aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1"><b className="block text-[15px] font-semibold leading-tight">Upload many receipts</b><span className="block text-[13px] text-muted-foreground">Read overnight, shared after review</span></span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     );
   }
