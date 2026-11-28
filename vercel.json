@@ -31,6 +31,10 @@
     {
       "path": "/api/cron/community",
       "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/cron/receipt-batch",
+      "schedule": "10 7 * * *"
     }
   ]
 }

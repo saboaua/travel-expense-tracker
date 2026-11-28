@@ -85,6 +85,9 @@ need_cols(tbl, col, fix) as (values
   ('shared_prices','price','migration_shared_prices.sql'),
   ('shared_prices','contributor','migration_shared_prices.sql'),
   ('price_imports','file_hash','migration_community_confirm.sql'),
+  ('receipt_uploads','hash','migration_receipt_batches.sql'),
+  ('receipt_batch_settings','interval_days','migration_receipt_batches.sql'),
+  ('receipt_runs','lock_until','migration_receipt_batches.sql'),
   ('shared_prices','trusted','migration_admin_confirmed.sql'),
   ('fuel_fillups','quantity','migration_fuel.sql'),
   ('price_share_secret','salt','migration_shared_prices.sql'),
@@ -200,6 +203,9 @@ need_tables(tbl, fix) as (values
   ('supermarket_places_removed','migration_places_fix.sql'),
   ('shared_prices','migration_shared_prices.sql'),
   ('price_imports','migration_community_confirm.sql'),
+  ('receipt_uploads','migration_receipt_batches.sql'),
+  ('receipt_batch_settings','migration_receipt_batches.sql'),
+  ('receipt_runs','migration_receipt_batches.sql'),
   ('fuel_fillups','migration_fuel.sql'),
   ('price_share_secret','migration_shared_prices.sql'),
   ('account_requests','migration_account_requests.sql'),
@@ -304,10 +310,17 @@ other_checks as (
          'migration_help_telegram_ask.sql'
   from (values ('telegram-ask')) as s(slug)
   union all
+  select 'help topic', s.slug,
+         case when to_regclass('public.help_topics') is not null
+              and (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.help_topics where slug = %L', s.slug), false, true, '')))[1]::text::int > 0
+              then 'OK' else 'MISSING' end,
+         'migration_help_receipt_batches.sql'
+  from (values ('contribute-receipts')) as s(slug)
+  union all
   select 'function', f.fn,
          case when exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = f.fn) then 'OK' else 'MISSING' end,
          f.fix
-  from (values ('share_prices','migration_shared_prices.sql'), ('community_search','migration_shared_prices.sql'), ('household_state','migration_household.sql'), ('claim_telegram_question','migration_telegram_ask.sql'), ('household_split_adjust_for','migration_telegram_ask.sql'), ('household_month','migration_household.sql'), ('household_split_adjust','migration_household.sql'), ('import_prices','migration_community_confirm.sql'), ('my_shared_count','migration_shared_prices.sql'),
+  from (values ('share_prices','migration_shared_prices.sql'), ('community_search','migration_shared_prices.sql'), ('household_state','migration_household.sql'), ('claim_telegram_question','migration_telegram_ask.sql'), ('add_receipt_upload','migration_receipt_batches.sql'), ('my_receipt_limits','migration_receipt_batches.sql'), ('claim_next_receipt','migration_receipt_batches.sql'), ('household_split_adjust_for','migration_telegram_ask.sql'), ('household_month','migration_household.sql'), ('household_split_adjust','migration_household.sql'), ('import_prices','migration_community_confirm.sql'), ('my_shared_count','migration_shared_prices.sql'),
                ('unshare_my_prices','migration_shared_prices.sql'), ('unshare_prices_of','migration_shared_prices.sql'), ('_price_contributor_of','migration_shared_prices.sql'),
                ('sharing_activity_export','migration_sharing_safety.sql'),
                ('grocery_receipt_categories','migration_dashboard_rollup.sql'),

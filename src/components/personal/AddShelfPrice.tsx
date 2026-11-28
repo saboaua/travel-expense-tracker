@@ -316,6 +316,7 @@ function AddShelfPriceBody({ fileRef, onFile }: { fileRef: React.RefObject<HTMLI
           </div>
         )}
         <p className="mt-4 text-[13px] text-muted-foreground">{!online ? "You are offline: a price can only be shared when you are online. " : ""}<button type="button" onClick={() => setMine(true)} className="min-h-11 font-semibold text-primary">Save a price just for me</button></p>
+        <Link href="/personal/groceries/contribute" className="mt-1 flex min-h-11 items-center text-[13px] font-semibold text-primary" data-testid="shelf-contribute-link">Have receipts to share? Upload many at once</Link>
       </div>
     );
   }

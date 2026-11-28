@@ -119,6 +119,14 @@ fake.setRpcHook(async (name, body, uid, bearer) => {
     shelf.rows.push({ store: body.p_store_key, key, name: body.p_sale ? `${body.p_product_name} (sale)` : body.p_product_name, size: body.p_size, currency: body.p_currency, price: body.p_price, reporters: 3 });
     return { status: 200, body: "ok" };
   }
+  if (name === "my_receipt_limits") { const rows = fake.table("receipt_uploads").filter((r) => r.user_id === uid); return { status: 200, body: [{ per_batch: 30, per_day: 30, used_today: rows.length, interval_days: 3, last_run_at: null, keep_days: 14 }] }; }
+  if (name === "add_receipt_upload") {
+    const t = fake.table("receipt_uploads");
+    if (t.some((r) => r.hash === body.p_hash)) return { status: 200, body: "duplicate" };
+    t.push({ id: crypto.randomUUID(), user_id: uid, path: body.p_path, hash: body.p_hash, status: "uploaded", store: null, price_count: 0, created_at: new Date().toISOString() });
+    return { status: 200, body: "ok" };
+  }
+  if (name === "remove_my_receipt_upload") { const t = fake.table("receipt_uploads"); const i = t.findIndex((r) => r.id === body.p_id && ["uploaded", "failed"].includes(r.status)); if (i < 0) return { status: 200, body: null }; const p = t[i].path; t.splice(i, 1); return { status: 200, body: p }; }
   if (name === "my_shelf_prices") return { status: 200, body: shelf.rows.filter((r) => r.store === body.p_store_key).map((r) => ({ product_key: r.key, product_name: r.name, size_label: r.size, currency: r.currency, price: r.price, reporters: r.reporters })) };
   if (name === "undo_shelf_price") { const n = shelf.rows.length; shelf.rows = shelf.rows.filter((r) => !(r.store === body.p_store_key && r.key === body.p_product_key)); return { status: 200, body: n - shelf.rows.length }; }
   if (name === "share_prices") { for (const r of body.rows || []) if (r.country) travelerCountries.add(r.country); sharedCalls.push(body); sharedCount += Array.isArray(body.rows) ? body.rows.length : 0; return { status: 200, body: Array.isArray(body.rows) ? body.rows.length : 0 }; }
@@ -7059,6 +7067,131 @@ try {
       fake.table("user_plans").splice(0);
       for (const t of ["grocery_receipts", "grocery_items", "store_locations"]) { const a = fake.table(t); for (let i = a.length - 1; i >= 0; i--) if (String(a[i].id).includes("0000000e5")) a.splice(i, 1); }
     }
+  });
+
+  await test("contribute receipts: sharing off asks first, receipts upload without reading, the same photo is not added twice, a waiting one can be removed, and the status words show", async () => {
+    fake.table("receipt_uploads");
+    const me = () => fake.table("profiles").find((p) => p.id === PAT);
+    me().share_prices = false;
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.goto(`${BASE}/personal/groceries/contribute`);
+      await page.getByTestId("contribute-gate").waitFor();
+      assert(/Turn on community sharing first/.test(await page.getByTestId("contribute-gate").innerText()) && me().share_prices === false, "with sharing off, the page asks first and changes nothing by looking");
+      await page.getByTestId("contribute-turn-on").click();
+      await page.getByTestId("contribute-choose").waitFor();
+      assert(me().share_prices === true, "Turn on and continue switches sharing on");
+      assert(/on .*(Nov|Dec)|overnight/.test(await page.getByTestId("contribute-when").innerText()), "it says when the reading happens");
+      let ocrCalls = 0;
+      await page.route("**/api/ocr", async (route) => { ocrCalls++; await route.fulfill({ json: { result: {} } }); });
+      const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+      await page.getByTestId("contribute-file").setInputFiles({ name: "r1.png", mimeType: "image/png", buffer: png });
+      await page.getByTestId("contribute-row").first().waitFor();
+      const up = fake.table("receipt_uploads");
+      assert(up.length === 1 && up[0].status === "uploaded" && up[0].path.startsWith(PAT + "/"), "one receipt is added under the person's own folder: " + JSON.stringify(up.map((r) => r.path)));
+      assert(/^[0-9a-f]{64}$/.test(up[0].hash), "the photo's fingerprint is a sha-256");
+      assert(fake.log.some((l) => l.table === "storage" && l.op === "upload" && l.path.includes("community-receipts/")), "the photo went to the private receipts bucket");
+      assert(ocrCalls === 0, "nothing is read at upload");
+      assert(/Waiting to be read/.test(await page.getByTestId("contribute-list").innerText()), "the row says it is waiting to be read");
+      // the same photo again
+      await page.getByTestId("contribute-file").setInputFiles({ name: "r1-again.png", mimeType: "image/png", buffer: png });
+      await page.getByTestId("contribute-note").filter({ hasText: "already uploaded" }).waitFor();
+      assert(fake.table("receipt_uploads").length === 1, "the same photo is not added twice");
+      // a receipt the reader finished shows its words, and cannot be removed
+      up.push({ id: crypto.randomUUID(), user_id: PAT, path: null, hash: "b".repeat(64), status: "ready", store: "Ling and Sons", price_count: 14, created_at: new Date().toISOString() });
+      await page.reload();
+      await page.getByTestId("contribute-list").waitFor();
+      const list = await page.getByTestId("contribute-list").innerText();
+      assert(/In review/.test(list) && /14 prices read/.test(list) && /Ling and Sons/.test(list), "a read receipt says In review and how many prices: " + list);
+      assert(await page.getByTestId("contribute-remove").count() === 1, "only the waiting receipt can be removed");
+      await page.getByTestId("contribute-remove").click();
+      await page.waitForFunction(() => document.querySelectorAll("[data-testid=contribute-row]").length === 1);
+      assert(fake.table("receipt_uploads").length === 1 && fake.table("receipt_uploads")[0].status === "ready", "Remove takes the waiting receipt back");
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll");
+      // Add a price links here
+      await page.goto(`${BASE}/personal/groceries/price-check`);
+      await page.getByTestId("shelf-contribute-link").waitFor();
+    } finally {
+      await ctx.close();
+      me().share_prices = false;
+      fake.table("receipt_uploads").splice(0);
+    }
+  });
+
+  await test("receipt admin pages: batch reading shows progress and the controls send their actions, and review shows clean and needs-a-look receipts that can be edited, approved and rejected", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const posts = [];
+    const state = { paused: false, running: true };
+    const settings = () => ({ interval_days: 3, paused: state.paused, per_batch: 30, per_day: 30, keep_days: 14, last_run_at: "2026-11-25T07:10:00Z" });
+    const run = { id: "r1", started_at: "2026-11-28T07:10:00Z", finished_at: null, status: "running", trigger: "schedule", total: 10, read: 4, failed: 1, prices: 40, lock_until: new Date(Date.now() + 60000).toISOString() };
+    let list = [
+      { id: "a1", store: "Ling and Sons", currency: "AWG", price_count: 2, created_at: "2026-11-27T10:00:00Z", flags: { unknownStore: false, farOff: 0, noPrices: false, clean: true } },
+      { id: "a2", store: "Corner Mini", currency: "AWG", price_count: 2, created_at: "2026-11-27T11:00:00Z", flags: { unknownStore: true, farOff: 1, noPrices: false, clean: false } },
+    ];
+    await page.route("**/api/admin/receipt-batch", async (route) => {
+      if (route.request().method() === "POST") { posts.push(JSON.parse(route.request().postData() || "{}")); const b = posts[posts.length - 1]; if (b.action === "pause") state.paused = true; if (b.action === "resume") state.paused = false; return route.fulfill({ json: { ok: true } }); }
+      await route.fulfill({ json: { settings: settings(), waiting: 5, reading: 1, ready: 2, failed: 1, stored: 9, next_day: "2026-11-30", running: state.running ? run : null, runs: [run], attention: [{ id: "f1", store: null, error: "No prices found", attempts: 3, created_at: "2026-11-26T10:00:00Z" }] } });
+    });
+    await page.route("**/api/admin/receipt-uploads", async (route) => {
+      if (route.request().method() === "POST") { posts.push(JSON.parse(route.request().postData() || "{}")); list = list.filter((i) => !i.flags.clean); return route.fulfill({ json: { ok: true, receipts: 1, prices: 2, skipped: 0, remaining: 0 } }); }
+      await route.fulfill({ json: { receipts: list } });
+    });
+    await page.route("**/api/admin/receipt-uploads/a2", async (route) => {
+      if (route.request().method() === "POST") { posts.push(JSON.parse(route.request().postData() || "{}")); list = list.filter((i) => i.id !== "a2"); return route.fulfill({ json: { ok: true, added: 1, leftOut: 0 } }); }
+      await route.fulfill({ json: { id: "a2", store: "Corner Mini", currency: "AWG", url: null, rows: [{ product: "Coca-Cola 330 ml", price: 18.5, unit: null, farOff: true }, { product: "Milk 1 L", price: 3.49, unit: null }] } });
+    });
+    try {
+      await signIn(page, "admin@example.com", "Admin-Pass-123");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.goto(`${BASE}/admin/supermarkets/community`);
+      await page.getByTestId("community-receipts-link").click();
+      await page.waitForURL((u) => u.pathname === "/admin/supermarkets/receipts");
+      await page.getByTestId("receipts-list").waitFor();
+      assert(/1 clean, 1 need a look|\b1\b.*clean.*\b1\b.*need a look/s.test(await page.getByTestId("receipts-page").innerText()), "the page counts clean and needs-a-look receipts");
+      const txt = await page.getByTestId("receipts-list").innerText();
+      assert(/Clean/.test(txt) && /New shop/.test(txt) && /1 far off/.test(txt), "flags are shown: " + txt);
+      assert(/Import file/.test(await page.getByTestId("receipts-export").innerText()), "the import file download is offered");
+      // open the one that needs a look, correct the price, approve
+      await page.getByTestId("receipt-item").nth(1).getByRole("button").first().click();
+      await page.getByTestId("receipt-detail").waitFor();
+      assert(await page.getByTestId("receipt-line").count() === 2, "the receipt's rows are listed");
+      await page.getByTestId("receipt-line").first().getByLabel("Price").fill("1.85");
+      await page.getByTestId("receipt-approve").click();
+      await page.getByTestId("receipts-note").waitFor();
+      const ap = posts.find((b) => b.action === "approve");
+      assert(ap && ap.store === "Corner Mini" && ap.rows.length === 2 && ap.rows[0].price === 1.85, "approve sends the corrected rows: " + JSON.stringify(ap));
+      // approve all clean
+      await page.getByTestId("receipts-approve-clean").click();
+      await page.getByTestId("receipts-empty").waitFor();
+      assert(posts.some((b) => b.action === "approve-clean"), "Approve clean sends its action");
+      // batch reading
+      await page.getByTestId("receipts-batch-link").waitFor({ state: "detached" }).catch(() => {});
+      await page.goto(`${BASE}/admin/supermarkets/receipts/batch`);
+      await page.getByTestId("batch-status").waitFor();
+      assert(/5 of 10 receipts read, 1 need a look/.test(await page.getByTestId("batch-status").innerText()), "progress is shown: " + await page.getByTestId("batch-status").innerText());
+      assert(/Waiting to be read\s*5/.test((await page.getByTestId("batch-counts").innerText()).replace(/\n/g, " ")) || /5/.test(await page.getByTestId("batch-counts").innerText()), "the counts are shown");
+      assert(await page.getByTestId("batch-attention-row").count() === 1 && /No prices found/.test(await page.getByTestId("batch-attention").innerText()), "a receipt that needs attention is listed with its reason");
+      await page.getByTestId("batch-pause").click();
+      await page.getByTestId("batch-resume").waitFor();
+      await page.getByTestId("batch-every-4").click();
+      await page.getByTestId("batch-per_day").fill("20");
+      await page.getByTestId("batch-save-caps").click();
+      await page.getByRole("button", { name: "Try again" }).click();
+      await page.getByRole("button", { name: "Reject" }).click();
+      await page.waitForFunction(() => true);
+      const acts = posts.map((b) => b.action);
+      assert(["pause", "interval", "caps", "retry", "reject"].every((a) => acts.includes(a)), "the controls send their actions: " + acts.join());
+      assert(posts.find((b) => b.action === "interval").days === 4 && posts.find((b) => b.action === "caps").per_day === 20, "the interval and limits are sent");
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll");
+      state.running = false; await page.reload();
+      await page.getByTestId("batch-start").waitFor();
+    } finally { await ctx.close(); }
   });
 
   await test("smart cart: a weekly run and a monthly stock-up, with what a month saves", async () => {

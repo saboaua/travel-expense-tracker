@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Download } from "lucide-react";
 import { BackLink, PageHeader } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
@@ -69,6 +70,8 @@ export default function AdminCommunityPricesPage() {
       <PageHeader title="Community prices import" description="Add prices you checked, from receipts or the shelf, typed into Excel. People see them next to the prices from the app." />
       {error && <Alert>{error}</Alert>}
       {done && <Alert variant="success"><span data-testid="prices-done">{done}</span></Alert>}
+
+      <Link href="/admin/supermarkets/receipts" className="flex min-h-14 items-center justify-between rounded-2xl border bg-card px-4 text-sm font-semibold hover:bg-muted" data-testid="community-receipts-link">Receipts people uploaded, to review<span aria-hidden="true">›</span></Link>
 
       <Card><CardContent className="p-4"><CountryField value={country} onChange={(c) => { setCountry(c); reset(); }} disabled={busy} /></CardContent></Card>
 

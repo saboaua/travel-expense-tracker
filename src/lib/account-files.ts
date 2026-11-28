@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** The storage buckets that hold a person's files, each under a folder named for their user id. */
-export const USER_BUCKETS = ["receipts", "loyalty-cards", "documents", "avatars"];
+export const USER_BUCKETS = ["receipts", "loyalty-cards", "documents", "avatars", "community-receipts"];
 
 /** Every file path under a folder, however deep (folders have no id in a listing), a page at a time. */
 async function listFiles(db: SupabaseClient, bucket: string, folder: string, depth = 0): Promise<string[]> {
