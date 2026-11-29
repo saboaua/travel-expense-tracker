@@ -6,33 +6,20 @@ import { Camera, ChevronRight, Coins, Plus, Tag, Upload } from "lucide-react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { IconTile } from "@/components/ui/icon-tile";
 import { scanHandlers, subscribeScan } from "@/lib/scan-bus";
-import { SCROLL_AREA_ID } from "@/components/layout/ScrollArea";
 import { useAccess } from "@/lib/use-access";
 import type { IconTone } from "@/lib/icon-tones";
 
-/** Pages where a + button makes sense: the main lists, not forms or details. */
-const FAB_PATHS = ["/", "/personal", "/personal/groceries", "/personal/shopping"];
-
 type Choice = { key: string; label: string; hint: string; icon: typeof Camera; tone: IconTone; run: () => void };
 
-/** The + button on phones: one place to start anything you add, as a sheet that slides up. */
-export function AddFab() {
+/** The round + in the middle of the phone menu: one place to start anything you add, as a sheet that slides up. */
+export function AddButton() {
   const pathname = usePathname();
   const router = useRouter();
   const { perms } = useAccess();
   const [open, setOpen] = useState(false);
   const ready = useSyncExternalStore(subscribeScan, () => scanHandlers() !== null, () => false);
-  const shown = FAB_PATHS.includes(pathname);
 
   useEffect(() => { setOpen(false); }, [pathname]);
-  // The last row of a page is never hidden behind the button
-  useEffect(() => {
-    const el = document.getElementById(SCROLL_AREA_ID);
-    if (!el || !shown) return;
-    el.classList.add("max-md:pb-20");
-    return () => el.classList.remove("max-md:pb-20");
-  }, [shown]);
-  if (!shown) return null;
 
   const go = (href: string) => { setOpen(false); router.push(href); };
   const choices: Choice[] = [
@@ -46,10 +33,12 @@ export function AddFab() {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Add" aria-haspopup="dialog" data-testid="add-fab"
-        className="press fixed bottom-[calc(4rem+env(safe-area-inset-bottom)*0.3+1rem)] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 md:hidden print:hidden">
-        <Plus className="h-7 w-7" aria-hidden="true" />
-      </button>
+      <span className="flex flex-1 justify-center">
+        <button type="button" onClick={() => setOpen(true)} aria-label="Add" aria-haspopup="dialog" aria-expanded={open} data-testid="add-fab"
+          className="press -mt-7 flex h-14 w-14 items-center justify-center rounded-full border-4 border-background bg-primary text-primary-foreground shadow-lg shadow-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+          <Plus className="h-7 w-7" aria-hidden="true" />
+        </button>
+      </span>
       {open && (
         <BottomSheet title="Add" onClose={() => setOpen(false)} testId="add-sheet">
           <div className="space-y-2">

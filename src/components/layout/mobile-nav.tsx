@@ -1,7 +1,7 @@
 "use client";
 
 import { releaseDevice } from "@/lib/push-client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Home, Briefcase, FolderOpen, User, Menu, X, Settings, Users, Activity, Shield, LogOut, Wallet, CircleHelp, Info, Tv } from "lucide-react";
@@ -16,6 +16,7 @@ import { resetSharingCache } from "@/lib/use-sharing";
 import { resetBrandCache, useBrand } from "@/lib/use-brand";
 import { toneStyle, type IconTone } from "@/lib/icon-tones";
 import { IconTile } from "@/components/ui/icon-tile";
+import { AddButton } from "@/components/layout/AddFab";
 
 const baseItems = [
   { href: "/", label: "Home", icon: Home, feature: null, tone: "home" },
@@ -57,6 +58,9 @@ export function MobileNav() {
     // Documents live inside Personal; a role that has Documents but not Personal still gets its own tab
     ...(perms.has("documents") && !personalShown ? [{ href: "/documents", label: "Docs", icon: FolderOpen, tone: "documents" as const }] : []),
   ];
+  // The round + sits in the middle of the menu (Menu counts as a tab); a role with only its own subscription has nothing to add
+  const showAdd = role !== IPTV_CLIENT_ROLE;
+  const addAt = Math.floor((mainItems.length + 1) / 2);
   const menuActive = pathname.startsWith("/admin") || pathname.startsWith("/profile") || pathname.startsWith("/help");
 
   return (
@@ -128,15 +132,19 @@ export function MobileNav() {
 
       <nav className="relative z-50 shrink-0 border-t bg-background pb-[calc(env(safe-area-inset-bottom)*0.3)] md:hidden print:hidden">
         <div className="flex items-center justify-around h-16">
-          {mainItems.map((item) => {
+          {mainItems.map((item, index) => {
             const isActive = item.label === "Business" ? pathname.startsWith("/trips") || pathname.startsWith("/reports") || pathname.startsWith("/projects") : pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href)) || (item.href === "/personal" && pathname.startsWith("/documents"));
             const Icon = item.icon;
             return (
-              <Link key={item.href} href={item.href} style={toneStyle(item.tone)} className={cn("flex flex-col items-center justify-center flex-1 h-full gap-0.5 text-xs transition-colors", isActive ? "tone-ink font-semibold" : "text-muted-foreground hover:text-foreground")}>
+              <Fragment key={item.href}>
+              {showAdd && index === addAt && <AddButton />}
+              <Link href={item.href} style={toneStyle(item.tone)} className={cn("flex flex-col items-center justify-center flex-1 h-full gap-0.5 text-xs transition-colors", isActive ? "tone-ink font-semibold" : "text-muted-foreground hover:text-foreground")}>
                 <span className={cn("flex h-7 w-14 items-center justify-center rounded-full", isActive ? "tone-tile" : "tone-ink opacity-80")}><Icon className="h-5 w-5" /></span> <span>{item.label}</span>
               </Link>
+              </Fragment>
             );
           })}
+          {showAdd && addAt >= mainItems.length && <AddButton />}
           <button type="button" onClick={() => setOpen((v) => !v)} style={toneStyle("admin")} className={cn("flex flex-col items-center justify-center flex-1 h-full gap-0.5 text-xs transition-colors", open || menuActive ? "tone-ink font-semibold" : "text-muted-foreground")}>
             <span className={cn("flex h-7 w-14 items-center justify-center rounded-full", open || menuActive ? "tone-tile" : "tone-ink opacity-80")}><Menu className="h-5 w-5" /></span> <span>Menu</span>
           </button>

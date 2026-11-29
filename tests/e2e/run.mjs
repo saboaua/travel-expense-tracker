@@ -1307,7 +1307,7 @@ try {
     await ctx.close();
   });
 
-  await test("app feel on a phone: the + button opens the Add sheet on the main pages (not on forms), the sheet closes with Escape, and swiping a receipt row deletes it after asking", async () => {
+  await test("app feel on a phone: the round + in the middle of the menu opens the Add sheet on every page, the sheet closes with Escape, and swiping a receipt row deletes it after asking", async () => {
     const rid = "00000000-0000-4000-8000-0000000000f7";
     fake.table("grocery_receipts").push({ id: rid, user_id: PAT, store: "Swipe Test Shop", purchase_date: new Date().toLocaleDateString("en-CA"), total: 12.5, currency: "USD", receipt_path: null, notes: null, area: "shopping", created_at: new Date().toISOString() });
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -1318,7 +1318,8 @@ try {
       await page.waitForURL((u) => u.pathname === "/");
       await page.getByTestId("add-fab").waitFor();
       const fb = await page.getByTestId("add-fab").boundingBox();
-      assert(fb && fb.width >= 44 && fb.height >= 44 && fb.y + fb.height < 844 - 56, "the + button is a big target above the bottom menu: " + JSON.stringify(fb));
+      const nb = await page.locator("nav button:has-text('Menu')").boundingBox();
+      assert(fb && fb.width >= 44 && fb.height >= 44 && Math.abs(fb.x + fb.width / 2 - 195) < 12 && nb && fb.y < nb.y, "the + is a big round target in the middle of the bottom menu, rising above it: " + JSON.stringify([fb, nb]));
       await page.getByTestId("add-fab").click();
       await page.getByTestId("add-sheet").waitFor();
       assert((await page.getByTestId("add-scan").count()) === 1 && (await page.getByTestId("add-upload").count()) === 1 && (await page.getByTestId("add-spend").count()) === 1, "the sheet offers scan, upload and quick spend on Home");
@@ -1327,7 +1328,7 @@ try {
       await page.getByTestId("add-fab").click();
       await page.getByTestId("add-spend").click();
       await page.waitForURL((u) => u.pathname === "/personal/spend", { timeout: 20_000 });
-      assert((await page.getByTestId("add-fab").count()) === 0, "no + button on a form page");
+      assert((await page.getByTestId("add-fab").count()) === 1, "the + stays in the menu on every page, forms included");
       await page.goto(`${BASE}/personal/shopping`);
       await page.getByTestId("swipe-row").first().waitFor({ timeout: 30_000 });
       await page.getByTestId("swipe-delete").first().dispatchEvent("click"); // the button sits under the row until it is swiped open
