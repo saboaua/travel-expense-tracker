@@ -22,7 +22,9 @@ import { useOnline } from "@/lib/use-online";
 import { createClient } from "@/lib/supabase/client";
 import { countryForShared } from "@/lib/country";
 import { useCountry } from "@/components/personal/use-country";
-import { groupCommunity, productKey, searchCommunity, shopperLabel, type CommunityRow } from "@/lib/personal/community";
+import { groupCommunity, priceListLabel, productKey, searchCommunity, shopperLabel, type CommunityRow } from "@/lib/personal/community";
+import { lookupNames, matchCommunity } from "@/lib/personal/product-match";
+import { productOffers, type Offer } from "@/lib/personal/best-prices";
 import { OfflineNotice } from "@/components/OfflineNotice";
 import { LevelUpNotice } from "@/components/profile/LevelUpNotice";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -105,22 +107,25 @@ export function GroceryPrices() {
   const [commRows, setCommRows] = useState<CommunityRow[]>([]);
   const { country } = useCountry();
   const commKeys = useMemo(() => inCur.map((p) => productKey(p)).slice(0, 600), [inCur]);
+  const commNames = useMemo(() => lookupNames(inCur.slice(0, 600)), [inCur]);
   useEffect(() => {
     if (!online || commKeys.length === 0) return;
     let off = false;
-    searchCommunity(createClient(), { keys: commKeys }, countryForShared(cur, country)).then((rows) => { if (!off) setCommRows(rows); }, () => {});
+    searchCommunity(createClient(), { keys: commKeys, names: commNames }, countryForShared(cur, country)).then((rows) => { if (!off) setCommRows(rows); }, () => {});
     return () => { off = true; };
-  }, [online, commKeys, country, cur]);
+  }, [online, commKeys, commNames, country, cur]);
+  // The cheapest shared price for each product, however the other shop prints the name (see product-match.ts)
   const community = useMemo(() => {
-    const m = new Map<string, { store: string; price: number; reporters: number; confirmed: boolean }>();
-    const by = new Map(groupCommunity(commRows).map((g) => [g.key, g]));
+    const m = new Map<string, { store: string; price: number; confirmed: boolean; label: string }>();
     for (const p of inCur) {
-      const low = by.get(productKey(p))?.stores[0];
+      const low = groupCommunity(matchCommunity(p, commRows)).flatMap((g) => g.stores).sort((a, b) => a.price - b.price)[0];
       const paid = p.stores[0]?.latest.price ?? p.stats.last;
-      if (low && low.price < paid) m.set(p.key, { store: low.store, price: low.price, reporters: low.reporters, confirmed: low.confirmed });
+      if (low && low.price < paid) m.set(p.key, { store: low.store, price: low.price, confirmed: low.confirmed, label: low.trusted ? priceListLabel(low.listedOn) : shopperLabel(low.reporters, low.confirmed) });
     }
     return m;
   }, [commRows, inCur]);
+  // Every shop's price for each product, cheapest first: what you paid, community and admin price lists, online lists
+  const offersBy = useMemo(() => new Map(inCur.map((p) => [p.key, productOffers(p, commRows, cur === ONLINE_CURRENCY ? onlineData?.matches[p.key] ?? [] : [])])), [inCur, commRows, cur, onlineData]);
 
   const verdicts = useMemo(() => {
     const m = new Map<string, OnlineVerdict>();
@@ -281,7 +286,7 @@ export function GroceryPrices() {
       <div className="space-y-3">
         {list.map((p) => (
           <ProductCard key={p.key} p={p} fmt={fmt} cur={cur} isOpen={open === p.key} onToggle={() => setOpen(open === p.key ? null : p.key)} online={online}
-            onlineMatches={cur === ONLINE_CURRENCY ? onlineData?.matches[p.key] ?? null : null} verdict={verdicts.get(p.key) ?? null} community={community.get(p.key) ?? null} onlineReady={cur === ONLINE_CURRENCY && !!onlineData && onlineData.enabled.length > 0 && !onlineData.setup}
+            onlineMatches={cur === ONLINE_CURRENCY ? onlineData?.matches[p.key] ?? null : null} verdict={verdicts.get(p.key) ?? null} community={community.get(p.key) ?? null} offers={offersBy.get(p.key) ?? []} onlineReady={cur === ONLINE_CURRENCY && !!onlineData && onlineData.enabled.length > 0 && !onlineData.setup}
             watch={watches.find((w) => w.product_key === p.key) ?? null} onWatch={() => setWatching(p)}
             onAnswerOnline={(m, same) => answerOnline(p.key, m, same)}
             onSeparate={(atomKey) => answer(p.atomKeys.filter((k) => k !== atomKey).map((k) => [atomKey, k] as [string, string]), false)} />
@@ -360,7 +365,15 @@ function StoreRow({ s, i, max, fmt, cur, unit }: { s: StoreSummary; i: number; m
   );
 }
 
-function ProductCard({ p, fmt, cur, isOpen, onToggle, onSeparate, online, onlineMatches, verdict, community, onlineReady, onAnswerOnline, watch, onWatch }: { watch: Watch | null; onWatch: () => void; p: Product; fmt: (n: number) => string; cur: string; isOpen: boolean; onToggle: () => void; onSeparate: (atomKey: string) => void; online: boolean; onlineMatches: OnlineMatch[] | null; verdict: OnlineVerdict | null; community: { store: string; price: number; reporters: number; confirmed: boolean } | null; onlineReady: boolean; onAnswerOnline: (m: OnlineMatch, same: boolean) => void }) {
+const OFFER_LABEL: Record<Offer["source"], string> = { own: "You paid", list: "Price list", community: "Community", online: "Online" };
+const OFFER_CLS: Record<Offer["source"], string> = {
+  own: "bg-blue-100 text-blue-900 dark:bg-blue-500/20 dark:text-blue-200",
+  list: "bg-teal-100 text-teal-900 dark:bg-teal-500/20 dark:text-teal-200",
+  community: "bg-violet-100 text-violet-900 dark:bg-violet-500/20 dark:text-violet-200",
+  online: "bg-indigo-100 text-indigo-900 dark:bg-indigo-500/20 dark:text-indigo-200",
+};
+
+function ProductCard({ p, fmt, cur, isOpen, onToggle, onSeparate, online, onlineMatches, verdict, community, offers, onlineReady, onAnswerOnline, watch, onWatch }: { offers: Offer[]; watch: Watch | null; onWatch: () => void; p: Product; fmt: (n: number) => string; cur: string; isOpen: boolean; onToggle: () => void; onSeparate: (atomKey: string) => void; online: boolean; onlineMatches: OnlineMatch[] | null; verdict: OnlineVerdict | null; community: { store: string; price: number; confirmed: boolean; label: string } | null; onlineReady: boolean; onAnswerOnline: (m: OnlineMatch, same: boolean) => void }) {
   const multi = p.stores.length > 1;
   const best = p.stores[0];
   const max = Math.max(...p.stores.map((s) => s.latest.price));
@@ -388,7 +401,7 @@ function ProductCard({ p, fmt, cur, isOpen, onToggle, onSeparate, online, online
           {multi && <p className="mt-1.5 text-[13px] text-muted-foreground sm:hidden" data-testid="price-best-store">Best price at {best.store}</p>}
           {community && (
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5" data-testid="community-line">
-              <span className={`${chipBase} bg-violet-100 text-violet-900 dark:bg-violet-500/20 dark:text-violet-200`}>Community</span><span className="text-sm font-semibold">{community.store} {fmt(community.price)}</span><span className={`text-[13px] ${community.confirmed ? "font-semibold text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}`} data-testid="community-shoppers">{community.confirmed ? "✓ " : ""}{shopperLabel(community.reporters, community.confirmed)}</span>
+              <span className={`${chipBase} bg-violet-100 text-violet-900 dark:bg-violet-500/20 dark:text-violet-200`}>Community</span><span className="text-sm font-semibold">{community.store} {fmt(community.price)}</span><span className={`text-[13px] ${community.confirmed ? "font-semibold text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}`} data-testid="community-shoppers">{community.confirmed ? "✓ " : ""}{community.label}</span>
             </div>
           )}
           {onlineReady && (
@@ -423,6 +436,20 @@ function ProductCard({ p, fmt, cur, isOpen, onToggle, onSeparate, online, online
           </div>
           <div className="grid gap-x-8 gap-y-4 px-3.5 pb-4 pt-3 sm:px-4 md:grid-cols-2">
             <div className="min-w-0">
+              {offers.some((o) => o.source !== "own") && (
+                <div className="mb-4" data-testid="where-cheapest">
+                  <p className={`${heading} mb-1`}>Where it&apos;s cheapest · {new Set(offers.map((o) => o.store.toLowerCase())).size} shops</p>
+                  {offers.map((o) => (
+                    <div key={`${o.store}|${o.source}`} className="flex items-center justify-between gap-3 border-t py-2.5 first:border-t-0" data-testid="where-cheapest-row">
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-semibold">{o.store}{o.best && <span className={`${chipBase} ${GREEN} ml-2`}>Cheapest</span>}</p>
+                        <p className="text-[13px] text-muted-foreground"><span className={`${chipBase} ${OFFER_CLS[o.source]} mr-1.5`}>{OFFER_LABEL[o.source]}</span>{o.source === "own" ? formatDate(o.note.replace(/^[^,]*, /, "")) : o.note}</p>
+                      </div>
+                      <span className="shrink-0 text-base font-bold tabular-nums"><Money amount={o.price} currency={cur} />{p.unit && <span className="text-xs font-normal text-muted-foreground">/{p.unit}</span>}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {onlineReady && onlineMatches && onlineMatches.length > 0 && (
                 <div className="mb-4" data-testid="online-block">
                   <p className={`${heading} mb-1`}>Online prices today</p>

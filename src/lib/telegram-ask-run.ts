@@ -9,7 +9,9 @@ import { loadLimits, whoIs, isLocked } from "@/lib/limits-server";
 import { fetchPriceMatches, fetchPrices } from "@/lib/offline-grocery";
 import { buildProducts, type Product } from "@/lib/personal/price-compare";
 import { lastPaid, cheapest, type WatchOffer } from "@/lib/personal/price-watch";
-import { isConfirmed, searchCommunity, sharingOn } from "@/lib/personal/community";
+import { isConfirmed, productKey, searchCommunity, sharingOn } from "@/lib/personal/community";
+import { lookupNames, matchCommunity } from "@/lib/personal/product-match";
+import { codeOfCountryName, countryForShared } from "@/lib/country";
 import { BUDGET_AREAS, budgetView, pickBudget, readBudget, spentByArea, spentByTypeId } from "@/lib/personal/budget";
 import { fetchMonthInputs } from "@/lib/personal/budget-data";
 import { monthStart } from "@/lib/personal/utilities";
@@ -93,8 +95,8 @@ async function communityOffers(db: Db, uid: string, p: Product): Promise<WatchOf
   try {
     if (!(await sharingOn(db, uid))) return [];
     const prof = await db.from("profiles").select("home_country").eq("id", uid).maybeSingle();
-    const country = ((prof.data as { home_country?: string | null } | null)?.home_country ?? null) || null;
-    const rows = await searchCommunity(db, { keys: [p.key] }, country);
+    const country = countryForShared(p.currency, codeOfCountryName((prof.data as { home_country?: string | null } | null)?.home_country ?? null));
+    const rows = matchCommunity(p, await searchCommunity(db, { keys: [productKey(p)], names: lookupNames([p]) }, country));
     return rows.filter((r) => r.currency === p.currency && Number(r.price) > 0 && isConfirmed(r)).map((r) => ({ store: r.store_name, price: Number(r.price), source: "community" as const }));
   } catch { return []; }
 }

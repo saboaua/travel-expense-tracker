@@ -16,6 +16,7 @@ type Preview = {
   total: number; kept: number; seenBefore: number; fresh: number;
   skipped: { missing: number; badPrice: number; duplicate: number; example: number; farOff: number };
   sample: { store: string; product: string; currency: string; price: number }[];
+  shops?: { name: string; rows: number; status: "similar" | "new"; suggestion: string | null }[];
 };
 type Recent = { at: string; file: string; added: number; stores: { name: string; count: number }[] };
 type Status = { added: number; uploads: number; lastAt: string | null; recent?: Recent[] };
@@ -29,6 +30,7 @@ export default function AdminCommunityPricesPage() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [country, setCountry] = useState("AW");
+  const [rename, setRename] = useState<Record<string, string>>({}); // shop name in the file -> a shop the app already knows
   const input = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => {
@@ -41,14 +43,15 @@ export default function AdminCommunityPricesPage() {
     body.set("file", f);
     body.set("mode", mode);
     body.set("country", country);
+    if (mode === "import" && Object.keys(rename).length) body.set("rename", JSON.stringify(rename));
     const res = await fetch("/api/admin/community-import", { method: "POST", body });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Something went wrong.");
     return data;
   };
-  const reset = () => { setFile(null); setPreview(null); if (input.current) input.current.value = ""; };
+  const reset = () => { setFile(null); setPreview(null); setRename({}); if (input.current) input.current.value = ""; };
   const choose = async (f: File | null) => {
-    setFile(f); setPreview(null); setError(null); setDone(null);
+    setFile(f); setPreview(null); setRename({}); setError(null); setDone(null);
     if (!f) return;
     setBusy(true);
     try { setPreview(await send(f, "preview")); } catch (e) { setError(e instanceof Error ? e.message : "Could not read that file."); setFile(null); } finally { setBusy(false); }
@@ -104,7 +107,7 @@ export default function AdminCommunityPricesPage() {
         <CardContent className="space-y-3 text-sm">
           <ol className="list-decimal space-y-1.5 pl-5">
             <li>Download the template and open it in Excel.</li>
-            <li>One row per price: <b>Store</b>, <b>Product</b>, <b>Price</b>, <b>Currency</b>. Size and Unit are optional: Size like 330 ml, Unit only for items sold by weight.</li>
+            <li>One row per price: <b>Store</b>, <b>Product</b>, <b>Price</b>, <b>Currency</b>. Optional: Size like 330 ml, Unit for items sold by weight, and Country (AW, SR, PA) when the file has shops from more than one country.</li>
             <li>Delete the EXAMPLE rows, save as .xlsx or .csv, and choose it below.</li>
           </ol>
           <a href="/api/admin/community-import?template=1" download className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-sm font-semibold hover:bg-muted" data-testid="prices-template"><Download className="h-4 w-4" aria-hidden="true" />Download the template</a>
@@ -124,6 +127,23 @@ export default function AdminCommunityPricesPage() {
                   <div key={String(l)} className={`flex justify-between gap-3 px-3 py-2 ${i === 1 ? "font-bold" : ""}`}><dt>{l}</dt><dd className="tabular-nums">{Number(v).toLocaleString()}</dd></div>
                 ))}
               </dl>
+              {!!preview.shops?.length && (
+                <div className="space-y-2" data-testid="prices-shops">
+                  <p className="text-sm font-semibold">Shops to check</p>
+                  {preview.shops.map((s) => (
+                    <div key={s.name} className="space-y-1.5 rounded-xl border p-3 text-sm" data-testid="prices-shop">
+                      <p className="font-medium">{s.name} <span className="font-normal text-muted-foreground">· {s.rows.toLocaleString()} prices</span></p>
+                      {s.status === "similar" && s.suggestion ? (
+                        rename[s.name] === s.suggestion ? (
+                          <p className="flex flex-wrap items-center gap-2 text-muted-foreground">Added as {s.suggestion}.<button type="button" className="min-h-11 font-semibold text-primary" onClick={() => setRename(({ [s.name]: _gone, ...rest }) => { void _gone; return rest; })}>Keep my name</button></p>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2"><span className="text-muted-foreground">Looks like {s.suggestion}, a shop that is already there.</span><Button variant="outline" className="h-11" data-testid="prices-shop-use" onClick={() => setRename((r) => ({ ...r, [s.name]: s.suggestion! }))}>Use {s.suggestion}</Button></div>
+                        )
+                      ) : <p className="text-muted-foreground">Not in the directory yet. It is added as a new shop.</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
               <ul className="text-sm text-muted-foreground">{preview.sample.map((s) => <li key={`${s.store}${s.product}`}>{s.store} · {s.product} · {s.currency} {s.price.toFixed(2)}</li>)}</ul>
               <div className="flex gap-2">
                 <Button variant="outline" className="h-11" disabled={busy} onClick={reset}>Cancel</Button>

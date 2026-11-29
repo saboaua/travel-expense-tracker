@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { requireAdminService } from "@/lib/admin-roles-api";
 import { logAudit } from "@/lib/audit";
 import { rateLimit } from "@/lib/rate-limit";
-import { MAX_PRICE_ROWS, parsePrices, rowsFingerprint, splitFarOff } from "@/lib/personal/price-import";
+import { MAX_PRICE_ROWS, checkShops, parsePrices, renameShops, rowsFingerprint, splitFarOff } from "@/lib/personal/price-import";
 import type { SharedRow } from "@/lib/personal/community";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month
 async function template(): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Prices", { views: [{ state: "frozen", ySplit: 1 }] });
-  ws.columns = [{ header: "Store", width: 28 }, { header: "Product", width: 46 }, { header: "Price", width: 12, style: { numFmt: "0.00" } }, { header: "Currency", width: 12 }, { header: "Unit", width: 10 }, { header: "Size", width: 14 }];
+  ws.columns = [{ header: "Store", width: 28 }, { header: "Product", width: 46 }, { header: "Price", width: 12, style: { numFmt: "0.00" } }, { header: "Currency", width: 12 }, { header: "Unit", width: 10 }, { header: "Size", width: 14 }, { header: "Country", width: 10 }];
   const h = ws.getRow(1);
   h.font = { bold: true, color: { argb: "FFFFFFFF" } };
   h.height = 22;
@@ -37,12 +37,13 @@ async function template(): Promise<Buffer> {
   const how = wb.addWorksheet("How to fill this in");
   how.getColumn(1).width = 120;
   [
-    "One row per price. Store, Product, Price and Currency are needed. Unit and Size are optional.",
+    "One row per price. Store, Product, Price and Currency are needed. Unit, Size and Country are optional.",
     "Store: the shop name as printed on the receipt (Ling & Sons, Super Food Plaza). The same shop written two ways is treated as one shop.",
     "Product: the name as printed (Coca-Cola can, Milk). Put the size in the Size column, or at the end of the name (Coca-Cola 330 ml). The size is how the app tells a small pack from a large one.",
     "Size: 330 ml, 1 L, 15.5 oz, 500 g, 10 count, 4 rolls. A pack like 3 x 113 g is read as one 339 g pack, so the price is for the whole pack. Leave it empty when the name already has the size.",
     "Price: what one item (or one kg or lb) costs on the shelf or receipt. Use a dot for decimals. Do not put the line total of several items.",
     "Currency: AWG, USD, EUR or ANG. Any 3-letter code works.",
+    "Country: the 2-letter code of the country the shop is in (AW, SR, PA). Shoppers in that country compare against these prices. Leave it empty to use the country chosen on the import page.",
     "Unit: leave empty for items sold per piece or pack. Type kg or lb when the price is per weight (tomatoes 4.95 per kg).",
     "Rows that start with EXAMPLE are never imported. Delete them or leave them.",
     "Importing only adds. Nothing already in the community prices is changed or removed.",
@@ -105,7 +106,10 @@ export async function POST(request: Request) {
   if (tooMany) return NextResponse.json({ error: `The file has more than ${MAX_PRICE_ROWS.toLocaleString()} rows. Split it and import each part. Nothing was imported.` }, { status: 400 });
   const parsed = parsePrices(head, body);
   if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
-  if (country) for (const r of parsed.rows) r.country = country;
+  let rename: Record<string, string> = {};
+  try { const raw = form.get("rename"); if (typeof raw === "string" && raw) { const o = JSON.parse(raw) as unknown; if (o && typeof o === "object") rename = Object.fromEntries(Object.entries(o as Record<string, unknown>).filter(([, v]) => typeof v === "string")) as Record<string, string>; } } catch { /* no renames */ }
+  parsed.rows = renameShops(parsed.rows, rename);
+  if (country) for (const r of parsed.rows) r.country = r.country ?? country; // a row's own Country column wins
   if (!parsed.rows.length) return NextResponse.json({ error: "No usable prices found. Nothing was imported." }, { status: 400 });
 
   // The same prices are never counted twice
@@ -127,7 +131,20 @@ export async function POST(request: Request) {
   const { kept, farOff } = splitFarOff(parsed.rows, existing);
   if (!kept.length) return NextResponse.json({ error: "Every price was left out. Nothing was imported." }, { status: 400 });
   const seenBefore = kept.filter((r) => pairs.has(`${r.store_key}|${r.product_key}`)).length;
+  // The shops in the file against the ones the app already knows (the directory and the stores people shared prices for), so a spelling variant
+  // never becomes a second shop
+  const countries = [...new Set(kept.map((r) => r.country).filter((c): c is string => !!c))];
+  const known: string[] = [];
+  let shopCheckOk = countries.length > 0;
+  if (shopCheckOk) {
+    const dir = await a.admin.from("supermarket_places").select("name").in("country", countries).limit(5000);
+    const shared = await a.admin.from("shared_prices").select("store_name").in("country", countries).limit(5000);
+    if (dir.error && shared.error) shopCheckOk = false;
+    for (const r of [...(dir.data ?? []), ...(shared.data ?? [])] as { name?: string; store_name?: string }[]) { const n = r.name ?? r.store_name; if (n && !known.includes(n)) known.push(n); }
+  }
+  const shops = shopCheckOk && known.length ? checkShops(kept, known).slice(0, 30) : [];
   const summary = {
+    shops,
     total: parsed.total, kept: kept.length, seenBefore, fresh: kept.length - seenBefore,
     skipped: { ...parsed.skipped, farOff: farOff.length },
     sample: kept.slice(0, 3).map((r: SharedRow) => ({ store: r.store_name, product: r.product_name, currency: r.currency, price: r.price })),

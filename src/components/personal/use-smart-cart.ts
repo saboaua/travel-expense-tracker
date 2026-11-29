@@ -8,9 +8,10 @@ import { fetchAll } from "@/lib/personal/fetch-all";
 import { useCachedQuery } from "@/lib/use-cached-query";
 import { buildProducts, type MatchDecision } from "@/lib/personal/price-compare";
 import type { TrackerRow } from "@/lib/personal/grocery";
-import { externalPrices } from "@/lib/personal/best-prices";
+import { communityExternal, externalPrices } from "@/lib/personal/best-prices";
+import { lookupNames } from "@/lib/personal/product-match";
 import { ONLINE_CURRENCY, type OnlineMatch } from "@/lib/store-prices";
-import { searchCommunity } from "@/lib/personal/community";
+import { productKey, searchCommunity } from "@/lib/personal/community";
 import { sameStore, type ExternalPrice, type LatLng, type ListItem } from "@/lib/personal/basket";
 import { DEFAULT_SETTINGS, MAX_ADDED, addedExternal, addedProduct, habitItems, learning, planCart, splitRuns, tripsPerMonth, sanitizeAdded, sanitizeSettings, smartBaskets, storeRows, usualStore, type AddedItem, type HabitItem, type SmartSettings } from "@/lib/personal/smart-cart";
 import { searchBestPrices } from "@/lib/personal/best-prices";
@@ -119,15 +120,16 @@ export function useSmartCart() {
     setExternalReady(false);
     (async () => {
       const keys = itemsKey.split("|");
+      const wanted = inCur.filter((p) => keys.includes(p.key));
       const [c, o] = await Promise.all([
-        searchCommunity(createClient(), { keys }, countryForShared(currency, country)).catch(() => []),
+        searchCommunity(createClient(), { keys: wanted.map(productKey), names: lookupNames(wanted) }, countryForShared(currency, country)).catch(() => []),
         currency === ONLINE_CURRENCY
           ? fetch("/api/store-prices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ products: inCur.filter((p) => keys.includes(p.key)).map((p) => ({ key: p.key, names: p.names.map((n) => n.name) })) }) })
               .then(async (r) => (r.ok ? (((await r.json()) as { matches?: Record<string, OnlineMatch[]> }).matches ?? {}) : {}))
               .catch(() => ({}) as Record<string, OnlineMatch[]>)
           : Promise.resolve({} as Record<string, OnlineMatch[]>),
       ]);
-      if (!off) { setExternal(externalPrices(c, o, currency)); setExternalReady(true); }
+      if (!off) { setExternal(externalPrices(communityExternal(inCur.filter((p) => keys.includes(p.key)), c, currency), o, currency)); setExternalReady(true); }
     })();
     return () => { off = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- itemsKey is the list of products asked about
@@ -149,7 +151,7 @@ export function useSmartCart() {
       for (const a of listedItems) {
         const q = a.name;
         const [c, o] = await Promise.all([
-          searchCommunity(createClient(), { q }, countryForShared(currency, country)).catch(() => []),
+          searchCommunity(createClient(), { q, names: [q] }, countryForShared(currency, country)).catch(() => []),
           currency === ONLINE_CURRENCY
             ? fetch("/api/store-prices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ search: q }) }).then(async (r) => (r.ok ? (((await r.json()) as { results?: OnlineMatch[] }).results ?? []) : [])).catch(() => [] as OnlineMatch[])
             : Promise.resolve([] as OnlineMatch[]),
@@ -157,7 +159,7 @@ export function useSmartCart() {
         if (off) return;
         const want = [...productWords(a.name)].sort().join(" ");
         const g = searchBestPrices({ q, products: [], community: c, online: o, currency }).find((x) => [...productWords(x.name)].sort().join(" ") === want && (!a.size || !x.size || a.size.toLowerCase().replace(/\s+/g, "") === x.size.toLowerCase().replace(/\s+/g, "")));
-        const offers = g ? g.offers.filter((x) => x.source !== "own").map((x) => ({ store: x.store, price: x.price, source: x.source as "community" | "online" })) : [];
+        const offers = g ? g.offers.filter((x) => x.source !== "own").map((x) => ({ store: x.store, price: x.price, source: (x.source === "list" ? "community" : x.source) as "community" | "online" })) : [];
         if (offers.length > 0) update((s) => ({ ...s, added: s.added.map((x) => (x.key === a.key ? { ...x, offers: offers.slice(0, 12) } : x)) }));
       }
     })();

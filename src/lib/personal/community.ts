@@ -42,7 +42,8 @@ export function oldPriceCount(products: Product[], now: Date): number {
 }
 
 /** `reporters` is how many different shoppers paid about that price. `confirmed` is true when 3 or more paid within 5% of the middle price. */
-export type CommunityRow = { product_key: string; product_name: string; size_label: string | null; currency: string; store_name: string; price: number; reporters: number; last_month: string; confirmed?: boolean };
+/** `trusted` is a price from an admin price list (listed_on is the day it was uploaded). */
+export type CommunityRow = { product_key: string; product_name: string; size_label: string | null; currency: string; store_name: string; price: number; reporters: number; last_month: string; confirmed?: boolean; trusted?: boolean; listed_on?: string | null };
 /** Confirmed before the database said so (an older database): 3 or more shoppers. */
 export const isConfirmed = (r: { reporters: number; confirmed?: boolean }) => r.confirmed ?? r.reporters >= 3;
 /** What a price shows under it: "Seen by 1 shopper", "Seen by 2 shoppers", "Confirmed by 5 shoppers", or "3 shoppers, prices differ". */
@@ -52,14 +53,20 @@ export function shopperLabel(reporters: number, confirmed: boolean): string {
   if (n >= 3) return `${n} shoppers, prices differ`;
   return `Seen by ${n} shopper${n === 1 ? "" : "s"}`;
 }
-export type CommunityProduct = { key: string; name: string; size: string | null; currency: string; stores: { store: string; price: number; reporters: number; confirmed: boolean; lowest: boolean }[] };
+/** What an admin price list price shows under it: "Price list, Nov 29" */
+export function priceListLabel(listedOn: string | null | undefined, fallbackMonth?: string | null): string {
+  const d = listedOn || fallbackMonth;
+  const t = d ? Date.parse(`${d.slice(0, 10)}T00:00:00Z`) : NaN;
+  return Number.isFinite(t) ? `Price list, ${new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}` : "Price list";
+}
+export type CommunityProduct = { key: string; name: string; size: string | null; currency: string; stores: { store: string; price: number; reporters: number; confirmed: boolean; lowest: boolean; trusted: boolean; listedOn: string | null }[] };
 
 /** Group the rows the database returned by product, cheapest store first; the lowest is marked. */
 export function groupCommunity(rows: CommunityRow[]): CommunityProduct[] {
   const by = new Map<string, CommunityProduct>();
   for (const r of rows) {
     const g = by.get(`${r.product_key}`) ?? { key: r.product_key, name: r.product_name, size: r.size_label, currency: r.currency, stores: [] };
-    g.stores.push({ store: r.store_name, price: Number(r.price), reporters: r.reporters, confirmed: isConfirmed(r), lowest: false });
+    g.stores.push({ store: r.store_name, price: Number(r.price), reporters: r.reporters, confirmed: isConfirmed(r), lowest: false, trusted: r.trusted === true, listedOn: r.listed_on ?? null });
     by.set(r.product_key, g);
   }
   const out = [...by.values()];
@@ -108,21 +115,29 @@ export async function shareNow(supabase: SupabaseClient, uid: string, products: 
  * community_search for one country. A database that has not had migration_country.sql run yet does not know the country argument:
  * then the same search is made without it (every country), so nothing stops working before the migration.
  */
-export async function searchCommunity(supabase: SupabaseClient, args: { q?: string; keys?: string[] }, country: string | null): Promise<CommunityRow[]> {
+export async function searchCommunity(supabase: SupabaseClient, args: { q?: string; keys?: string[]; names?: string[] }, country: string | null): Promise<CommunityRow[]> {
+  // Prices of one country are never mixed with another's: without a country nothing is shown
+  if (!country) return [];
   // The database returns a limited number of rows per call, so a long list of products is asked in small batches: none is cut off.
-  if (args.keys && args.keys.length > KEY_BATCH) {
-    const batches: string[][] = [];
-    for (let i = 0; i < args.keys.length; i += KEY_BATCH) batches.push(args.keys.slice(i, i + KEY_BATCH));
-    const parts = await Promise.all(batches.map((keys) => searchCommunity(supabase, { ...args, keys }, country)));
-    return parts.flat();
+  if ((args.keys?.length ?? 0) > KEY_BATCH || (args.names?.length ?? 0) > KEY_BATCH) {
+    const chunks = (xs: string[] | undefined) => { const out: string[][] = []; for (let i = 0; i < (xs?.length ?? 0); i += KEY_BATCH) out.push(xs!.slice(i, i + KEY_BATCH)); return out; };
+    const calls = [
+      ...chunks(args.keys).map((keys) => ({ q: args.q, keys })),
+      ...chunks(args.names).map((names) => ({ q: args.q, names })),
+    ];
+    const parts = await Promise.all(calls.map((c) => searchCommunity(supabase, c, country)));
+    const seen = new Set<string>();
+    return parts.flat().filter((r) => { const k = `${r.product_key}|${r.store_name}`; if (seen.has(k)) return false; seen.add(k); return true; });
   }
   try {
-    if (country) {
-      const r = await supabase.rpc("community_search", { ...args, ctry: country });
-      if (!r.error) return (r.data ?? []) as CommunityRow[];
-    }
-    const r = await supabase.rpc("community_search", args);
-    return r.error ? [] : ((r.data ?? []) as CommunityRow[]);
+    const r = await supabase.rpc("community_search", { ...args, ctry: country });
+    if (!r.error) return (r.data ?? []) as CommunityRow[];
+    // A database that has not had migration_price_lists.sql run does not know `names`: the same search by keys or text, as before
+    const { names: _names, ...plain } = args; void _names;
+    if (args.names && (plain.keys?.length || plain.q)) { const r2 = await supabase.rpc("community_search", { ...plain, ctry: country }); if (!r2.error) return (r2.data ?? []) as CommunityRow[]; }
+    // ... and one that has not had migration_country.sql run does not know the country: every country, as before
+    const r3 = await supabase.rpc("community_search", plain);
+    return r3.error ? [] : ((r3.data ?? []) as CommunityRow[]);
   } catch { return []; }
 }
 

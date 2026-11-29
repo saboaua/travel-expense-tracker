@@ -18,8 +18,10 @@ const fake = { rpc: async (_n: string, a: { keys?: string[]; ctry?: string }) =>
   eq(rows.length, 130, "every batch's prices come back together");
   eq(calls.every((c) => c.ctry === "AW"), true, "every batch is limited to the same country");
   calls.length = 0;
-  await searchCommunity(fake as never, { keys: keys.slice(0, 10) }, null);
+  await searchCommunity(fake as never, { keys: keys.slice(0, 10) }, "AW");
   eq(calls.length, 1, "a short list is one call");
+  calls.length = 0;
+  eq([(await searchCommunity(fake as never, { keys: keys.slice(0, 10) }, null)).length, calls.length], [0, 0], "no country, nothing shown: one country's prices are never mixed with another's");
   calls.length = 0;
   await searchCommunity(fake as never, { q: "milk" }, "AW");
   eq(calls.length, 1, "a text search is one call");

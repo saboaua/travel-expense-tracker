@@ -6,6 +6,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { claimOnce, sendPush } from "@/lib/push";
 import { fetchPriceMatches, fetchPrices } from "@/lib/offline-grocery";
+import { productKey, searchCommunity } from "@/lib/personal/community";
+import { lookupNames, matchCommunity } from "@/lib/personal/product-match";
+import { codeOfCountryName, countryForShared } from "@/lib/country";
 import { buildProducts, type Product } from "@/lib/personal/price-compare";
 import { decide, hitsMessage, ownOffers, readWatch, WATCH_COLS, type Watch, type WatchOffer } from "@/lib/personal/price-watch";
 import { matchProducts, ONLINE_CURRENCY, staleDays, STORE_IDS, type Answer, type CatalogItem, type StoreId } from "@/lib/store-prices";
@@ -65,10 +68,16 @@ async function offersFor(db: SupabaseClient, uid: string, watches: Watch[], cata
   }
 
   // 3. community prices (only ones several people reported); left out when the database will not answer
+  // (the same product under any spelling, and only prices of the country the money is from or the person lives in)
   try {
-    const r = await db.rpc("community_search", { keys: [...new Set(watches.map((w) => w.product_key))] });
-    if (!r.error) for (const c of (r.data ?? []) as { product_key: string; currency: string; store_name: string; price: number | string }[]) {
-      for (const w of watches) if (w.product_key === c.product_key && w.currency === c.currency && Number(c.price) > 0) add(w, { store: c.store_name, price: Number(c.price), source: "community" });
+    const prof = await db.from("profiles").select("home_country").eq("id", uid).maybeSingle();
+    const home = codeOfCountryName((prof.data as { home_country?: string | null } | null)?.home_country ?? null);
+    for (const cur of new Set(watches.map((w) => w.currency))) {
+      const ws = watches.filter((w) => w.currency === cur && products.has(w.product_key));
+      const ps = ws.map((w) => products.get(w.product_key)!);
+      if (!ps.length) continue;
+      const rows = await searchCommunity(db, { keys: ps.map(productKey), names: lookupNames(ps) }, countryForShared(cur, home));
+      for (const w of ws) for (const c of matchCommunity(products.get(w.product_key)!, rows)) if (Number(c.price) > 0) add(w, { store: c.store_name, price: Number(c.price), source: "community" });
     }
   } catch { /* community prices are an extra */ }
   return out;

@@ -6,12 +6,13 @@
  *  - online shop prices Lifolio keeps (the daily copy of the online supermarkets' own lists)
  * Pure, so it is unit-tested.
  */
-import { groupCommunity, productKey, shopperLabel, type CommunityRow } from "@/lib/personal/community";
-import { coreWords, productWords, type Product } from "@/lib/personal/price-compare";
+import { groupCommunity, priceListLabel, productKey, shopperLabel, type CommunityRow } from "@/lib/personal/community";
+import { productWords, type Product } from "@/lib/personal/price-compare";
+import { matchCommunity, productSig as sig } from "@/lib/personal/product-match";
 import type { OnlineMatch } from "@/lib/store-prices";
 import type { ExternalPrice } from "@/lib/personal/basket";
 
-export type OfferSource = "own" | "community" | "online";
+export type OfferSource = "own" | "community" | "list" | "online";
 export type Offer = { store: string; price: number; source: OfferSource; note: string; best: boolean };
 export type PriceGroup = { key: string; name: string; size: string | null; currency: string; offers: Offer[] };
 
@@ -26,10 +27,6 @@ export function nameMatches(q: string, name: string): boolean {
 }
 
 const sameWords = (a: string, b: string) => { const x = [...productWords(a)].sort().join(" "); return x.length > 0 && x === [...productWords(b)].sort().join(" "); };
-
-/** Words a shop adds to a name that do not make it another product: "Doritos Sweet Chili" and "Doritos Sweet Chili Tortilla Chips" */
-const FILLER = new Set(["chip", "chips", "tortilla", "flavored", "flavoured", "snack", "snacks", "bag"]);
-const sig = (name: string) => coreWords(productWords(name)).filter((w) => !FILLER.has(w)).sort().join(" ");
 
 type Draft = { key: string; name: string; size: string | null; currency: string; offers: Omit<Offer, "best">[] };
 
@@ -75,7 +72,7 @@ export function searchBestPrices(args: { q: string; products: Product[]; communi
 
   for (const c of groupCommunity(community.filter((r) => r.currency === currency))) {
     const g = put(c.key, c.name, c.size);
-    for (const s of c.stores) g.offers.push({ store: s.store, price: s.price, source: "community", note: `Community, ${shopperLabel(s.reporters, s.confirmed).toLowerCase()}` });
+    for (const s of c.stores) g.offers.push(s.trusted ? { store: s.store, price: s.price, source: "list", note: priceListLabel(s.listedOn) } : { store: s.store, price: s.price, source: "community", note: `Community, ${shopperLabel(s.reporters, s.confirmed).toLowerCase()}` });
   }
 
   mergeLookalikes(groups);
@@ -104,12 +101,41 @@ export function searchBestPrices(args: { q: string; products: Product[]; communi
 }
 
 /**
- * Community and online prices for the products on a list, as real prices to fill the gaps in the basket totals. Community rows are only
+ * Every shop's price for one product, cheapest first: what you paid, the community and admin price lists, and the online lists.
+ * The same product written another way by a shop still counts (see product-match.ts). Used by the Price tracker card.
+ */
+export function productOffers(p: Product, community: CommunityRow[], online: OnlineMatch[] = []): Offer[] {
+  const out: Omit<Offer, "best">[] = p.stores.map((s) => ({ store: s.store, price: s.latest.price, source: "own" as const, note: `${s.latest.noted ? "Price you noted" : "Your receipt"}, ${s.latest.date}` }));
+  for (const c of groupCommunity(matchCommunity(p, community))) {
+    for (const s of c.stores) out.push(s.trusted ? { store: s.store, price: s.price, source: "list", note: priceListLabel(s.listedOn) } : { store: s.store, price: s.price, source: "community", note: shopperLabel(s.reporters, s.confirmed) });
+  }
+  for (const m of online) if (m.price > 0 && m.status === "same") out.push({ store: m.storeName, price: m.price, source: "online", note: m.ai ? "Online price list, checked automatically" : "Online price list" });
+  const seen = new Map<string, Omit<Offer, "best">>();
+  for (const o of out) { const k = `${o.store.toLowerCase()}|${o.source}`; const old = seen.get(k); if (!old || o.price < old.price) seen.set(k, o); }
+  const rank = (o: Omit<Offer, "best">) => (o.source === "own" ? 0 : o.source === "list" ? 1 : o.source === "community" ? 2 : 3);
+  return [...seen.values()].sort((a, b) => a.price - b.price || rank(a) - rank(b) || a.store.localeCompare(b.store)).map((o, i) => ({ ...o, best: i === 0 }));
+}
+
+/**
+ * Community and admin list prices for your products as real prices to fill the gaps in the basket totals, keyed by YOUR product key (the key
+ * the list uses), whatever way the shop spells the item. Rows are the ones the database returned for those products.
+ */
+export function communityExternal(products: Product[], community: CommunityRow[], currency: string): ExternalPrice[] {
+  const out: ExternalPrice[] = [];
+  for (const p of products) {
+    if (p.currency !== currency) continue;
+    for (const r of matchCommunity(p, community)) if (Number(r.price) > 0) out.push({ store: r.store_name, key: p.key, price: Number(r.price), source: "community", date: r.last_month ?? null });
+  }
+  return out;
+}
+
+/**
+ * Online prices for the products on a list, as real prices to fill the gaps in the basket totals. Community rows are only
  * ones the database returns (the last 3 months, from one shopper up); online matches too, those that are only a similar item flagged so the list says so.
  */
-export function externalPrices(community: CommunityRow[], online: Record<string, OnlineMatch[]>, currency: string): ExternalPrice[] {
-  const out: ExternalPrice[] = [];
-  for (const r of community) if (r.currency === currency && Number(r.price) > 0) out.push({ store: r.store_name, key: r.product_key, price: Number(r.price), source: "community", date: r.last_month ?? null });
+export function externalPrices(community: ExternalPrice[], online: Record<string, OnlineMatch[]>, currency: string): ExternalPrice[] {
+  void currency;
+  const out: ExternalPrice[] = [...community];
   for (const [key, list] of Object.entries(online)) for (const m of list) if (m.price > 0) out.push({ store: m.storeName, key, price: m.price, source: "online", similar: m.status !== "same" });
   return out;
 }

@@ -18,6 +18,7 @@ import { ONLINE_CURRENCY, type OnlineMatch } from "@/lib/store-prices";
 const SOURCE_CLS: Record<OfferSource, string> = {
   own: "bg-blue-100 text-blue-900 dark:bg-blue-500/20 dark:text-blue-200",
   community: "bg-violet-100 text-violet-900 dark:bg-violet-500/20 dark:text-violet-200",
+  list: "bg-teal-100 text-teal-900 dark:bg-teal-500/20 dark:text-teal-200",
   online: "bg-indigo-100 text-indigo-900 dark:bg-indigo-500/20 dark:text-indigo-200",
 };
 
@@ -39,7 +40,7 @@ export function PriceSearch({ products, currency, country = null }: { products: 
     let shops: OnlineMatch[] = [];
     if (online) {
       const [c, o] = await Promise.all([
-        searchCommunity(createClient(), { q: text }, countryForShared(currency, country)),
+        searchCommunity(createClient(), { q: text, names: [text] }, countryForShared(currency, country)),
         currency === ONLINE_CURRENCY
           ? fetch("/api/store-prices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ search: text }) })
               .then(async (r) => (r.ok ? (((await r.json()) as { results?: OnlineMatch[] }).results ?? []) : []))

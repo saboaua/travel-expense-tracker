@@ -154,6 +154,11 @@ fake.setRpcHook(async (name, body, uid, bearer) => {
   if (name === "ack_traveler") { travelerSeen = true; return { status: 200, body: null }; }
   if (name === "community_search") communityCalls.push(body);
   if (name === "community_search" && body.ctry && body.ctry !== "AW") return { status: 200, body: [] };
+  if (name === "community_search" && /dorito/i.test(`${body.q ?? ""} ${(body.names ?? []).join(" ")}`)) return { status: 200, body: [
+    { product_key: "AWG|chili chip dorito spicy sweet tortilla|262 g|", product_name: "Doritos Spicy Sweet Chili Tortilla Chips 262 g", size_label: "262 g", currency: "AWG", store_name: "Amazing Supermarket", price: 9.95, reporters: 2, last_month: "2026-11-01", confirmed: false, trusted: false, listed_on: null },
+    { product_key: "AWG|chili dorito spicy sweet|262 g|", product_name: "Doritos Spicy Sweet Chili 262 g", size_label: "262 g", currency: "AWG", store_name: "Hua Run Supercenter", price: 10.45, reporters: 1, last_month: "2026-11-01", confirmed: true, trusted: true, listed_on: "2026-11-29" },
+    { product_key: "AWG|chili dorito spicy sweet|78 g|", product_name: "Doritos Spicy Sweet Chili 78 g", size_label: "78 g", currency: "AWG", store_name: "Small Bag Shop", price: 3.5, reporters: 1, last_month: "2026-11-01", confirmed: false, trusted: false, listed_on: null },
+  ] };
   if (name === "community_search") return { status: 200, body: /coca/i.test(String(body.q)) ? [
     { product_key: "AWG|coca cola|330 ml|", product_name: "Coca Cola", size_label: "330 ml", currency: "AWG", store_name: "New Ten Sing", price: 1.59, reporters: 7, last_month: "2026-11-01" },
     { product_key: "AWG|coca cola|330 ml|", product_name: "Coca Cola", size_label: "330 ml", currency: "AWG", store_name: "Ling & Sons", price: 1.45, reporters: 12, last_month: "2026-11-01" },
@@ -2228,6 +2233,34 @@ try {
     } finally {
       await ctx.close();
       for (const t of ["grocery_receipts", "grocery_items"]) { const a = fake.table(t); for (let i = a.length - 1; i >= 0; i--) if (String(a[i].id).includes("00000000e")) a.splice(i, 1); }
+    }
+  });
+
+  await test("prices: the product card lists every shop cheapest first, from your receipts, community and admin price lists, whatever way the other shop spells it", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const RID = "9c000000-0000-4000-8000-00000000f001";
+    fake.table("grocery_receipts").push({ id: RID, user_id: PAT, store: "My Oreo Supermarket", purchase_date: addDays(today, -2), total: 11.25, currency: "AWG", receipt_path: null, notes: null, created_at: new Date().toISOString() });
+    fake.table("grocery_items").push({ id: "9d000000-0000-4000-8000-00000000f101", receipt_id: RID, user_id: PAT, name: "Doritos Spicy Sweet Chili 262.2G", normalized_name: "doritos spicy sweet chili 262.2g", category: "Snacks", quantity: 1, unit_price: 11.25, line_total: 11.25, unit: null, created_at: new Date().toISOString() });
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.goto(`${BASE}/personal/groceries/prices`);
+      const card = page.getByTestId("price-product").filter({ hasText: "Doritos" }).first();
+      await card.waitFor({ timeout: 60000 });
+      await card.getByRole("button").first().click();
+      const list = card.getByTestId("where-cheapest");
+      await list.waitFor();
+      const rows = await list.getByTestId("where-cheapest-row").allInnerTexts();
+      assert(rows.length === 3, "three shops: the other bag size is not mixed in: " + rows.join(" | "));
+      assert(/Amazing Supermarket[\s\S]*9\.95/.test(rows[0]) && /Cheapest/.test(rows[0]), "cheapest first, tagged: " + rows[0]);
+      assert(/Hua Run Supercenter[\s\S]*Price list, Nov 29/.test(rows[1]), "the admin price list says when it was uploaded: " + rows[1]);
+      assert(/My Oreo Supermarket[\s\S]*You paid/.test(rows[2]), "what you paid is in the same list: " + rows[2]);
+      assert(!/Small Bag Shop/.test(await list.innerText()), "a different size is a different product");
+    } finally {
+      await ctx.close();
+      for (const t of ["grocery_receipts", "grocery_items"]) { const a = fake.table(t); for (let i = a.length - 1; i >= 0; i--) if (String(a[i].id).includes("00000000f")) a.splice(i, 1); }
     }
   });
 

@@ -148,7 +148,7 @@ function AddItemSheet({ sc, onClose }: { sc: Sc; onClose: () => void }) {
     let shops: OnlineMatch[] = [];
     if (online) {
       const [c, o] = await Promise.all([
-        searchCommunity(createClient(), { q: text }, countryForShared(sc.currency, sc.country)),
+        searchCommunity(createClient(), { q: text, names: [text] }, countryForShared(sc.currency, sc.country)),
         sc.currency === ONLINE_CURRENCY
           ? fetch("/api/store-prices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ search: text }) }).then(async (r) => (r.ok ? (((await r.json()) as { results?: OnlineMatch[] }).results ?? []) : [])).catch(() => [] as OnlineMatch[])
           : Promise.resolve([] as OnlineMatch[]),
@@ -166,7 +166,7 @@ function AddItemSheet({ sc, onClose }: { sc: Sc; onClose: () => void }) {
     const low = g.offers[0];
     const item: AddedItem = own
       ? { key, name: own.name, size: own.size, qty: 1, kind: "own", offers: [] }
-      : { key, name: g.name, size: g.size, qty: 1, kind: "listed", offers: g.offers.filter((o) => o.source !== "own").map((o) => ({ store: o.store, price: o.price, source: o.source as "community" | "online" })) };
+      : { key, name: g.name, size: g.size, qty: 1, kind: "listed", offers: g.offers.filter((o) => o.source !== "own").map((o) => ({ store: o.store, price: o.price, source: (o.source === "list" ? "community" : o.source) as "community" | "online" })) };
     return { g, own, key, low, item, there: inCart.has(key) };
   });
   const Row = ({ r }: { r: (typeof rows)[number] }) => (

@@ -20,9 +20,10 @@ import { fetchAll } from "@/lib/personal/fetch-all";
 import { useCachedQuery } from "@/lib/use-cached-query";
 import { buildProducts, type MatchDecision } from "@/lib/personal/price-compare";
 import type { TrackerRow } from "@/lib/personal/grocery";
-import { externalPrices } from "@/lib/personal/best-prices";
+import { communityExternal, externalPrices } from "@/lib/personal/best-prices";
+import { lookupNames } from "@/lib/personal/product-match";
 import { ONLINE_CURRENCY, type OnlineMatch } from "@/lib/store-prices";
-import { searchCommunity } from "@/lib/personal/community";
+import { productKey, searchCommunity } from "@/lib/personal/community";
 import { RADII, basketTotals, type ExternalPrice, bestStoreFor, distanceKm, LEVEL_LABEL, sameStore, splitAdvice, storeIndex, usualItems, type Level, type LatLng, type ListItem } from "@/lib/personal/basket";
 import { itemGrid, levelRows, levelWords, sourceNote, unpricedStores, verdict } from "@/lib/personal/best-store-view";
 import { useOnline } from "@/lib/use-online";
@@ -114,15 +115,16 @@ export function BestStore() {
     let off = false;
     (async () => {
       const keys = listKey.split("|");
+      const wanted = inCur.filter((p) => keys.includes(p.key));
       const [c, o] = await Promise.all([
-        searchCommunity(createClient(), { keys }, countryForShared(currency, country)),
+        searchCommunity(createClient(), { keys: wanted.map(productKey), names: lookupNames(wanted) }, countryForShared(currency, country)),
         currency === ONLINE_CURRENCY
           ? fetch("/api/store-prices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ products: inCur.filter((p) => keys.includes(p.key)).map((p) => ({ key: p.key, names: p.names.map((n) => n.name) })) }) })
               .then(async (r) => (r.ok ? (((await r.json()) as { matches?: Record<string, OnlineMatch[]> }).matches ?? {}) : {}))
               .catch(() => ({}) as Record<string, OnlineMatch[]>)
           : Promise.resolve({} as Record<string, OnlineMatch[]>),
       ]);
-      if (!off) setExternal(externalPrices(c, o, currency));
+      if (!off) setExternal(externalPrices(communityExternal(wanted, c, currency), o, currency));
     })();
     return () => { off = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- listKey is the list of products asked about
