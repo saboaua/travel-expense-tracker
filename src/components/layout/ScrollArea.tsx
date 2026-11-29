@@ -20,7 +20,7 @@ export function ScrollArea({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   return (
-    <div id={SCROLL_AREA_ID} className="max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:overscroll-y-contain print:!overflow-visible md:pl-64">
+    <div id={SCROLL_AREA_ID} className="max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:overscroll-y-contain print:!overflow-visible md:pl-20 lg:pl-64">
       {children}
     </div>
   );

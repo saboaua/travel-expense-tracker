@@ -53,7 +53,7 @@ function KeepHandy({ testId }: { testId: string }) {
   return (
     <section aria-label="Keep handy" data-testid={testId} className="space-y-2">
       <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Keep handy</h2>
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
         {items.map((i) => (
           <Link key={i.href + i.label} href={i.href} className={cn(tile, i.primary && "border-primary bg-primary text-primary-foreground hover:bg-primary/90")}>
             <i.icon className={cn("h-5 w-5 shrink-0", !i.primary && "text-primary")} aria-hidden="true" />

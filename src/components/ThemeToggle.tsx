@@ -21,7 +21,7 @@ function apply(theme: "light" | "dark") {
   m.setAttribute("content", BAR[theme]);
 }
 
-export function ThemeToggle({ className }: { className?: string }) {
+export function ThemeToggle({ className, labelClassName }: { className?: string; labelClassName?: string }) {
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
@@ -48,7 +48,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
     >
       <IconTile tone="appearance" className="h-8 w-8 rounded-lg">{theme === "dark" ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}</IconTile>
-      <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+      <span className={labelClassName}>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
     </Button>
   );
 }

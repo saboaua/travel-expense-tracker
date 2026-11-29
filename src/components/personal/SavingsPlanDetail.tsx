@@ -64,6 +64,7 @@ export function SavingsPlanDetail() {
   if (plan === null || !id) {
     return (
       <div className="mx-auto max-w-lg p-4 md:p-8">
+        <h1 className="sr-only">Savings plan</h1>
         <Link href="/personal/savings" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Savings</Link>
         <Alert className="mt-3">{error ?? "That savings plan was not found."}</Alert>
       </div>

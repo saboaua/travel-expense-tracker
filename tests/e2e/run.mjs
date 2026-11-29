@@ -7271,6 +7271,25 @@ try {
     console.log(`audit: ${out.length} page views written to /tmp/audit.json`);
   });
 
+  await test("tablet: the sidebar is a slim icon rail at 820 px with names on hover and for screen readers, and the full sidebar from 1024 px", async () => {
+    const { ctx, page } = await newPage();
+    await page.setViewportSize({ width: 820, height: 1000 });
+    await signIn(page, "pat@example.com", "Correct-Horse-1");
+    await page.waitForURL((u) => u.pathname === "/");
+    const bar = page.getByTestId("sidebar");
+    await bar.waitFor();
+    const w = async () => Math.round((await bar.boundingBox()).width);
+    assert((await w()) === 80, "the rail is 80 px wide at 820 px: " + (await w()));
+    const dash = bar.getByRole("link", { name: "Dashboard" });
+    assert((await dash.getAttribute("title")) === "Dashboard", "a rail item shows its name on hover");
+    assert((await dash.boundingBox()).width > 40 && (await dash.boundingBox()).height >= 40, "a rail item is at least 40 px to tap");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll on a tablet");
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForFunction(() => document.querySelector("[data-testid=sidebar]").getBoundingClientRect().width === 256);
+    assert(/Dashboard/.test(await bar.innerText()) && (await bar.getByText("Dashboard", { exact: true }).first().isVisible()), "the full sidebar shows its names from 1024 px");
+    await ctx.close();
+  });
+
   await test("smart cart: a weekly run and a monthly stock-up, with what a month saves", async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     ctx.setDefaultTimeout(60_000);
