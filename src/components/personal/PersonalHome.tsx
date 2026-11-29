@@ -44,10 +44,10 @@ function KeepHandy({ testId }: { testId: string }) {
   const tile = "press flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-1.5 py-2 text-center text-xs font-semibold shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-[56px] md:flex-row md:justify-start md:gap-2.5 md:rounded-xl md:px-3.5 md:py-0 md:text-left md:text-sm md:shadow-none";
   const items = [
     // Scan and Upload already sit at the top of the home page, so the first door here is Quick spend and the receipt door is Add a price
-    { href: "/personal/spend", label: "Quick spend", icon: Coins, primary: true, show: perms.has("personal") },
-    { href: "/personal/groceries/price-check", label: "Add a price", icon: Tag, primary: false, show: perms.has("personal") },
-    { href: "/personal/subscriptions", label: "Add subscription", icon: Repeat, primary: false, show: perms.has("subscriptions") },
-    { href: "/personal/loyalty", label: "Loyalty cards", icon: CreditCard, primary: false, show: perms.has("loyalty") },
+    { href: "/personal/spend", label: "Quick spend", icon: Coins, show: perms.has("personal") },
+    { href: "/personal/groceries/price-check", label: "Add a price", icon: Tag, show: perms.has("personal") },
+    { href: "/personal/subscriptions", label: "Add subscription", icon: Repeat, show: perms.has("subscriptions") },
+    { href: "/personal/loyalty", label: "Loyalty cards", icon: CreditCard, show: perms.has("loyalty") },
   ].filter((i) => i.show);
   if (items.length === 0) return null;
   return (
@@ -55,10 +55,8 @@ function KeepHandy({ testId }: { testId: string }) {
       <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Keep handy</h2>
       <div className="grid grid-flow-col auto-cols-fr gap-2.5 md:grid-flow-row md:grid-cols-4">
         {items.map((i) => (
-          <Link key={i.href + i.label} href={i.href} className={cn(tile, i.primary && "border-primary bg-primary text-primary-foreground hover:bg-primary/90")}>
-            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl md:h-auto md:w-auto md:rounded-none", i.primary ? "bg-primary-foreground/15 md:bg-transparent" : "bg-primary/10 md:bg-transparent")}>
-              <i.icon className={cn("h-5 w-5 shrink-0", !i.primary && "text-primary")} aria-hidden="true" />
-            </span>
+          <Link key={i.href + i.label} href={i.href} className={tile}>
+            <i.icon className="h-6 w-6 shrink-0 text-primary md:h-5 md:w-5" aria-hidden="true" />
             <span className="min-w-0 leading-tight md:flex-1 md:text-left">{i.label}</span>
           </Link>
         ))}
