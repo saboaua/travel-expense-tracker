@@ -35,12 +35,14 @@ function greetingFor(hour: number) {
 
 export function DashboardHeader({ firstName, initials, avatarUrl, activeCount, scanOptions, home = null, notifications = [], canUseTrips = true, weather, hasPersonalView = false }: Props) {
   const [greeting, setGreeting] = useState("Welcome back");
+  const [today, setToday] = useState("");
   const [online, setOnline] = useState(true);
   // Follows the Personal / Business tab below; Personal is the default, like the tabs
   const [view, setView] = useState<"personal" | "business">("personal");
 
   useEffect(() => {
     setGreeting(greetingFor(new Date().getHours()));
+    setToday(new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }));
     const sync = () => setOnline(navigator.onLine);
     sync();
     try {
@@ -80,7 +82,8 @@ export function DashboardHeader({ firstName, initials, avatarUrl, activeCount, s
             <span className={`absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-card ${online ? "bg-emerald-500" : "bg-slate-400"}`} />
           </Link>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-bold md:text-2xl">
+            <p className="text-xs text-muted-foreground md:hidden" data-testid="greeting-date" suppressHydrationWarning>{today}</p>
+            <h1 className="truncate text-xl font-bold md:text-2xl">
               {greeting}
               {name ? `, ${name}` : ""}
             </h1>

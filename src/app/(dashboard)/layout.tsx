@@ -1,5 +1,6 @@
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
+import { AddFab } from "@/components/layout/AddFab";
 import { ScrollArea } from "@/components/layout/ScrollArea";
 import { ViewportGuard } from "@/components/layout/ViewportGuard";
 import { DeferredHelpers } from "@/components/layout/DeferredHelpers";
@@ -18,6 +19,7 @@ export default function DashboardLayout({
         <main className="pb-6 md:pb-8">{children}</main>
       </ScrollArea>
       <MobileNav />
+      <AddFab />
       <DeferredHelpers />
       <ViewportGuard />
     </div>

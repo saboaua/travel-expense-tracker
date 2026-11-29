@@ -1307,6 +1307,39 @@ try {
     await ctx.close();
   });
 
+  await test("app feel on a phone: the + button opens the Add sheet on the main pages (not on forms), the sheet closes with Escape, and swiping a receipt row deletes it after asking", async () => {
+    const rid = "00000000-0000-4000-8000-0000000000f7";
+    fake.table("grocery_receipts").push({ id: rid, user_id: PAT, store: "Swipe Test Shop", purchase_date: new Date().toLocaleDateString("en-CA"), total: 12.5, currency: "USD", receipt_path: null, notes: null, area: "shopping", created_at: new Date().toISOString() });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.getByTestId("add-fab").waitFor();
+      const fb = await page.getByTestId("add-fab").boundingBox();
+      assert(fb && fb.width >= 44 && fb.height >= 44 && fb.y + fb.height < 844 - 56, "the + button is a big target above the bottom menu: " + JSON.stringify(fb));
+      await page.getByTestId("add-fab").click();
+      await page.getByTestId("add-sheet").waitFor();
+      assert((await page.getByTestId("add-scan").count()) === 1 && (await page.getByTestId("add-upload").count()) === 1 && (await page.getByTestId("add-spend").count()) === 1, "the sheet offers scan, upload and quick spend on Home");
+      await page.keyboard.press("Escape");
+      await page.getByTestId("add-sheet").waitFor({ state: "detached" });
+      await page.getByTestId("add-fab").click();
+      await page.getByTestId("add-spend").click();
+      await page.waitForURL((u) => u.pathname === "/personal/spend", { timeout: 20_000 });
+      assert((await page.getByTestId("add-fab").count()) === 0, "no + button on a form page");
+      await page.goto(`${BASE}/personal/shopping`);
+      await page.getByTestId("swipe-row").first().waitFor({ timeout: 30_000 });
+      await page.getByTestId("swipe-delete").first().dispatchEvent("click"); // the button sits under the row until it is swiped open
+      await page.getByRole("button", { name: "Delete", exact: true }).click();
+      for (let i = 0; i < 40 && fake.table("grocery_receipts").some((r) => r.id === rid); i++) await new Promise((ok) => setTimeout(ok, 250));
+      assert(!fake.table("grocery_receipts").some((r) => r.id === rid), "swipe, Delete, confirm removes the receipt");
+    } finally {
+      await ctx.close();
+      const t = fake.table("grocery_receipts"); const i = t.findIndex((r) => r.id === rid); if (i >= 0) t.splice(i, 1);
+    }
+  });
+
   await test("order emails: the Email inbox offers order senders with a payment type each, and saving a forwarded receipt clears the mark", async () => {
     const { ctx, page } = await newPage();
     const rid = "00000000-0000-4000-8000-0000000000e1";

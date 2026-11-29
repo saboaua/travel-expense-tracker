@@ -22,7 +22,10 @@ import type { ItemLite } from "@/lib/personal/grocery";
 import { isTotalOnly } from "@/lib/personal/quick-targets";
 import { useCachedQuery } from "@/lib/use-cached-query";
 import { useOutbox } from "@/lib/use-outbox";
-import { applyRows, isRowSave, waitingRowIds } from "@/lib/row-outbox";
+import { applyRows, deleteRow, isRowSave, makeRowApi, waitingRowIds } from "@/lib/row-outbox";
+import { SwipeRow } from "@/components/ui/swipe-row";
+import { useConfirm } from "@/components/ui/confirm";
+import { browserOutbox } from "@/lib/outbox";
 import { OfflineNotice } from "@/components/OfflineNotice";
 import { isSpending } from "@/lib/personal/price-notes";
 import { formatDate, todayISO } from "@/lib/utils";
@@ -52,10 +55,13 @@ function ActionTile({ href, label, tint, testid, children }: { href: string; lab
   );
 }
 
-function ReceiptRow({ id, unsent, base, children }: { id: string; unsent: boolean; base: string; children: React.ReactNode }) {
-  return unsent
-    ? <div className="flex min-h-16 items-center rounded-xl border p-3">{children}</div>
-    : <Link href={`${base}/${id}`} className="flex min-h-16 items-center rounded-xl border p-3 transition-colors hover:bg-accent">{children}</Link>;
+function ReceiptRow({ id, unsent, base, store, onDelete, children }: { id: string; unsent: boolean; base: string; store: string; onDelete: (id: string) => void; children: React.ReactNode }) {
+  if (unsent) return <div className="flex min-h-16 items-center rounded-xl border p-3">{children}</div>;
+  return (
+    <SwipeRow editHref={`${base}/${id}/edit`} label={`the ${store} receipt`} onDelete={() => onDelete(id)}>
+      <Link href={`${base}/${id}`} className="press flex min-h-16 items-center rounded-xl border p-3 transition-colors hover:bg-accent">{children}</Link>
+    </SwipeRow>
+  );
 }
 
 export function GroceryOverview({ area = "groceries", typeId }: { area?: "groceries" | "shopping"; typeId?: string }) {
@@ -65,8 +71,25 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
   const rtype = typed ? types.find((t) => t.id === typeId) ?? null : null;
   const base = typed ? `/personal/types/${typeId}` : shopping ? "/personal/shopping" : "/personal/groceries";
   const today = todayISO();
-  const { data, loading, error, savedAt, userId } = useCachedQuery<Overview>((uid) => overviewKey(uid), (sb) => fetchOverview(sb, today), []);
+  const { data, loading, error, savedAt, userId, reload } = useCachedQuery<Overview>((uid) => overviewKey(uid), (sb) => fetchOverview(sb, today), []);
   const { items: pending } = useOutbox(userId);
+  const confirm = useConfirm();
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  /** Swipe, Delete: asks first, then deletes like the receipt page does (and waits for a connection when there is none) */
+  const removeReceipt = async (rid: string) => {
+    const row = (data?.receipts ?? []).find((x) => x.id === rid) as { store: string; receipt_path?: string | null } | undefined;
+    if (!row || !(await confirm({ title: "Delete receipt?", message: `Delete the ${row.store} receipt and its items?`, destructive: true }))) return;
+    try {
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Sign in again to delete.");
+      await deleteRow({ api: makeRowApi(supabase), store: browserOutbox, userId: session.user.id, table: "grocery_receipts", id: rid, bucket: "receipts", paths: [row.receipt_path], waiting: pending.find((i) => i.id === rid) ?? null, label: row.store, summary: "Grocery receipt · delete" });
+      setRemoveError(null);
+      await reload();
+    } catch (err) {
+      setRemoveError(err instanceof Error ? err.message : "Could not delete.");
+    }
+  };
   const [picked, setPicked] = useState<string | null>(null);
   const [month, setMonth] = useState(monthOf(today));
   const [monthSet, setMonthSet] = useState(false);
@@ -230,9 +253,10 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
           <Card>
             <CardHeader><CardTitle className="text-base">Receipts in {monthLabel(month)}</CardTitle></CardHeader>
             <CardContent className="space-y-2">
+              {removeError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200">{removeError}</p>}
               <PaidFilter all={monthReceipts} shown={shownReceipts} filter={paidFilter} onChange={setPaidFilter} />
               {monthReceipts.length === 0 ? <p className="text-sm text-muted-foreground">No receipts this month.</p> : shownReceipts.length === 0 ? <p className="text-sm text-muted-foreground">No receipts for this choice.</p> : shownReceipts.map((r) => (
-                <ReceiptRow key={r.id} id={r.id} base={base} unsent={unsent.has(r.id)}>
+                <ReceiptRow key={r.id} id={r.id} base={base} store={r.store} unsent={unsent.has(r.id)} onDelete={removeReceipt}>
                   <StoreTile />
                   <div className="min-w-0 flex-1"><p className="font-medium">{r.store}</p><p className="text-xs text-muted-foreground">{formatDate(r.purchase_date)}{itemsReady && isTotalOnly(r, withItems) && <span className="ml-1.5 inline-flex items-center whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold leading-none text-muted-foreground" data-testid="total-only-tag">Total only</span>}{r.prices_only && <span className="ml-1.5 inline-flex items-center whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold leading-none text-muted-foreground" data-testid="prices-only-tag">Prices only</span>}{waitingReceipts.has(r.id) && <span className="ml-1 inline-flex items-center gap-0.5 text-amber-600"><CloudOff className="inline h-3 w-3" aria-hidden="true" /> Waiting to sync</span>}</p></div>
                   <div className="flex shrink-0 flex-col items-end pl-3"><p className={`whitespace-nowrap font-semibold ${r.prices_only ? "text-muted-foreground" : ""}`}><Money amount={r.total} currency={cur} /></p><PaidTag paid={r.paid_with} /></div>

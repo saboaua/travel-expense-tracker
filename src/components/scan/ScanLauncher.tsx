@@ -10,6 +10,7 @@ import { compressReceiptImage } from "@/lib/compress-image";
 import { getLastScanChoice, setLastScanChoice, stashQuickScan } from "@/lib/quick-scan";
 import { currentPlace } from "@/lib/scan-place";
 import { takeSharedFile } from "@/lib/share-target";
+import { registerScan } from "@/lib/scan-bus";
 import { suggestDestination, typeScanOptions, visibleOptions, withQuery, type HomePlace, type ScanOption } from "@/lib/scan-destination";
 import { ScanSheet } from "@/components/scan/ScanSheet";
 import { ScanModeSheet } from "@/components/scan/ScanModeSheet";
@@ -55,6 +56,15 @@ export function ScanLauncher({ options: baseOptions, home, showNewTrip }: { opti
     if (flag !== "1") return setNotice("Nothing usable was shared. Share a photo of a receipt, or a PDF.");
     void takeSharedFile().then((file) => (file ? processFile("upload", file) : setNotice("Nothing usable was shared. Share a photo of a receipt, or a PDF.")));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- takes the shared file once, guarded by shared
+  }, []);
+
+  // The + button can start a scan or an upload from here; with ?scan=1 (sent from another page) the scan sheet opens
+  useEffect(() => registerScan({ scan: () => camera.current?.click(), upload: () => gallery.current?.click() }), []);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("scan") !== "1") return;
+    window.history.replaceState(null, "", window.location.pathname);
+    setMode("menu");
   }, []);
 
   // Free the preview URL when the sheet closes

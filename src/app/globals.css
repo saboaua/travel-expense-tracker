@@ -166,3 +166,17 @@ textarea,
 .dark .tone-ink { color: var(--tone-dk); }
 .tone-bg { background: var(--tone); }
 .dark .tone-bg { background: var(--tone-dk); }
+
+/* App feel on phones: the sheet slides up, a page slides in, rows press down. All of it is off when the person asks for less motion. */
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes page-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+.anim-sheet { animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-fade { animation: fade-in 0.2s ease-out both; }
+@media (max-width: 767px) { .anim-page { animation: page-in 0.2s ease-out both; } }
+.press { transition: transform 0.12s ease, background-color 0.12s ease; }
+.press:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  .anim-sheet, .anim-fade, .anim-page { animation: none; }
+  .press, .press:active { transition: none; transform: none; }
+}
