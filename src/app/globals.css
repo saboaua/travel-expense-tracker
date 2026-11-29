@@ -171,9 +171,10 @@ textarea,
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes page-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
-.anim-sheet { animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.anim-fade { animation: fade-in 0.2s ease-out both; }
-@media (max-width: 767px) { .anim-page { animation: page-in 0.2s ease-out both; } }
+/* No "forwards" fill on any of these: a finished animation must not leave a layer behind, or sheets inside the page would sit under the bottom menu */
+.anim-sheet { animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.anim-fade { animation: fade-in 0.2s ease-out; }
+@media (max-width: 767px) { .anim-page { animation: page-in 0.2s ease-out; } }
 .press { transition: transform 0.12s ease, background-color 0.12s ease; }
 .press:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) {

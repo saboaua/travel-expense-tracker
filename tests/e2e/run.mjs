@@ -1326,6 +1326,12 @@ try {
       assert((await page.getByTestId("add-scan").count()) === 1 && (await page.getByTestId("add-long").count()) === 1 && (await page.getByTestId("add-upload").count()) === 1 && (await page.getByTestId("add-spend").count()) === 1, "the sheet offers scan, upload and quick spend on Home");
       await page.keyboard.press("Escape");
       await page.getByTestId("add-sheet").waitFor({ state: "detached" });
+      // a sheet opened from inside a page covers the bottom menu, so its buttons are never hidden behind it
+      await page.goto(`${BASE}/?scan=1`);
+      await page.getByTestId("scan-mode-sheet").waitFor();
+      await page.waitForTimeout(500);
+      assert(await page.evaluate(() => { const el = document.elementFromPoint(100, window.innerHeight - 20); return !!el?.closest("[data-testid=scan-mode-sheet]"); }), "a sheet from a page is above the bottom menu");
+      await page.keyboard.press("Escape");
       await page.getByTestId("add-fab").click();
       await page.getByTestId("add-spend").click();
       await page.waitForURL((u) => u.pathname === "/personal/spend", { timeout: 20_000 });
