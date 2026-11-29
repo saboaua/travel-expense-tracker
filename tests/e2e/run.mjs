@@ -2264,6 +2264,31 @@ try {
     }
   });
 
+  await test("prices: one page with a search, My items and My list, and Smart cart as its own button; the old addresses open the right section", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.goto(`${BASE}/personal/groceries/prices`);
+      await page.getByRole("heading", { level: 1, name: /Prices/ }).waitFor();
+      assert((await page.getByTestId("price-search-input").count()) === 1, "one search box for any item");
+      assert((await page.getByTestId("prices-tab-items").getAttribute("aria-selected")) === "true", "the tracker address opens My items");
+      assert((await page.getByTestId("price-tiles").count()) + (await page.getByText("Scan receipt").count()) > 0, "the tracker is inside My items");
+      const sc = page.getByTestId("prices-smart-cart");
+      assert(/Smart cart/.test(await sc.innerText()) && (await sc.locator("xpath=ancestor::a").getAttribute("href")) === "/personal/groceries/smart-cart", "Smart cart is its own button");
+      const errs = []; page.on("pageerror", (e) => errs.push(String(e).slice(0, 300))); page.on("response", (r) => { if (r.status() === 404) errs.push(r.url().replace(BASE, "").slice(0, 160)); });
+      for (let i = 0; i < 6 && (await page.getByTestId("prices-tab-list").getAttribute("aria-selected")) !== "true"; i++) { await page.getByTestId("prices-tab-list").click(); await page.waitForTimeout(1000); } // the first tap can land before the page is ready
+      try { await page.getByText(/Scan a few receipts first|No community prices available|Best store for your list/).first().waitFor({ timeout: 20000 }); } catch (e) { throw new Error("My list did not open: " + errs.join(" || ") + " :: " + (await page.locator("main").innerText()).slice(0, 300)); }
+      assert(new URL(page.url()).pathname === "/personal/groceries/basket", "the address follows the section");
+      assert((await page.getByTestId("price-search-input").count()) === 1, "still one search box on My list");
+      await page.goto(`${BASE}/personal/groceries/basket`);
+      assert((await page.getByTestId("prices-tab-list").getAttribute("aria-selected")) === "true", "the old Best Prices address opens My list");
+      assert((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), "no sideways scroll on a phone");
+    } finally { await ctx.close(); }
+  });
+
   await test("best prices: searching a product lists every shop from your receipts, community and admin price lists", async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     ctx.setDefaultTimeout(60_000);
@@ -2329,7 +2354,7 @@ try {
       await page.waitForURL((u) => u.pathname === "/");
       await page.goto(`${BASE}/personal/groceries`);
       await page.getByTestId("best-store-link").click();
-      await page.getByRole("heading", { name: "Best Prices" }).waitFor();
+      await page.getByRole("heading", { level: 1, name: /Prices/ }).waitFor();
       await page.getByRole("heading", { name: "Best store for your list" }).waitFor();
       const usual = page.getByTestId("usual-item");
       await usual.first().waitFor({ timeout: 60000 });
@@ -2472,7 +2497,7 @@ try {
       await signIn(page, "pat@example.com", "Correct-Horse-1");
       await page.waitForURL((u) => u.pathname === "/");
       await page.goto(`${BASE}/personal/groceries/prices`);
-      await page.getByRole("heading", { name: "Price tracker" }).waitFor();
+      await page.getByRole("heading", { level: 1, name: /Prices/ }).waitFor();
       assert((await page.getByTestId("community-link").count()) === 0, "the Community prices link is gone from the Price tracker");
       await page.waitForTimeout(1500);
       assert(sharedCalls.length === 0, "nothing is shared while sharing is off");
@@ -2503,7 +2528,7 @@ try {
       assert(!sent.includes("pat@example.com") && !sent.includes(PAT) && !sent.includes(rid), "no email, account or receipt id is sent");
       // The search moved to Best Prices: your receipts and the community, in one list with the cheapest marked
       await page.goto(`${BASE}/personal/groceries/basket`);
-      await page.getByRole("heading", { name: "Best Prices" }).waitFor();
+      await page.getByRole("heading", { level: 1, name: /Prices/ }).waitFor();
       await page.getByTestId("price-search-input").fill("coca");
       await page.getByRole("search").getByRole("button", { name: "Search" }).click();
       const offers = page.getByTestId("price-offer");

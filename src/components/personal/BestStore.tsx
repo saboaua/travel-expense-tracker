@@ -54,7 +54,7 @@ function Level({ level, pct }: { level: Level; pct: number | null }) {
   return <span className={`${chip} ${LEVEL_CLS[level]}`}>{LEVEL_LABEL[level]}{pct != null && level !== "nodata" ? ` ${signed(pct)}` : ""}</span>;
 }
 
-export function BestStore() {
+export function BestStore({ embedded = false }: { embedded?: boolean } = {}) {
   const cn = useCountry();
   const cstats = useCountryStats();
   const country = cn.country;
@@ -260,14 +260,16 @@ export function BestStore() {
   const noReceipts = !loading && inCur.length === 0;
   
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 p-4 pb-28 md:p-8">
-      <div>
-        <Link href="/personal/groceries" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
-        <h1 className="mt-1 text-2xl font-bold">Best Prices</h1>
-        <p className="text-sm text-muted-foreground">Your receipts, community prices and online price lists</p>
-      </div>
+    <div className={embedded ? "space-y-4" : "mx-auto w-full max-w-2xl space-y-4 p-4 pb-28 md:p-8"}>
+      {!embedded && (
+        <div>
+          <Link href="/personal/groceries" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
+          <h1 className="mt-1 text-2xl font-bold">Best Prices</h1>
+          <p className="text-sm text-muted-foreground">Your receipts, community prices and online price lists</p>
+        </div>
+      )}
       <CountrySwitch state={cn} stats={cstats} />
-      <PriceSearch products={inCur} currency={products.length || country ? currency : ONLINE_CURRENCY} country={country} />
+      {!embedded && <PriceSearch products={inCur} currency={products.length || country ? currency : ONLINE_CURRENCY} country={country} />}
       <OfflineNotice savedAt={prices.savedAt} />
       {(prices.error || msg) && <Alert variant={msg && !prices.error ? "info" : "error"}>{prices.error || msg}</Alert>}
 

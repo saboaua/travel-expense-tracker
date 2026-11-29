@@ -1,7 +1,7 @@
-import { GroceryPrices } from "@/components/personal/GroceryPrices";
+import { PricesHub } from "@/components/personal/PricesHub";
 
-export const metadata = { title: "Price tracker" };
+export const metadata = { title: "Prices" };
 
 export default function Page() {
-  return <GroceryPrices />;
+  return <PricesHub initial="items" />;
 }

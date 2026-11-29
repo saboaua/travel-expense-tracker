@@ -1,7 +1,7 @@
-import { BestStore } from "@/components/personal/BestStore";
+import { PricesHub } from "@/components/personal/PricesHub";
 
-export const metadata = { title: "Basket" };
+export const metadata = { title: "Prices" };
 
 export default function Page() {
-  return <BestStore />;
+  return <PricesHub initial="list" />;
 }

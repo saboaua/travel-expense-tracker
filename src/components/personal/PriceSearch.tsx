@@ -1,7 +1,7 @@
 "use client";
 
 import { countryForShared } from "@/lib/country";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Money } from "@/components/ui/money";
 import { Search } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
@@ -28,7 +28,9 @@ export function PriceSearch({ products, currency, country = null }: { products: 
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [groups, setGroups] = useState<PriceGroup[] | null>(null);
+  // What the search found outside your receipts. The list is worked out from it and your products, so receipts that finish loading later are included.
+  const [found, setFound] = useState<{ text: string; community: CommunityRow[]; shops: OnlineMatch[] } | null>(null);
+  const groups = useMemo<PriceGroup[] | null>(() => (found ? searchBestPrices({ q: found.text, products, community: found.community, online: found.shops, currency }) : null), [found, products, currency]);
   const [asked, setAsked] = useState("");
 
   const run = async (e: React.FormEvent) => {
@@ -49,7 +51,7 @@ export function PriceSearch({ products, currency, country = null }: { products: 
       ]);
       community = c; shops = o;
     } else setErr("You are offline, so only your own receipts are searched.");
-    setGroups(searchBestPrices({ q: text, products, community, online: shops, currency }));
+    setFound({ text, community, shops });
     setAsked(text);
     setBusy(false);
   };

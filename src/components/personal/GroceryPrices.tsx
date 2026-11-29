@@ -56,7 +56,7 @@ const OnlineChip = () => <span className={`${chipBase} ${ONLINE_CHIP}`}>Online</
 type OnlineData = { matches: Record<string, OnlineMatch[]>; enabled: StoreId[]; stores: { id: StoreId; name: string; site?: string; checkedAt: string | null }[]; setup?: string };
 const shopLink = (url: string | null) => (url && /^https:\/\/(shop\.superfoodaruba\.com|shop\.lingandsons\.com)\//.test(url) ? url : null);
 
-export function GroceryPrices() {
+export function GroceryPrices({ embedded = false }: { embedded?: boolean } = {}) {
   const { data, loading, error, savedAt } = useCachedQuery<TrackerRow[]>((uid) => pricesKey(uid), (sb) => fetchPrices(sb), []);
   const matchesQ = useCachedQuery<MatchDecision[]>((uid) => priceMatchesKey(uid), (sb) => fetchPriceMatches(sb), []);
   const online = useOnline();
@@ -203,14 +203,16 @@ export function GroceryPrices() {
   );
 
   return (
-    <div className={`${PAGE_WIDTH.wide} space-y-4 p-4 pb-28 md:p-8`}>
+    <div className={embedded ? "space-y-4" : `${PAGE_WIDTH.wide} space-y-4 p-4 pb-28 md:p-8`}>
       <LevelUpNotice />
-      <div className="flex items-center justify-between gap-3">
-        <Link href="/personal/groceries" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
-      </div>
+      {!embedded && (
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/personal/groceries" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-3 text-2xl font-bold md:text-3xl"><TileButton id="prices" icon={TrendingUp} tone="groceries" />Price tracker</h1>
+          {!embedded && <h1 className="flex items-center gap-3 text-2xl font-bold md:text-3xl"><TileButton id="prices" icon={TrendingUp} tone="groceries" />Price tracker</h1>}
           <p className="mt-1 text-sm text-muted-foreground">{inCur.length} item{inCur.length === 1 ? "" : "s"} · {summary.stores} store{summary.stores === 1 ? "" : "s"}{onlineData && onlineData.enabled.length > 0 && cur === ONLINE_CURRENCY ? ` · ${onlineData.enabled.length} online` : ""} · {cur}</p>
           <Link href="/personal/groceries/watches" className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary" data-testid="tracker-watches"><Bell className="h-4 w-4" aria-hidden="true" />Price watches{watches.length > 0 ? ` (${watches.length})` : ""}</Link>
         </div>
