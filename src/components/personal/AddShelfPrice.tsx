@@ -3,6 +3,7 @@
 import { getFix, lastFix } from "@/lib/geo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { TagCamera } from "@/components/personal/TagCamera";
 import { ArrowLeft, Bookmark, Camera, Check, ChevronRight, Crosshair, Loader2, MapPin, Receipt, Repeat, Search, Square, SquareCheck, Users } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -38,15 +39,20 @@ export function AddShelfPrice() {
   // The photo input lives out here, on every step, so the camera can open right when the shop is confirmed (from Scan > Shelf price labels)
   const fileRef = useRef<HTMLInputElement>(null);
   const onFile = useRef<(f: File | undefined) => void>(() => {});
+  // Photographing a tag opens the in-app camera with the tag frame; the phone's own camera (the input above) is the backup
+  const [cam, setCam] = useState(false);
+  const openCamera = useCallback(() => setCam(true), []);
+  const toNative = useCallback(() => { setCam(false); fileRef.current?.click(); }, []);
   return (
     <>
       <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" data-testid="shelf-file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; onFile.current(f); }} />
-      <AddShelfPriceBody fileRef={fileRef} onFile={onFile} />
+      <AddShelfPriceBody openCamera={openCamera} onFile={onFile} />
+      {cam && <TagCamera onPhoto={(f) => { setCam(false); onFile.current(f); }} onClose={() => setCam(false)} onFallback={toNative} />}
     </>
   );
 }
 
-function AddShelfPriceBody({ fileRef, onFile }: { fileRef: React.RefObject<HTMLInputElement | null>; onFile: React.MutableRefObject<(f: File | undefined) => void> }) {
+function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onFile: React.MutableRefObject<(f: File | undefined) => void> }) {
   const online = useOnline();
   const cn = useCountry();
   const country = cn.country;
@@ -86,7 +92,7 @@ function AddShelfPriceBody({ fileRef, onFile }: { fileRef: React.RefObject<HTMLI
   useEffect(() => { autoScan.current = new URLSearchParams(window.location.search).get("scan") === "1"; }, []);
   const pick = (s: Shop) => {
     setShop(s);
-    if (autoScan.current) { autoScan.current = false; fileRef.current?.click(); }
+    if (autoScan.current) { autoScan.current = false; openCamera(); }
   };
 
   useEffect(() => {
@@ -346,7 +352,7 @@ function AddShelfPriceBody({ fileRef, onFile }: { fileRef: React.RefObject<HTMLI
 
       {!photo && (
         <>
-          <button type="button" onClick={() => fileRef.current?.click()} className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-400 bg-card text-[15px] font-bold text-primary" data-testid="shelf-scan"><Camera className="h-5 w-5" aria-hidden="true" />Scan the shelf labels</button>
+          <button type="button" onClick={() => openCamera()} className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-400 bg-card text-[15px] font-bold text-primary" data-testid="shelf-scan"><Camera className="h-5 w-5" aria-hidden="true" />Scan the shelf labels</button>
           <p className="mt-1.5 text-center text-[12.5px] text-muted-foreground">Up to 12 labels in one photo. 3 or 4 reads best.</p>
           {rows.length === 0 && <p className="text-center text-[12.5px] text-muted-foreground">or fill in the boxes below by hand</p>}
         </>
@@ -356,14 +362,14 @@ function AddShelfPriceBody({ fileRef, onFile }: { fileRef: React.RefObject<HTMLI
           <div className="relative h-28 overflow-hidden rounded-2xl bg-muted">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photo} alt="Your photo of the shelf label" className="h-full w-full object-cover" />
-            {!scanning && <button type="button" onClick={() => fileRef.current?.click()} className="absolute right-2.5 top-2.5 min-h-9 rounded-full bg-slate-900/80 px-3 text-xs font-semibold text-white" data-testid="shelf-retake">Retake</button>}
+            {!scanning && <button type="button" onClick={() => openCamera()} className="absolute right-2.5 top-2.5 min-h-9 rounded-full bg-slate-900/80 px-3 text-xs font-semibold text-white" data-testid="shelf-retake">Retake</button>}
           </div>
           {scanning && <div className="flex items-center gap-2.5 rounded-2xl border border-blue-200 bg-blue-50 px-3.5 py-3 text-sm font-semibold text-blue-900 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200" role="status" data-testid="shelf-reading"><Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />Reading the label…</div>}
           {scanning && <p className="text-center text-[12.5px] text-muted-foreground">Your photo is only read. It is not saved or shared.</p>}
           {scanFail && (
             <div className="space-y-2" data-testid="shelf-scan-failed">
               <Alert>{SHELF_SCAN_MESSAGE[scanFail.reason]}{scanFail.why ? ` (${scanFail.why})` : ""}</Alert>
-              {(scanFail.reason === "unreadable" || scanFail.reason === "unavailable") && <Button type="button" onClick={() => fileRef.current?.click()} className="h-12 w-full">Take another photo</Button>}
+              {(scanFail.reason === "unreadable" || scanFail.reason === "unavailable") && <Button type="button" onClick={() => openCamera()} className="h-12 w-full">Take another photo</Button>}
               <Button type="button" variant="outline" onClick={dropPhoto} className="h-12 w-full" data-testid="shelf-type-instead">Type it in instead</Button>
             </div>
           )}
@@ -424,7 +430,7 @@ function AddShelfPriceBody({ fileRef, onFile }: { fileRef: React.RefObject<HTMLI
             </ul>
             {err && <Alert>{err}</Alert>}
             <Button type="button" onClick={addAll} disabled={busy} className="h-12 w-full text-base" data-testid="shelf-add-all">{busy ? "Saving..." : ticked === 1 ? "Add 1 price" : `Add ${ticked} prices`}</Button>
-            <Button type="button" variant="outline" onClick={() => fileRef.current?.click()} className="h-11 w-full gap-2" data-testid="shelf-next"><Camera className="h-4 w-4" aria-hidden="true" />Scan the next shelf</Button>
+            <Button type="button" variant="outline" onClick={() => openCamera()} className="h-11 w-full gap-2" data-testid="shelf-next"><Camera className="h-4 w-4" aria-hidden="true" />Scan the next shelf</Button>
           </div>
         );
       })()}

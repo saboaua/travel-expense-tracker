@@ -1307,6 +1307,57 @@ try {
     await ctx.close();
   });
 
+  await test("shelf tag camera: a first-time tip, a frame to aim with, the photo is cropped to the frame, Retake works, and the photo goes to the label reader", async () => {
+    const places = fake.table("supermarket_places");
+    if (!places.some((x) => x.id === "9a0001")) places.push({ id: "9a0001", name: "Super Food Plaza", name_key: "superfoodplaza", lat: 12.52, lng: -70.03, country: "AW" });
+    const me = fake.table("profiles").find((x) => x.id === PAT);
+    me.share_prices = true;
+    // a browser with a pretend camera (a test picture), so the live camera screen can be tried
+    const camBrowser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+    const ctx = await camBrowser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, geolocation: { latitude: 12.52, longitude: -70.03 }, permissions: ["geolocation", "camera"] });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      let sent = null;
+      await page.route("**/api/ocr", async (route) => { sent = { bytes: (route.request().postDataBuffer() || Buffer.alloc(0)).length, mode: String(route.request().postData() || "").includes("shelf") }; await route.fulfill({ json: { result: { product: "Goya black beans 15.5oz", size: "439 g", price: 3.85, sale: false, usedCurrency: "AWG" } } }); });
+      await page.goto(`${BASE}/personal/groceries/price-check`);
+      await page.getByTestId("shelf-not-here").click();
+      await page.getByTestId("shelf-near").getByText("Super Food Plaza").click();
+      await page.getByTestId("shelf-scan").click();
+      await page.getByTestId("tag-tip").waitFor();
+      assert((await page.getByTestId("tag-frame").count()) === 1 && (await page.locator("video").evaluate((v) => !v.srcObject)), "the tip comes first, the camera is not started yet");
+      await page.getByTestId("tag-tip-ok").click();
+      await page.getByTestId("tag-tip").waitFor({ state: "detached" });
+      await page.waitForFunction(() => !document.querySelector("[data-testid=tag-shutter]")?.disabled, null, { timeout: 30_000 });
+      const fb = await page.getByTestId("tag-frame").boundingBox();
+      assert(fb && fb.width >= 300 && fb.width <= 390 && fb.x >= 0 && fb.height / fb.width > 0.55 && fb.height / fb.width < 0.7, "the frame is a tag-shaped box inside the screen: " + JSON.stringify(fb));
+      if (process.env.CAM_SHOT) await page.screenshot({ path: process.env.CAM_SHOT });
+      assert(/whole tag|Hold steady|Looks good/.test(await page.getByTestId("tag-hint").innerText()), "a hint is shown while aiming");
+      assert((await page.getByTestId("tag-native").count()) === 1 && (await page.getByTestId("tag-close").count()) === 1, "the phone camera backup and Close are there");
+      await page.getByTestId("tag-shutter").click();
+      await page.getByTestId("tag-review").waitFor();
+      assert(/Can you read the price/.test(await page.getByTestId("tag-review").innerText()), "a check step follows the photo");
+      await page.getByTestId("tag-retake").click();
+      await page.getByTestId("tag-frame").waitFor();
+      await page.waitForFunction(() => !document.querySelector("[data-testid=tag-shutter]")?.disabled, null, { timeout: 30_000 });
+      await page.getByTestId("tag-shutter").click();
+      await page.getByTestId("tag-use").click();
+      await page.getByTestId("shelf-scan-check").waitFor();
+      assert(sent && sent.mode && sent.bytes > 500, "the cropped photo is sent to the label reader: " + JSON.stringify(sent));
+      assert(await page.evaluate(() => localStorage.getItem("lifolio-tag-camera-tip") === "1"), "the tip is remembered");
+      // Close leaves without a photo
+      await page.getByTestId("shelf-retake").click();
+      await page.getByTestId("tag-frame").waitFor();
+      assert((await page.getByTestId("tag-tip").count()) === 0, "the tip shows only once");
+      await page.getByTestId("tag-close").click();
+      await page.getByTestId("tag-camera").waitFor({ state: "detached" });
+    } finally {
+      await ctx.close(); await camBrowser.close();
+    }
+  });
+
   await test("app feel on a phone: the round + in the middle of the menu opens the Add sheet on every page, the sheet closes with Escape, and swiping a receipt row deletes it after asking", async () => {
     const rid = "00000000-0000-4000-8000-0000000000f7";
     fake.table("grocery_receipts").push({ id: rid, user_id: PAT, store: "Swipe Test Shop", purchase_date: new Date().toLocaleDateString("en-CA"), total: 12.5, currency: "USD", receipt_path: null, notes: null, area: "shopping", created_at: new Date().toISOString() });
@@ -4809,7 +4860,6 @@ try {
       // a label that cannot be read says so and offers to type it in
       await page.unroute("**/api/ocr");
       await page.route("**/api/ocr", (route) => route.fulfill({ json: { result: { product: null, size: null, price: null, sale: false, usedCurrency: null } } }));
-      await page.getByTestId("shelf-retake").click().catch(() => {});
       await page.getByTestId("shelf-file").setInputFiles({ name: "blur.png", mimeType: "image/png", buffer: png });
       await page.getByTestId("shelf-scan-failed").waitFor();
       assert(/Could not read this label/.test(await page.getByTestId("shelf-scan-failed").innerText()), "an unreadable label is explained");
@@ -4848,8 +4898,13 @@ try {
       await page.getByTestId("scan-mode-labels").click();
       await page.waitForURL((u) => u.pathname === "/personal/groceries/price-check" && u.searchParams.get("scan") === "1");
       await page.getByTestId("shelf-here").waitFor();
-      const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 10000 }), page.getByTestId("shelf-here-yes").click()]);
-      assert(!!chooser, "confirming the shop opens the camera");
+      await page.getByTestId("shelf-here-yes").click();
+      await page.getByTestId("tag-camera").waitFor({ timeout: 10000 });
+      assert((await page.getByTestId("tag-frame").count()) === 1, "confirming the shop opens the tag camera with its frame");
+      // this browser has no camera to give, so the phone's own camera opens instead and adding a price never gets stuck
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 15000 }), page.getByTestId("tag-tip-ok").click()]);
+      assert(!!chooser, "with no camera available, the phone's own camera takes over");
+      await page.getByTestId("tag-camera").waitFor({ state: "detached" });
     } finally {
       await ctx.close();
       me().share_prices = false;
