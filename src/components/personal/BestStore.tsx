@@ -109,12 +109,12 @@ export function BestStore() {
   // Real prices from outside your receipts (community and online price lists) for what is on the list
   const [external, setExternal] = useState<ExternalPrice[]>([]);
   const online = useOnline();
-  const listKey = items.map((i) => i.key).sort().join("|");
+  const listKey = items.map((i) => i.key).sort().join("\u0001");
   useEffect(() => {
     if (!online || !listKey) { setExternal([]); return; }
     let off = false;
     (async () => {
-      const keys = listKey.split("|");
+      const keys = listKey.split("\u0001");
       const wanted = inCur.filter((p) => keys.includes(p.key));
       const [c, o] = await Promise.all([
         searchCommunity(createClient(), { keys: wanted.map(productKey), names: lookupNames(wanted) }, countryForShared(currency, country)),
@@ -131,7 +131,7 @@ export function BestStore() {
   }, [online, listKey, currency, country]);
   const stores = useMemo(() => {
     const out = new Map<string, string>();
-    for (const n of [...inCur.flatMap((p) => p.stores.map((s) => s.store)), ...external.filter((e) => listKey.split("|").includes(e.key)).map((e) => e.store)]) if (![...out.values()].some((x) => sameStore(x, n))) out.set(n.toLowerCase(), n);
+    for (const n of [...inCur.flatMap((p) => p.stores.map((s) => s.store)), ...external.filter((e) => listKey.split("\u0001").includes(e.key)).map((e) => e.store)]) if (![...out.values()].some((x) => sameStore(x, n))) out.set(n.toLowerCase(), n);
     return [...out.values()];
   }, [inCur, external, listKey]);
   const index = useMemo(() => storeIndex(inCur, currency, now), [inCur, currency, now]);

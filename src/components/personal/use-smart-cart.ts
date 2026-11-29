@@ -106,7 +106,7 @@ export function useSmartCart() {
     ...extra.map((a) => ({ key: a.key, qty: a.qty })),
   ], [habits, saved, extra]);
   // prices are asked for what is bought before; a listed item brings its own prices
-  const itemsKey = [...habits.map((h) => h.key), ...extra.filter((a) => a.kind === "own").map((a) => a.key)].sort().join("|");
+  const itemsKey = [...habits.map((h) => h.key), ...extra.filter((a) => a.kind === "own").map((a) => a.key)].sort().join("\u0001");
   const listedItems = useMemo(() => extra.filter((a) => a.kind === "listed"), [extra]);
   const extraProducts = useMemo(() => extra.filter((a) => a.kind === "listed").map((a) => addedProduct(a, currency)), [extra, currency]);
   const extraExt = useMemo(() => extra.flatMap(addedExternal), [extra]);
@@ -119,7 +119,7 @@ export function useSmartCart() {
     let off = false;
     setExternalReady(false);
     (async () => {
-      const keys = itemsKey.split("|");
+      const keys = itemsKey.split("\u0001");
       const wanted = inCur.filter((p) => keys.includes(p.key));
       const [c, o] = await Promise.all([
         searchCommunity(createClient(), { keys: wanted.map(productKey), names: lookupNames(wanted) }, countryForShared(currency, country)).catch(() => []),
@@ -137,7 +137,7 @@ export function useSmartCart() {
 
   const stores = useMemo(() => {
     const out: string[] = [];
-    const keys = itemsKey.split("|");
+    const keys = itemsKey.split("\u0001");
     for (const n of [...inCur.flatMap((p) => p.stores.map((s) => s.store)), ...external.filter((e) => keys.includes(e.key)).map((e) => e.store), ...extraExt.map((e) => e.store)]) if (!out.some((x) => sameStore(x, n))) out.push(n);
     return out;
   }, [inCur, external, itemsKey, extraExt]);

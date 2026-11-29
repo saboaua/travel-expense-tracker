@@ -2264,6 +2264,51 @@ try {
     }
   });
 
+  await test("best prices: searching a product lists every shop from your receipts, community and admin price lists", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const RID = "9c000000-0000-4000-8000-00000000f002";
+    fake.table("grocery_receipts").push({ id: RID, user_id: PAT, store: "My Oreo Supermarket", purchase_date: addDays(today, -2), total: 11.25, currency: "AWG", receipt_path: null, notes: null, created_at: new Date().toISOString() });
+    fake.table("grocery_items").push({ id: "9d000000-0000-4000-8000-00000000f201", receipt_id: RID, user_id: PAT, name: "Doritos Spicy Sweet Chili 262.2G", normalized_name: "doritos spicy sweet chili 262.2g", category: "Snacks", quantity: 1, unit_price: 11.25, line_total: 11.25, unit: null, created_at: new Date().toISOString() });
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.goto(`${BASE}/personal/groceries/basket`);
+      await page.getByTestId("price-search-input").fill("doritos sweet chili");
+      await page.getByRole("button", { name: "Search" }).click();
+      await page.getByTestId("price-search-results").locator("[data-testid=price-offer]").first().waitFor();
+      const text = await page.getByTestId("price-search-results").innerText();
+      assert(/Amazing Supermarket/.test(text) && /Hua Run Supercenter/.test(text) && /My Oreo Supermarket/.test(text), "every shop is listed: " + text);
+      assert(/Price list, Nov 29/.test(text), "the admin price list is labelled: " + text);
+    } finally {
+      await ctx.close();
+      for (const t of ["grocery_receipts", "grocery_items"]) { const a = fake.table(t); for (let i = a.length - 1; i >= 0; i--) if (String(a[i].id).includes("00000000f")) a.splice(i, 1); }
+    }
+  });
+
+  await test("best prices: a list item is priced at the community and price list shops too", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const RID = "9c000000-0000-4000-8000-00000000f003";
+    fake.table("grocery_receipts").push({ id: RID, user_id: PAT, store: "My Oreo Supermarket", purchase_date: addDays(today, -2), total: 11.25, currency: "AWG", receipt_path: null, notes: null, created_at: new Date().toISOString() });
+    fake.table("grocery_items").push({ id: "9d000000-0000-4000-8000-00000000f301", receipt_id: RID, user_id: PAT, name: "Doritos Spicy Sweet Chili 262.2G", normalized_name: "doritos spicy sweet chili 262.2g", category: "Snacks", quantity: 1, unit_price: 11.25, line_total: 11.25, unit: null, created_at: new Date().toISOString() });
+    fake.table("shopping_list_items").push({ id: "9e000000-0000-4000-8000-00000000f401", user_id: PAT, product_key: "AWG|chili dorito spicy sweet|w262|", name: "Doritos Spicy Sweet Chili", qty: 1, created_at: new Date().toISOString() });
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.goto(`${BASE}/personal/groceries/basket`);
+      await page.getByTestId("shopping-list").waitFor();
+      await page.waitForTimeout(4000);
+      const text = await page.locator("main").innerText();
+      assert(/Amazing Supermarket/.test(text) && /Hua Run Supercenter/.test(text), "the list is priced at the community and price list shops: " + text);
+    } finally {
+      await ctx.close();
+      for (const t of ["grocery_receipts", "grocery_items", "shopping_list_items"]) { const a = fake.table(t); for (let i = a.length - 1; i >= 0; i--) if (String(a[i].id).includes("00000000f")) a.splice(i, 1); }
+    }
+  });
+
   await test("best store: a list priced at each store, within a radius, on a map, with a price level", async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, geolocation: { latitude: 12.52, longitude: -70.03 }, permissions: ["geolocation"] });
     ctx.setDefaultTimeout(60_000);
