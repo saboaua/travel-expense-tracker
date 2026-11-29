@@ -1296,6 +1296,13 @@ try {
     await page.getByTestId("online-way").waitFor({ timeout: 20_000 });
     assert(/In 8 days/.test(await page.getByTestId("online-way").innerText()), "it is on its way: " + (await page.getByTestId("online-way").innerText()));
     assert((await page.getByTestId("online-site-ebay").count()) === 1, "eBay is listed by site");
+    // an order without a delivery date (AliExpress emails often have none) is listed too, in both lists
+    fake.table("grocery_receipts").push({ id: crypto.randomUUID(), user_id: saved.user_id, store: "AliExpress order", purchase_date: new Date().toLocaleDateString("en-CA"), total: 5.98, currency: "USD", online_site: "aliexpress", arrives_on: null, created_at: new Date().toISOString() });
+    await page.reload();
+    await page.getByTestId("online-all").waitFor({ timeout: 20_000 });
+    assert(/AliExpress order/.test(await page.getByTestId("online-way").innerText()) && /No date yet/.test(await page.getByTestId("online-way").innerText()), "an undated order is under On its way: " + (await page.getByTestId("online-way").innerText()));
+    assert(/AliExpress order/.test(await page.getByTestId("online-all").innerText()) && /Amazon order/.test(await page.getByTestId("online-all").innerText()), "All orders lists every order of the month: " + (await page.getByTestId("online-all").innerText()));
+    fake.table("grocery_receipts").splice(0, fake.table("grocery_receipts").length, ...fake.table("grocery_receipts").filter((r) => r.store !== "AliExpress order"));
     fake.table("grocery_receipts").splice(0, fake.table("grocery_receipts").length, ...fake.table("grocery_receipts").filter((r) => r.store !== "Amazon order"));
     await ctx.close();
   });

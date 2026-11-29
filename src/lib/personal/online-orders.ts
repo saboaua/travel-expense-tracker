@@ -21,13 +21,32 @@ const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +i
 /** Whole days from `today` to `iso` (negative when past) */
 export const daysUntil = (iso: string, today: string): number => Math.round((day(iso) - day(today)) / 86400000);
 
-/** Orders that have not arrived yet, soonest first */
-export function onItsWay(rows: OnlineOrder[], today: string): (OnlineOrder & { days: number })[] {
-  return rows
-    .filter((r) => asSite(r.online_site) && r.arrives_on && r.arrives_on >= today)
-    .map((r) => ({ ...r, days: daysUntil(r.arrives_on as string, today) }))
-    .sort((a, b) => a.days - b.days);
+/** How long an order without a delivery date stays under "On its way" */
+export const UNDATED_WAY_DAYS = 30;
+
+/** Orders that have not arrived yet: dated ones soonest first, then orders without a delivery date (placed in the last 30 days, newest first). Refunds are never "on their way". */
+export function onItsWay(rows: OnlineOrder[], today: string): (OnlineOrder & { days: number | null })[] {
+  const online = rows.filter((r) => asSite(r.online_site));
+  const dated = online
+    .filter((r) => r.arrives_on && r.arrives_on >= today)
+    .map((r) => ({ ...r, days: daysUntil(r.arrives_on as string, today) as number | null }))
+    .sort((a, b) => (a.days as number) - (b.days as number));
+  const undated = online
+    .filter((r) => !r.arrives_on && Number(r.total) > 0 && daysUntil(r.purchase_date, today) >= -UNDATED_WAY_DAYS && daysUntil(r.purchase_date, today) <= 0)
+    .map((r) => ({ ...r, days: null as number | null }))
+    .sort((a, b) => b.purchase_date.localeCompare(a.purchase_date));
+  return [...dated, ...undated];
 }
+
+export type OrderState = { kind: "coming" | "none" | "arrived"; days: number | null };
+/** Where one order stands: coming (with the days left), no delivery date yet, or arrived */
+export function orderState(o: OnlineOrder, today: string): OrderState {
+  if (o.arrives_on) { const d = daysUntil(o.arrives_on, today); return d >= 0 ? { kind: "coming", days: d } : { kind: "arrived", days: d }; }
+  return { kind: "none", days: null };
+}
+/** Every online order of one month (YYYY-MM), newest first */
+export const monthOrders = (rows: OnlineOrder[], month: string): OnlineOrder[] =>
+  rows.filter((r) => asSite(r.online_site) && r.purchase_date.startsWith(month)).sort((a, b) => b.purchase_date.localeCompare(a.purchase_date));
 export const arrivesText = (days: number): string => (days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`);
 
 export type SiteTotal = { site: OnlineSite; total: number; orders: number };
