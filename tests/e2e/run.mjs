@@ -7207,6 +7207,70 @@ try {
     } finally { await ctx.close(); }
   });
 
+  // Not part of the normal run: only when asked for with E2E_ONLY="responsive audit". Opens every page at phone, tablet and desktop widths and writes /tmp/audit.json.
+  if ((process.env.E2E_ONLY || "").includes("responsive audit")) await test("responsive audit: every page at phone, tablet and desktop", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : e.name === "page.tsx" ? [path.join(dir, e.name)] : []));
+    const all = walk("src/app").map((f) => "/" + path.relative("src/app", path.dirname(f)).split(path.sep).filter((x) => !/^\(.*\)$/.test(x)).join("/")).map((r) => (r === "/" || r === "/." ? "/" : r.replace(/\/$/, "")));
+    const PUBLIC = ["/login", "/forgot-password", "/reset-password", "/privacy"];
+    const only = process.env.AUDIT_FILTER ? new RegExp(process.env.AUDIT_FILTER) : null;
+    const routes = [...new Set(all)].filter((r) => !r.includes("[") && !r.startsWith("/auth") && !r.startsWith("/s") || r === "/settings").filter((r) => !only || only.test(r)).sort();
+    const VPS = [{ name: "phone", w: 390, h: 844, touch: true }, { name: "tablet", w: 820, h: 1180, touch: true }, { name: "desktop", w: 1440, h: 900, touch: false }];
+    fs.mkdirSync("/tmp/audit-shots", { recursive: true });
+    const measure = () => {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && cs.opacity !== "0" && !el.closest("[aria-hidden=true], .sr-only"); };
+      const label = (el) => (el.getAttribute("data-testid") || el.getAttribute("aria-label") || (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 28) || el.tagName.toLowerCase()) + ` <${el.tagName.toLowerCase()}>`;
+      const scrolls = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const ox = getComputedStyle(p).overflowX; if ((ox === "auto" || ox === "scroll" || ox === "hidden" || ox === "clip") && p.getBoundingClientRect().right <= vw + 1) return true; } return false; };
+      const docOver = document.documentElement.scrollWidth - vw;
+      const offenders = [];
+      if (docOver > 1) for (const el of document.body.querySelectorAll("*")) { if (!vis(el)) continue; const r = el.getBoundingClientRect(); if (r.right > vw + 1 && !scrolls(el) && getComputedStyle(el).position !== "fixed") offenders.push({ l: label(el), right: Math.round(r.right) }); }
+      offenders.sort((a, b) => b.right - a.right);
+      const small = [];
+      for (const el of document.querySelectorAll("a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=tab],[role=switch],[role=checkbox],[role=radio]")) {
+        if (!vis(el)) continue; const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
+        if (el.tagName === "A" && cs.display === "inline") continue;
+        if (el.tagName === "INPUT" && (el.type === "checkbox" || el.type === "radio") && el.closest("label")) continue;
+        if (r.height < 40 || r.width < 40) small.push({ l: label(el), w: Math.round(r.width), h: Math.round(r.height) });
+      }
+      let tiny = 0; const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) { const t = (n.textContent || "").trim(); if (t.length < 3) continue; const el = n.parentElement; if (el && vis(el) && parseFloat(getComputedStyle(el).fontSize) < 12) tiny++; }
+      const fixedBottom = [...document.querySelectorAll("nav, div, footer")].filter((el) => { const cs = getComputedStyle(el); if (cs.position !== "fixed" || !vis(el)) return false; const r = el.getBoundingClientRect(); return r.bottom >= vh - 2 && r.width >= vw * 0.8 && r.height < 120; }).length;
+      const aside = [...document.querySelectorAll("aside, nav")].filter((el) => { if (!vis(el)) return false; const r = el.getBoundingClientRect(); return r.left <= 1 && r.height > vh * 0.6 && r.width < vw * 0.5; }).length;
+      const main = document.querySelector("main") || document.body;
+      const mr = main.getBoundingClientRect();
+      const text = document.body.innerText || "";
+      return { docOver, offenders: offenders.slice(0, 4), small: small.length, smallSample: small.slice(0, 5), tiny, fixedBottom, aside, mainW: Math.round(mr.width), h1: document.querySelectorAll("h1").length, notFound: /could not be found|Application error|Something went wrong/i.test(text.slice(0, 600)), textLen: text.length };
+    };
+    const out = [];
+    const mk = async (vp) => { const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, hasTouch: vp.touch, isMobile: vp.touch && vp.name === "phone" }); ctx.setDefaultTimeout(45_000); const page = await ctx.newPage(); const errs = []; page.on("pageerror", (e) => errs.push(String(e.message).slice(0, 120))); page.on("response", (r) => { if (r.status() >= 500 && r.url().startsWith(BASE)) errs.push(`${r.status()} ${new URL(r.url()).pathname}`); }); return { ctx, page, errs }; };
+    const pub = {}; const authed = {};
+    for (const vp of VPS) { authed[vp.name] = await mk(vp); await signIn(authed[vp.name].page, "admin@example.com", "Admin-Pass-123"); await authed[vp.name].page.waitForURL((u) => u.pathname === "/"); pub[vp.name] = await mk(vp); }
+    for (const route of [...PUBLIC.filter((r) => !only || only.test(r)), ...routes.filter((r) => !PUBLIC.includes(r))]) {
+      for (const vp of VPS) {
+        const h = (PUBLIC.includes(route) ? pub : authed)[vp.name];
+        h.errs.length = 0;
+        const row = { route, vp: vp.name };
+        try {
+          await h.page.goto(BASE + route, { waitUntil: "domcontentloaded", timeout: 60_000 });
+          await h.page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+          await h.page.waitForTimeout(700);
+          let m = null;
+          for (let a = 0; a < 5 && !m; a++) { try { await h.page.waitForLoadState("domcontentloaded"); m = await h.page.evaluate(measure); } catch { await h.page.waitForTimeout(2500); await h.page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {}); } }
+          if (!m) throw new Error("could not measure: the page kept reloading");
+          Object.assign(row, { finalPath: new URL(h.page.url()).pathname }, m);
+          row.errors = [...h.errs];
+          if (row.docOver > 1 || row.small >= 8 || process.env.AUDIT_SHOTS) { const f = `/tmp/audit-shots/${route.replace(/\//g, "_") || "_home"}-${vp.name}.png`; await h.page.screenshot({ path: f }).catch(() => {}); row.shot = f; }
+        } catch (e) { row.failed = String(e.message).split("\n")[0].slice(0, 140); }
+        out.push(row);
+      }
+      fs.writeFileSync(process.env.AUDIT_OUT || "/tmp/audit.json", JSON.stringify(out));
+    }
+    for (const h of [...Object.values(authed), ...Object.values(pub)]) await h.ctx.close();
+    console.log(`audit: ${out.length} page views written to /tmp/audit.json`);
+  });
+
   await test("smart cart: a weekly run and a monthly stock-up, with what a month saves", async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     ctx.setDefaultTimeout(60_000);
