@@ -2281,7 +2281,7 @@ try {
     } finally { await ctx.close(); }
   });
 
-  await test("prices: one page with a search, My items and My list, and Smart cart as its own button; the old addresses open the right section", async () => {
+  await test("prices: one page with a search, My items and My list, and Smart cart as a banner; the old addresses open the right section", async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     ctx.setDefaultTimeout(60_000);
     const page = await ctx.newPage();
@@ -2294,7 +2294,9 @@ try {
       assert((await page.getByTestId("prices-tab-items").getAttribute("aria-selected")) === "true", "the tracker address opens My items");
       assert((await page.getByTestId("price-tiles").count()) + (await page.getByText("Scan receipt").count()) > 0, "the tracker is inside My items");
       const sc = page.getByTestId("prices-smart-cart");
-      assert(/Smart cart/.test(await sc.innerText()) && (await sc.locator("xpath=ancestor::a").getAttribute("href")) === "/personal/groceries/smart-cart", "Smart cart is its own button");
+      assert(/Smart cart/.test(await sc.innerText()) && /PRO/.test(await sc.innerText()) && (await sc.getAttribute("href")) === "/personal/groceries/smart-cart", "Smart cart is a banner that opens the Smart cart");
+      const sb = await sc.boundingBox(); const se = await page.getByTestId("price-search-input").boundingBox();
+      assert(sb && se && sb.y < se.y, "the banner sits above the search");
       const errs = []; page.on("pageerror", (e) => errs.push(String(e).slice(0, 300))); page.on("response", (r) => { if (r.status() === 404) errs.push(r.url().replace(BASE, "").slice(0, 160)); });
       for (let i = 0; i < 6 && (await page.getByTestId("prices-tab-list").getAttribute("aria-selected")) !== "true"; i++) { await page.getByTestId("prices-tab-list").click(); await page.waitForTimeout(1000); } // the first tap can land before the page is ready
       try { await page.getByText(/Scan a few receipts first|No community prices available|Best store for your list/).first().waitFor({ timeout: 20000 }); } catch (e) { throw new Error("My list did not open: " + errs.join(" || ") + " :: " + (await page.locator("main").innerText()).slice(0, 300)); }
