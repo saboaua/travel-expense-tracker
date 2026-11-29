@@ -17,12 +17,13 @@ const HEAD = {
   price: ["price", "unit price", "amount"],
   currency: ["currency", "curr", "cur"],
   unit: ["unit", "per", "sold by"],
+  size: ["size", "pack size", "package size", "size qty", "size / qty", "size/qty"],
 };
 const norm = (h: unknown) => String(h ?? "").toLowerCase().replace(/[_\-]+/g, " ").replace(/\s+/g, " ").trim();
 
-export function mapPriceHeaders(head: unknown[]): { store?: number; product?: number; price?: number; currency?: number; unit?: number; missing: string[] } {
+export function mapPriceHeaders(head: unknown[]): { store?: number; product?: number; price?: number; currency?: number; unit?: number; size?: number; missing: string[] } {
   const find = (names: string[]) => { const i = head.findIndex((h) => names.includes(norm(h))); return i < 0 ? undefined : i; };
-  const m = { store: find(HEAD.store), product: find(HEAD.product), price: find(HEAD.price), currency: find(HEAD.currency), unit: find(HEAD.unit) };
+  const m = { store: find(HEAD.store), product: find(HEAD.product), price: find(HEAD.price), currency: find(HEAD.currency), unit: find(HEAD.unit), size: find(HEAD.size) };
   const missing: string[] = [];
   if (m.store == null) missing.push("Store");
   if (m.product == null) missing.push("Product");
@@ -32,6 +33,19 @@ export function mapPriceHeaders(head: unknown[]): { store?: number; product?: nu
 }
 
 const UNITS = new Set(["kg", "lb", "g"]);
+
+/**
+ * The Size column in the words the app reads from a product name: "3 x 113 g" is one pack of 339 g (the price is for the pack),
+ * "10 count", "4 rolls" or "6 pieces" are counts ("10 ct"). Anything else ("15.5 oz", "1000 ml", "1 kg") is kept as typed.
+ */
+export function sizeText(raw: unknown): string {
+  const t = String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+  const multi = t.match(/^(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(g|gr|kg|ml|cl|l|oz)$/i);
+  if (multi) { const n = Number(multi[1]) * Number(multi[2].replace(",", ".")); return `${Math.round(n * 100) / 100} ${multi[3].toLowerCase()}`; }
+  const count = t.match(/^(\d+)\s*(count|counts|ct|pc|pcs|piece|pieces|pk|pack|packs|roll|rolls|bag|bags|sheet|sheets)$/i);
+  if (count) return `${count[1]} ct`;
+  return t;
+}
 
 /** Rows after the header. A store that starts with EXAMPLE is the template's sample and is never imported. */
 export function parsePrices(head: unknown[], body: unknown[][]): PriceParse | { error: string } {
@@ -45,7 +59,10 @@ export function parsePrices(head: unknown[], body: unknown[][]): PriceParse | { 
     if (!r || r.every((c) => c == null || String(c).trim() === "")) continue;
     total++;
     const store = String(r[m.store!] ?? "").trim().slice(0, 120);
-    const product = String(r[m.product!] ?? "").trim().slice(0, 160);
+    let product = String(r[m.product!] ?? "").trim().slice(0, 160);
+    // A Size column is added to the name, unless the name already says the size
+    const sizeCol = m.size != null ? sizeText(r[m.size]) : "";
+    if (sizeCol && !parseSize(product)) product = `${product} ${sizeCol}`.slice(0, 160);
     if (/^example\b/i.test(store)) { skipped.example++; continue; }
     const sk = storeKey(store);
     if (!sk || !productWords(product).length) { skipped.missing++; continue; }

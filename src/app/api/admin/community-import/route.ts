@@ -20,14 +20,14 @@ const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month
 async function template(): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Prices", { views: [{ state: "frozen", ySplit: 1 }] });
-  ws.columns = [{ header: "Store", width: 28 }, { header: "Product", width: 46 }, { header: "Price", width: 12, style: { numFmt: "0.00" } }, { header: "Currency", width: 12 }, { header: "Unit", width: 10 }];
+  ws.columns = [{ header: "Store", width: 28 }, { header: "Product", width: 46 }, { header: "Price", width: 12, style: { numFmt: "0.00" } }, { header: "Currency", width: 12 }, { header: "Unit", width: 10 }, { header: "Size", width: 14 }];
   const h = ws.getRow(1);
   h.font = { bold: true, color: { argb: "FFFFFFFF" } };
   h.height = 22;
   h.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1D4ED8" } }; c.alignment = { vertical: "middle" }; });
-  ws.addRow(["EXAMPLE Ling & Sons (delete these rows)", "Coca-Cola 330 ml can", 1.85, "AWG", null]);
-  ws.addRow(["EXAMPLE Super Food Plaza", "Fresh whole milk 1 L", 3.49, "AWG", null]);
-  ws.addRow(["EXAMPLE Super Food Plaza", "Tomatoes", 4.95, "AWG", "kg"]);
+  ws.addRow(["EXAMPLE Ling & Sons (delete these rows)", "Coca-Cola can", 1.85, "AWG", null, "330 ml"]);
+  ws.addRow(["EXAMPLE Super Food Plaza", "Fresh whole milk", 3.49, "AWG", null, "1 L"]);
+  ws.addRow(["EXAMPLE Super Food Plaza", "Tomatoes", 4.95, "AWG", "kg", null]);
   for (let r = 2; r <= 4; r++) ws.getRow(r).font = { italic: true, color: { argb: "FF6B7280" } };
   for (let r = 2; r <= 2000; r++) {
     ws.getCell(`D${r}`).dataValidation = { type: "list", allowBlank: true, formulae: ['"AWG,USD,EUR,ANG"'], showErrorMessage: true, errorStyle: "warning", errorTitle: "Currency", error: "Use a 3-letter code such as AWG or USD." };
@@ -37,9 +37,10 @@ async function template(): Promise<Buffer> {
   const how = wb.addWorksheet("How to fill this in");
   how.getColumn(1).width = 120;
   [
-    "One row per price. Store, Product, Price and Currency are needed. Unit is optional.",
+    "One row per price. Store, Product, Price and Currency are needed. Unit and Size are optional.",
     "Store: the shop name as printed on the receipt (Ling & Sons, Super Food Plaza). The same shop written two ways is treated as one shop.",
-    "Product: the name as printed, with the size when there is one (Coca-Cola 330 ml, Milk 1 L). The size is how the app tells a small pack from a large one.",
+    "Product: the name as printed (Coca-Cola can, Milk). Put the size in the Size column, or at the end of the name (Coca-Cola 330 ml). The size is how the app tells a small pack from a large one.",
+    "Size: 330 ml, 1 L, 15.5 oz, 500 g, 10 count, 4 rolls. A pack like 3 x 113 g is read as one 339 g pack, so the price is for the whole pack. Leave it empty when the name already has the size.",
     "Price: what one item (or one kg or lb) costs on the shelf or receipt. Use a dot for decimals. Do not put the line total of several items.",
     "Currency: AWG, USD, EUR or ANG. Any 3-letter code works.",
     "Unit: leave empty for items sold per piece or pack. Type kg or lb when the price is per weight (tomatoes 4.95 per kg).",

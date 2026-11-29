@@ -1,4 +1,4 @@
-import { mapPriceHeaders, parsePrices, rowsFingerprint, splitFarOff } from "../src/lib/personal/price-import";
+import { sizeText, mapPriceHeaders, parsePrices, rowsFingerprint, splitFarOff } from "../src/lib/personal/price-import";
 import { isConfirmed, productKey, shopperLabel, storeKey } from "../src/lib/personal/community";
 
 let fail = 0;
@@ -57,6 +57,23 @@ eq("judged with what is already shared", splitFarOff([row(35)], new Map([["AWG|m
 // the same prices give the same fingerprint, however the file is ordered
 eq("fingerprint ignores order", rowsFingerprint([row(1, "a"), row(2, "b")]), rowsFingerprint([row(2, "b"), row(1, "a")]));
 eq("fingerprint changes with a price", rowsFingerprint([row(1, "a")]) === rowsFingerprint([row(1.01, "a")]), false);
+
+// A Size column is read like the size in the name, and gives the same product key
+{
+  const head = ["Store", "Product", "Size", "Price", "Currency"];
+  const sep = parsePrices(head, [["Ling & Sons", "Oatly Oat Barista Drink", "1000 ml", 7.59, "AWG"], ["Ling & Sons", "Easypack Freezer Slider Bags", "10 count", 4.91, "AWG"], ["Hua Run", "Irish Spring Soap Original", "3 x 113 g", 7.4, "AWG"], ["Hua Run", "Encanto Toilet Paper", "4 rolls", 6.5, "AWG"], ["Hua Run", "Goya Black Beans 15.5 oz", "15.5 oz", 3.85, "AWG"], ["Hua Run", "Mystery item", "", 2, "AWG"]]);
+  if ("error" in sep) throw new Error(sep.error);
+  const inName = parsePrices(["Store", "Product", "Price", "Currency"], [["Ling & Sons", "Oatly Oat Barista Drink 1000 ml", 7.59, "AWG"]]);
+  if ("error" in inName) throw new Error(inName.error);
+  eq("size column: same key as the size in the name", sep.rows[0].product_key, inName.rows[0].product_key);
+  eq("size column: counts become ct", [sep.rows[1].size_label, sep.rows[1].product_name], ["10 ct", "Easypack Freezer Slider Bags 10 ct"]);
+  eq("size column: 3 x 113 g is one 339 g pack", [sep.rows[2].size_label, sep.rows[2].product_name], ["339 g", "Irish Spring Soap Original 339 g"]);
+  eq("size column: rolls are a count", sep.rows[3].size_label, "4 ct");
+  eq("size already in the name is not added twice", sep.rows[4].product_name, "Goya Black Beans 15.5 oz");
+  eq("empty size leaves the name alone", [sep.rows[5].product_name, sep.rows[5].size_label], ["Mystery item", null]);
+  eq("header spellings", [mapPriceHeaders(["Store", "Product", "Size / Qty", "Price", "Currency"]).size, mapPriceHeaders(["Store", "Product", "Price", "Currency"]).size], [2, undefined]);
+  eq("sizeText", ["1000 ml", "10 count", "6 pieces", "3 x 113 g", "6 x 330 ml", "1,5 L", ""].map(sizeText), ["1000 ml", "10 ct", "6 ct", "339 g", "1980 ml", "1,5 L", ""]);
+}
 
 if (fail) { console.error(`${fail} failed`); process.exit(1); }
 console.log("PASS price-import");
