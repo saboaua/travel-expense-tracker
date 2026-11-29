@@ -83,6 +83,20 @@ function readItems(lines: string[]): ParsedOrder["items"] {
     // the printed price is the line price; the unit price is worked out from it
     out.push({ name: name.slice(0, 160), quantity, unit_price: Math.round((price / quantity) * 100) / 100, line_total: price });
   }
+  if (!out.length) {
+    // eBay lists the title, then "Price: $425.00", and sometimes "Quantity: 2"
+    for (let i = 1; i < lines.length; i++) {
+      const pr = /^price:?\s*(.+)$/i.exec(lines[i]);
+      const m = pr && new RegExp(MONEY, "i").exec(pr[1]);
+      const name = lines[i - 1].replace(/^[*\-•\s]+/, "").trim();
+      if (!m || name.length < 3 || /:\s*$|^(order|total|price|quantity|item id|seller)/i.test(name)) continue;
+      const price = moneyParts(m[1])?.amount;
+      if (price == null) continue;
+      const qty = lines.slice(i + 1, i + 5).map((l) => /^(?:quantity|qty):?\s*(\d{1,3})\b/i.exec(l)?.[1]).find(Boolean);
+      const quantity = qty ? +qty : 1;
+      out.push({ name: name.slice(0, 160), quantity, unit_price: price, line_total: Math.round(price * quantity * 100) / 100 });
+    }
+  }
   return out;
 }
 
@@ -99,15 +113,18 @@ export function parseOrderEmail(i: { site: OnlineSite; text: string; date: strin
   }
   if (!total || total.amount <= 0) return null;
 
-  const ref = /order\s*(?:#|number|id|no\.?)\s*:?\s*#?\s*([0-9][0-9-]{7,24})/i.exec(text)?.[1] ?? null;
+  const ref = /order\s*(?:#|number|id|no\.?)\s*:?\s*#?\s*([0-9][0-9-]{7,24})/i.exec(text)?.[1] ?? /\byour order\s+#?([0-9]{10,20})\b/i.exec(text)?.[1] ?? null;
   const placed = /order(?:ed| placed| date)[^\n]{0,20}?:?\s*([^\n]{0,40})/i.exec(text);
   const order_date = (placed && dateIn(placed[1], i.date) && placed[1].match(/20\d{2}/) ? dateIn(placed[1], i.date) : null) ?? i.date;
 
   let arrives_on: string | null = null;
-  const arr = /(arriving|arrives|estimated delivery|delivery estimate|expected delivery|delivery by|will arrive)([^\n]{0,90})/i.exec(text);
+  const arr = /(arriving|arrives|estimated delivery|delivery estimate|expected delivery|delivery by|will arrive)([^\n]{0,90}(?:\n\s*(?=[A-Za-z]{3,9}[,.]?\s|\d)[^\n]{0,60})?)/i.exec(text.replace(/(estimated delivery|expected delivery):?[ \t]*\n/gi, "$1: "));
   if (arr) {
     const found = [...arr[2].matchAll(/([A-Za-z]{3,9}\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+20\d{2})?|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\.?(?:,?\s+20\d{2})?)/g)].map((m) => dateIn(m[1], order_date)).filter((d): d is string => !!d);
     arrives_on = found.length ? found[found.length - 1] : null;
   }
   return { site: i.site, order_ref: ref, order_date, total: total.amount, currency: total.currency, arrives_on, items: readItems(lines) };
 }
+
+/** The shops' order confirmation addresses. The app hands these to the Gmail script itself, so a person never has to add them one by one. */
+export const ORDER_SENDERS = ["auto-confirm@amazon.com", "transaction@notice.aliexpress.com", "ebay@ebay.com"];

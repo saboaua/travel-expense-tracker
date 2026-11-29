@@ -3,6 +3,7 @@ import { handleInbound, verifyMode, type InboundPayload } from "@/lib/bill-email
 import { isLocked } from "@/lib/limits-server";
 import { sendPush, serviceClient } from "@/lib/push";
 import { inboundAddress } from "@/lib/personal/bill-email";
+import { ORDER_SENDERS } from "@/lib/personal/order-email";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -25,7 +26,10 @@ export async function GET(req: Request) {
   const u = await userFor(req);
   if (!u?.userId || !u.db) return NextResponse.json({ error: u && !u.db ? "Service role key missing" : "Forbidden" }, { status: u && !u.db ? 503 : 403 });
   const r = await u.db.from("bill_email_senders").select("email").eq("user_id", u.userId).limit(100);
-  return NextResponse.json({ senders: ((r.data ?? []) as { email: string }[]).map((x) => x.email), forwardTo: inboundAddress(process.env.INBOUND_EMAIL_BASE, u.key) }, { headers: { "Cache-Control": "no-store" } });
+  const own = ((r.data ?? []) as { email: string }[]).map((x) => x.email);
+  // once a person has the script working with any sender, the three shops' order emails come along with no setup
+  const senders = own.length ? [...new Set([...own, ...ORDER_SENDERS])] : own;
+  return NextResponse.json({ senders, forwardTo: inboundAddress(process.env.INBOUND_EMAIL_BASE, u.key) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** One email from the script. Answers 200 for anything it should not be sent again. */

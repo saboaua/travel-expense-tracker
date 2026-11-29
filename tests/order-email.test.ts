@@ -1,4 +1,4 @@
-import { orderSiteInForward, orderSiteOfSender, parseOrderEmail, readAmount } from "../src/lib/personal/order-email";
+import { ORDER_SENDERS, orderSiteInForward, orderSiteOfSender, parseOrderEmail, readAmount } from "../src/lib/personal/order-email";
 
 let fail = 0;
 const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
@@ -41,4 +41,13 @@ eq("subtotal is not the total", parseOrderEmail({ site: "amazon", text: "Subtota
 eq("no total, nothing is guessed", parseOrderEmail({ site: "amazon", text: "Your package was delivered", date: "2026-11-22" }), null);
 eq("euro", parseOrderEmail({ site: "amazon", text: "Order Total: EUR 1.234,56", date: "2026-11-22" })?.currency, "EUR");
 eq("a forward without a Forwarded message line, as Outlook writes it", [orderSiteInForward("FYI\n\nFrom: Amazon.com <auto-confirm@amazon.com>\nSent: Sunday\nSubject: Your order"), orderSiteInForward("> From: AliExpress <transaction@notice.aliexpress.com>"), orderSiteInForward("From: Pat <pat@gmail.com>\nhello"), orderSiteInForward("no header here")], ["amazon", "aliexpress", null, null]);
+// real emails: AliExpress names the order inside a sentence, eBay puts the delivery day on the line after its label
+const aliReal = `Hi Patrick Fortin,\nYour order 8216755561291510 is confirmed. Click below to track its progress and rest easy knowing you'll receive updates every step of the way!\nTrack order\nGA92S2U 4Pin GTX1070 GTX1080 ...\n1-Fan\nx1\nOrder total\nUS $5.98\nSee order details`;
+const ar = parseOrderEmail({ site: "aliexpress", text: aliReal, date: "2026-11-28" });
+eq("aliexpress: the order number inside the sentence, the total and the currency", ar && [ar.order_ref, ar.total, ar.currency], ["8216755561291510", 5.98, "USD"]);
+const ebayReal = `Thanks for shopping! Your order is confirmed.\nYour order will ship to:\nEstimated delivery:\nSat, Sep 20 - Fri, Sep 26\nYour order details\nGarmin Fenix 7 Unisex Premium Multisport GPS Watch - Silver (010-02540-00)\nPrice: $425.00\nItem ID: 177410006799\nOrder number: 27-13567-16772\nSeller: arselsako0\nSubtotal $425.00\nShipping $0.00\nOrder total: $425.00`;
+const er = parseOrderEmail({ site: "ebay", text: ebayReal, date: "2025-09-17" });
+eq("ebay: number, total, the later delivery day and the item with its price", er && [er.order_ref, er.total, er.arrives_on, er.items.map((x) => [x.name.slice(0, 20), x.quantity, x.line_total])], ["27-13567-16772", 425, "2025-09-26", [["Garmin Fenix 7 Unise", 1, 425]]]);
+eq("ebay: a quantity line is used", parseOrderEmail({ site: "ebay", text: "Phone case\nPrice: $9.50\nQuantity: 2\nOrder total: $19.00", date: "2026-11-01" })?.items.map((x) => [x.quantity, x.unit_price, x.line_total]), [[2, 9.5, 19]]);
+eq("every built-in order sender belongs to its own shop", ORDER_SENDERS.map((a) => orderSiteOfSender(a)), ["amazon", "aliexpress", "ebay"]);
 process.exit(fail ? 1 : 0);
