@@ -59,7 +59,7 @@ export function ScanLauncher({ options: baseOptions, home, showNewTrip }: { opti
   }, []);
 
   // The + button can start a scan or an upload from here; with ?scan=1 (sent from another page) the scan sheet opens
-  useEffect(() => registerScan({ scan: () => camera.current?.click(), upload: () => gallery.current?.click() }), []);
+  useEffect(() => registerScan({ scan: () => camera.current?.click(), upload: () => gallery.current?.click(), long: () => setMode("long") }), []);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.get("scan") !== "1") return;
@@ -143,9 +143,10 @@ export function ScanLauncher({ options: baseOptions, home, showNewTrip }: { opti
   const btn = "inline-flex h-12 items-center justify-center gap-2 rounded-xl text-[15px] font-semibold transition-colors disabled:opacity-70";
   return (
     <>
-      <div className={`mt-4 grid gap-3 md:max-w-xl ${showNewTrip ? "grid-cols-[1.25fr_1fr] md:grid-cols-3" : "grid-cols-2"}`}>
+      {/* On a phone the round + in the bottom menu does Scan and Upload, so these two buttons only show on larger screens. New Trip stays. */}
+      <div className={`mt-4 grid gap-3 md:max-w-xl ${showNewTrip ? "max-md:grid-cols-1 grid-cols-[1.25fr_1fr] md:grid-cols-3" : "grid-cols-2 max-md:hidden"}`}>
         {canScan && (
-          <div className="flex h-12 overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-sm">
+          <div className="flex h-12 overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-sm max-md:hidden">
             <button type="button" disabled={!!busy} onClick={() => camera.current?.click()} className="inline-flex flex-1 items-center justify-center gap-2 text-[15px] font-semibold transition-colors hover:bg-primary/90 disabled:opacity-70">
               {busy === "scan" ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Camera className="h-5 w-5" aria-hidden="true" />}
               Scan
@@ -156,7 +157,7 @@ export function ScanLauncher({ options: baseOptions, home, showNewTrip }: { opti
           </div>
         )}
         {canUpload && (
-          <button type="button" disabled={!!busy} onClick={() => gallery.current?.click()} className={`${btn} bg-primary/10 text-primary hover:bg-primary/15`}>
+          <button type="button" disabled={!!busy} onClick={() => gallery.current?.click()} className={`${btn} bg-primary/10 text-primary hover:bg-primary/15 max-md:hidden`}>
             {busy === "upload" ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Upload className="h-5 w-5" aria-hidden="true" />}
             Upload
           </button>

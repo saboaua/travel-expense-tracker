@@ -1,5 +1,5 @@
 /** Lets the + button start a scan or an upload when the page has the Scan buttons (the home page). Elsewhere it sends the person there. */
-type Handlers = { scan: () => void; upload: () => void };
+type Handlers = { scan: () => void; upload: () => void; long: () => void };
 let current: Handlers | null = null;
 const subs = new Set<() => void>();
 const tell = () => subs.forEach((f) => f());

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Camera, ChevronRight, Coins, Plus, Tag, Upload } from "lucide-react";
+import { Camera, ChevronRight, Coins, Plus, ScrollText, Tag, Upload } from "lucide-react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { IconTile } from "@/components/ui/icon-tile";
 import { scanHandlers, subscribeScan } from "@/lib/scan-bus";
@@ -24,6 +24,7 @@ export function AddButton() {
   const go = (href: string) => { setOpen(false); router.push(href); };
   const choices: Choice[] = [
     { key: "scan", label: "Scan a receipt", hint: "Use the camera", icon: Camera, tone: "projects", run: () => { const h = scanHandlers(); setOpen(false); if (h) h.scan(); else router.push("/?scan=1"); } },
+    { key: "long", label: "Long receipt", hint: "Take it in parts, we join them", icon: ScrollText, tone: "documents", run: () => { const h = scanHandlers(); setOpen(false); if (h) h.long(); else router.push("/?scan=1"); } },
     ...(ready ? [{ key: "upload", label: "Upload photos", hint: "From your gallery or files", icon: Upload, tone: "documents" as const, run: () => { const h = scanHandlers(); setOpen(false); h?.upload(); } }] : []),
     ...(perms.has("personal") ? [
       { key: "spend", label: "Quick spend", hint: "Type in what you paid", icon: Coins, tone: "spend" as const, run: () => go("/personal/spend") },

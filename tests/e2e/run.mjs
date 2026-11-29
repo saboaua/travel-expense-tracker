@@ -1317,12 +1317,13 @@ try {
       await signIn(page, "pat@example.com", "Correct-Horse-1");
       await page.waitForURL((u) => u.pathname === "/");
       await page.getByTestId("add-fab").waitFor();
+      assert((await page.getByRole("button", { name: "Scan", exact: true }).isVisible()) === false && (await page.getByRole("button", { name: "Upload", exact: true }).isVisible()) === false, "the welcome card has no Scan and Upload buttons on a phone");
       const fb = await page.getByTestId("add-fab").boundingBox();
       const nb = await page.locator("nav button:has-text('Menu')").boundingBox();
       assert(fb && fb.width >= 44 && fb.height >= 44 && Math.abs(fb.x + fb.width / 2 - 195) < 12 && nb && fb.y < nb.y, "the + is a big round target in the middle of the bottom menu, rising above it: " + JSON.stringify([fb, nb]));
       await page.getByTestId("add-fab").click();
       await page.getByTestId("add-sheet").waitFor();
-      assert((await page.getByTestId("add-scan").count()) === 1 && (await page.getByTestId("add-upload").count()) === 1 && (await page.getByTestId("add-spend").count()) === 1, "the sheet offers scan, upload and quick spend on Home");
+      assert((await page.getByTestId("add-scan").count()) === 1 && (await page.getByTestId("add-long").count()) === 1 && (await page.getByTestId("add-upload").count()) === 1 && (await page.getByTestId("add-spend").count()) === 1, "the sheet offers scan, upload and quick spend on Home");
       await page.keyboard.press("Escape");
       await page.getByTestId("add-sheet").waitFor({ state: "detached" });
       await page.getByTestId("add-fab").click();
@@ -4835,8 +4836,7 @@ try {
       await page.getByTestId("shelf-scan").waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll");
       // Scan > Shelf price labels: confirm the shop and the camera opens by itself
-      await page.goto(`${BASE}/`);
-      await page.getByTestId("scan-more").click();
+      await page.goto(`${BASE}/?scan=1`); // on a phone the + sends you here; the arrow next to Scan is for larger screens
       await page.getByTestId("scan-mode-labels").waitFor();
       assert(/Shelf price labels/.test(await page.getByTestId("scan-mode-sheet").innerText()) && /only read, never kept/.test(await page.getByTestId("scan-mode-sheet").innerText()), "the Scan menu offers shelf price labels and says the photo is not kept");
       await page.getByTestId("scan-mode-labels").click();
