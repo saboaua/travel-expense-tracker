@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Camera, Copy, Crown, FileText, Lock, Plus, Upload } from "lucide-react";
+import { ArrowLeft, Camera, Copy, Crown, FileText, Info, Lock, Plus, Upload } from "lucide-react";
 import { Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
@@ -46,6 +46,7 @@ export function EmailInbox() {
   const confirm = useConfirm();
   const router = useRouter();
   const [address, setAddress] = useState<string | null>(null);
+  const [addressIssue, setAddressIssue] = useState<string | null>(null);
   const [bySite, setBySite] = useState<Record<string, string>>({});
   const [defPaid, setDefPaid] = useState<PaidWith>("credit");
   const [key, setKey] = useState<string | null>(null);
@@ -67,6 +68,7 @@ export function EmailInbox() {
     if (a.setup === "migration" || (s.error && /relation|schema cache|does not exist/i.test(s.error.message))) { setSetup(setupNeeded("Bill emails", "migration_bill_emails.sql")); setSenders([]); setLog([]); return; }
     setKey(a.key ?? null);
     setAddress(a.address ?? null);
+    setAddressIssue(typeof a.addressIssue === "string" ? a.addressIssue : null);
     const pr = await supabase.from("online_order_prefs").select("paid_with, paid_by_site").maybeSingle();
     const prefs = pr.error && isMissingColumn(pr.error) ? await supabase.from("online_order_prefs").select("paid_with").maybeSingle() : pr;
     const row = (prefs.data ?? null) as { paid_with?: string; paid_by_site?: Record<string, string> | null } | null;
@@ -205,6 +207,12 @@ export function EmailInbox() {
                   <span className="min-w-0 flex-1 select-all break-all text-[13px] font-bold" data-testid="forward-address">{address}</span>
                   <Button type="button" variant="outline" className="min-h-11 gap-1.5" onClick={copyAddress} data-testid="forward-copy"><Copy className="h-4 w-4" aria-hidden="true" />{copied === "address" ? "Copied" : "Copy"}</Button>
                 </div>
+              </div>
+            )}
+            {!address && addressIssue && key && (
+              <div className="flex gap-2.5 rounded-xl bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200" data-testid="forward-unavailable">
+                <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                <p className="text-[13px] leading-snug"><b>Forwarding by hand is not available.</b> Use the Gmail script below, it brings in bills and orders on its own. The admin can turn on a forwarding address in settings.</p>
               </div>
             )}
             {key && lastMail && <button type="button" onClick={newKey} className="inline-flex min-h-11 items-center text-[13px] font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="email-new-key">Make a new key (the old script stops working)</button>}

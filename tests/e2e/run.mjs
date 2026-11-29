@@ -201,6 +201,7 @@ const app = spawn("npx", ["next", process.env.E2E_PROD ? "start" : "dev", "-p", 
     TURNSTILE_SECRET_KEY: "",
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
     INBOUND_EMAIL_BASE: "@in.example.com",
+    INBOUND_EMAIL_MX_CHECK: "off",
     INBOUND_EMAIL_SECRET: "e2e-inbound-secret-long",
     INBOUND_EMAIL_AUTH: "off",
     RESEND_API_KEY: "re_test_key",
@@ -1326,6 +1327,18 @@ try {
     assert(fake.table("grocery_receipts").find((r) => r.id === rid)?.needs_check === false, "the check mark is cleared once the receipt is saved: ");
     fake.table("pro_limits").length = 0;
     fake.table("grocery_receipts").splice(0, fake.table("grocery_receipts").length, ...fake.table("grocery_receipts").filter((r) => r.id !== rid));
+    await ctx.close();
+  });
+
+  await test("order emails: when the forwarding address cannot receive mail it is hidden and the page says so", async () => {
+    const { ctx, page } = await newPage();
+    await page.route("**/api/email/address", async (route) => route.fulfill({ json: { address: null, addressIssue: "no_mail_route", configured: true, key: "k".repeat(32) } }));
+    await signIn(page, "pat@example.com", "Correct-Horse-1");
+    await page.waitForURL((u) => u.pathname === "/");
+    await page.goto(`${BASE}/personal/email`);
+    await page.getByTestId("forward-unavailable").waitFor({ timeout: 30_000 });
+    assert(/Forwarding by hand is not available/.test(await page.getByTestId("forward-unavailable").innerText()) && (await page.getByTestId("forward-address").count()) === 0, "the address is hidden and the note points to the Gmail script");
+    assert((await page.getByTestId("email-script").count()) === 1, "the Gmail script is still offered");
     await ctx.close();
   });
 

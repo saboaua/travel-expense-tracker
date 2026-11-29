@@ -204,3 +204,19 @@ export function tokenFromRecipient(addr: string | undefined | null, mailboxHash?
 }
 
 export const MONTH_NAMES = MONTHS.map((m) => m[0].toUpperCase() + m.slice(1));
+
+/** Why a forwarding address base cannot work, from its text alone (null means it looks usable). A `vercel.app` name cannot receive mail, and `hash` is the example word from the setup notes. */
+export function inboundProblem(base: string | undefined | null): "missing" | "example" | "no_mail_host" | null {
+  const b = (base ?? "").trim().toLowerCase();
+  if (!b) return "missing";
+  const at = b.lastIndexOf("@");
+  const host = at >= 0 ? b.slice(at + 1) : "";
+  const local = at > 0 ? b.slice(0, at) : "";
+  if (!host || !host.includes(".")) return "missing";
+  if (local === "hash" || local === "yourhash" || local === "your-hash" || /^(example|your)/.test(local)) return "example";
+  if (/(^|\.)(vercel\.app|vercel\.dev|localhost)$/.test(host)) return "no_mail_host";
+  return null;
+}
+
+/** The host part of a forwarding address base. */
+export const inboundHost = (base: string | undefined | null): string => { const b = (base ?? "").trim().toLowerCase(); return b.slice(b.lastIndexOf("@") + 1); };

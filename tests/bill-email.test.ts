@@ -1,4 +1,4 @@
-import { htmlToText, inboundAddress, originalSender, parseAmount, parseBillEmail, parseDate, tokenFromRecipient, type ParsedBill } from "../src/lib/personal/bill-email";
+import { htmlToText, inboundAddress, inboundHost, inboundProblem, originalSender, parseAmount, parseBillEmail, parseDate, tokenFromRecipient, type ParsedBill } from "../src/lib/personal/bill-email";
 import { pushMessage } from "../src/lib/push-text";
 
 let failed = 0;
@@ -59,4 +59,12 @@ eq(htmlToText("<div>Amount: <b>AWG&nbsp;5.00</b></div><style>.a{}</style><p>Due<
 // the alert never carries an amount
 eq(pushMessage("billEmail", { item: "WEB Aruba", label: "November", date: "2026-12-09" }, "details", "2026-11-13").body, "New WEB Aruba bill for November, due Dec 9.", "the alert names the company, month and due date");
 eq(pushMessage("billEmail", { item: "WEB Aruba" }, "private").body, "A new utility bill arrived by email.", "private wording is generic");
+// the forwarding address safeguard: a base that cannot receive mail is never shown
+eq(inboundProblem("@in.example.com"), null, "a domain base is usable");
+eq(inboundProblem("abc123def@inbound.postmarkapp.com"), null, "a real inbound address is usable");
+eq(inboundProblem("hash@inbound.travel-expense-tracker-woad.vercel.app"), "example", "the example word hash is caught");
+eq(inboundProblem("abc123@inbound.travel-expense-tracker-woad.vercel.app"), "no_mail_host", "a vercel.app name cannot receive mail");
+eq(inboundProblem("@mail.mysite.vercel.app"), "no_mail_host", "a vercel.app domain base is caught");
+eq([inboundProblem(""), inboundProblem(undefined), inboundProblem("nonsense")], ["missing", "missing", "missing"], "nothing set is reported as missing");
+eq(inboundHost("abc@Inbound.PostmarkApp.com"), "inbound.postmarkapp.com", "the host is lower case");
 process.exit(failed ? 1 : 0);
