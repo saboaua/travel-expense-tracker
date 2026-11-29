@@ -60,10 +60,17 @@ export async function GET(request: Request) {
   if (new URL(request.url).searchParams.get("template")) {
     return new NextResponse(new Uint8Array(await template()), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": 'attachment; filename="community-prices-template.xlsx"', "Cache-Control": "no-store" } });
   }
-  const { data, error } = await a.admin.from("price_imports").select("added, created_at").order("created_at", { ascending: false }).limit(1000);
-  if (error) return NextResponse.json({ error: /relation|schema cache/i.test(error.message) ? SETUP : error.message }, { status: 500 });
-  const added = (data ?? []).reduce((n, r) => n + (Number(r.added) || 0), 0);
-  return NextResponse.json({ added, uploads: data?.length ?? 0, lastAt: data?.[0]?.created_at ?? null }, { headers: { "Cache-Control": "no-store" } });
+  type Up = { added: number; created_at: string; file_name?: string | null; stores?: Record<string, number> | null };
+  let res: { data: unknown[] | null; error: { message: string } | null } = await a.admin.from("price_imports").select("added, created_at, file_name, stores").order("created_at", { ascending: false }).limit(1000);
+  if (res.error && /stores/i.test(res.error.message)) res = await a.admin.from("price_imports").select("added, created_at, file_name").order("created_at", { ascending: false }).limit(1000); // before migration_price_imports_stores.sql
+  if (res.error) return NextResponse.json({ error: /relation|schema cache/i.test(res.error.message) ? SETUP : res.error.message }, { status: 500 });
+  const data = (res.data ?? []) as unknown as Up[];
+  const added = data.reduce((n, r) => n + (Number(r.added) || 0), 0);
+  const recent = data.slice(0, 5).map((r) => ({
+    at: r.created_at, file: r.file_name ?? "", added: Number(r.added) || 0,
+    stores: Object.entries(r.stores ?? {}).map(([name, count]) => ({ name, count: Number(count) || 0 })).sort((x, y) => y.count - x.count),
+  }));
+  return NextResponse.json({ added, uploads: data.length, lastAt: data[0]?.created_at ?? null, recent }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** multipart: file (.xlsx or .csv), mode = "preview" or "import". Only adds: nothing already shared is changed or removed. */
@@ -127,7 +134,11 @@ export async function POST(request: Request) {
   };
   if (mode === "preview") return NextResponse.json({ mode, ...summary });
 
-  const ins = await a.admin.from("price_imports").insert({ file_hash: hash, file_name: file.name.slice(0, 120), total_rows: parsed.total, added: kept.length, seen_before: seenBefore, created_by: a.me.id });
+  const stores: Record<string, number> = {};
+  for (const r of kept) stores[r.store_name] = (stores[r.store_name] ?? 0) + 1;
+  const base = { file_hash: hash, file_name: file.name.slice(0, 120), total_rows: parsed.total, added: kept.length, seen_before: seenBefore, created_by: a.me.id };
+  let ins = await a.admin.from("price_imports").insert({ ...base, stores });
+  if (ins.error && /stores/i.test(ins.error.message)) ins = await a.admin.from("price_imports").insert(base); // before migration_price_imports_stores.sql
   if (ins.error) {
     if (ins.error.code === "23505") return NextResponse.json({ error: "This file was already imported. It is not counted again.", already: true }, { status: 409 });
     return NextResponse.json({ error: /relation|schema cache/i.test(ins.error.message) ? SETUP : ins.error.message }, { status: 500 });

@@ -3331,6 +3331,9 @@ try {
       assert(SP.length === 4 && !SP.some((x) => x.price === 18.5), "four prices stored, the typo is not: " + JSON.stringify(SP.map((x) => x.price)));
       assert(new Set(SP.map((x) => x.contributor)).size === 1 && SP[0].product_key.startsWith("AWG|"), "one upload is one shopper, with the app's product key");
       assert(IM.length === 1, "the file is remembered");
+      await ap.reload();
+      const rec = await ap.getByTestId("prices-recent").innerText();
+      assert(/Super Food Plaza 2/.test(rec) && /Cost-U-Less 1/.test(rec) && (await ap.getByTestId("prices-recent-row").count()) === 1, "recent uploads show a count per supermarket, one line per upload: " + rec);
       // the same file again is refused
       await ap.getByTestId("prices-file").setInputFiles({ name: "p2.csv", mimeType: "text/csv", buffer: Buffer.from(csv1) });
       await ap.getByText(/already imported/).waitFor();

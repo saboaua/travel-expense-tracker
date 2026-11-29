@@ -17,7 +17,8 @@ type Preview = {
   skipped: { missing: number; badPrice: number; duplicate: number; example: number; farOff: number };
   sample: { store: string; product: string; currency: string; price: number }[];
 };
-type Status = { added: number; uploads: number; lastAt: string | null };
+type Recent = { at: string; file: string; added: number; stores: { name: string; count: number }[] };
+type Status = { added: number; uploads: number; lastAt: string | null; recent?: Recent[] };
 
 export default function AdminCommunityPricesPage() {
   const { role, loaded } = useAccess();
@@ -84,12 +85,26 @@ export default function AdminCommunityPricesPage() {
         </CardContent>
       </Card>
 
+      {!!status?.recent?.length && (
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-lg">Recent uploads</CardTitle></CardHeader>
+          <CardContent className="divide-y" data-testid="prices-recent">
+            {status.recent.map((u) => (
+              <div key={`${u.at}${u.file}`} className="space-y-0.5 py-2.5 first:pt-0 last:pb-0 text-sm" data-testid="prices-recent-row">
+                <p className="text-xs text-muted-foreground">{formatDate(u.at.slice(0, 10))}</p>
+                {u.stores.length ? <p className="font-medium">{u.stores.map((s) => `${s.name} ${s.count.toLocaleString()}`).join(" · ")}</p> : <p className="font-medium">{u.added.toLocaleString()} prices <span className="font-normal text-muted-foreground">(shops not recorded)</span></p>}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-lg">How to do it</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-sm">
           <ol className="list-decimal space-y-1.5 pl-5">
             <li>Download the template and open it in Excel.</li>
-            <li>One row per price: <b>Store</b>, <b>Product</b> (with the size), <b>Price</b>, <b>Currency</b>. Unit only for items sold by weight.</li>
+            <li>One row per price: <b>Store</b>, <b>Product</b>, <b>Price</b>, <b>Currency</b>. Size and Unit are optional: Size like 330 ml, Unit only for items sold by weight.</li>
             <li>Delete the EXAMPLE rows, save as .xlsx or .csv, and choose it below.</li>
           </ol>
           <a href="/api/admin/community-import?template=1" download className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-sm font-semibold hover:bg-muted" data-testid="prices-template"><Download className="h-4 w-4" aria-hidden="true" />Download the template</a>
