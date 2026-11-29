@@ -7,7 +7,7 @@
  * Pure, so it is unit-tested.
  */
 import { groupCommunity, productKey, shopperLabel, type CommunityRow } from "@/lib/personal/community";
-import { productWords, type Product } from "@/lib/personal/price-compare";
+import { coreWords, productWords, type Product } from "@/lib/personal/price-compare";
 import type { OnlineMatch } from "@/lib/store-prices";
 import type { ExternalPrice } from "@/lib/personal/basket";
 
@@ -27,7 +27,35 @@ export function nameMatches(q: string, name: string): boolean {
 
 const sameWords = (a: string, b: string) => { const x = [...productWords(a)].sort().join(" "); return x.length > 0 && x === [...productWords(b)].sort().join(" "); };
 
+/** Words a shop adds to a name that do not make it another product: "Doritos Sweet Chili" and "Doritos Sweet Chili Tortilla Chips" */
+const FILLER = new Set(["chip", "chips", "tortilla", "flavored", "flavoured", "snack", "snacks", "bag"]);
+const sig = (name: string) => coreWords(productWords(name)).filter((w) => !FILLER.has(w)).sort().join(" ");
+
 type Draft = { key: string; name: string; size: string | null; currency: string; offers: Omit<Offer, "best">[] };
+
+/**
+ * The same item written two ways is one product: a receipt that says "Doritos Sweet Chili" (no size), a price list that says
+ * "Doritos Sweet Chili 9.75 oz" and another that says "... Tortilla Chips 9.75 oz" all belong in one list of stores. Different sizes
+ * stay apart (a small bag is not the big bag). An item with no size joins the others only when they all share one size.
+ */
+function mergeLookalikes(groups: Map<string, Draft>) {
+  const bySig = new Map<string, Draft[]>();
+  for (const g of groups.values()) { const k = `${g.currency}|${sig(g.name)}`; if (sig(g.name)) bySig.set(k, [...(bySig.get(k) ?? []), g]); }
+  for (const list of bySig.values()) {
+    if (list.length < 2) continue;
+    const sizes = new Set(list.map((g) => g.size).filter(Boolean));
+    const into = new Map<string, Draft>(); // size (or "" when there is only one size) -> the group that keeps the offers
+    for (const g of list) {
+      const k = g.size ?? (sizes.size === 1 ? [...sizes][0]! : "");
+      const host = into.get(k);
+      if (!host) { into.set(k, g); continue; }
+      host.offers.push(...g.offers);
+      if (!host.size && g.size) host.size = g.size;
+      if (g.name.length < host.name.length) host.name = g.name;
+      groups.delete(g.key);
+    }
+  }
+}
 
 export function searchBestPrices(args: { q: string; products: Product[]; community: CommunityRow[]; online: OnlineMatch[]; currency: string }): PriceGroup[] {
   const { q, products, community, online, currency } = args;
@@ -49,6 +77,8 @@ export function searchBestPrices(args: { q: string; products: Product[]; communi
     const g = put(c.key, c.name, c.size);
     for (const s of c.stores) g.offers.push({ store: s.store, price: s.price, source: "community", note: `Community, ${shopperLabel(s.reporters, s.confirmed).toLowerCase()}` });
   }
+
+  mergeLookalikes(groups);
 
   for (const m of online) {
     if (!(m.price > 0)) continue;

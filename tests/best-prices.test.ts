@@ -27,5 +27,19 @@ const only = searchBestPrices({ q: "corona", products: [], community: [com("New 
 eq("works with no receipts of your own", only[0]?.offers[0]?.source, "community");
 const dup = searchBestPrices({ q: "corona", products: [], community: [com("A", 5), com("A", 4)], online: [], currency: "AWG" });
 eq("one line per store and source", dup[0].offers.length, 1);
+
+// The same item written differently is one list of stores
+{
+  const mine = buildProducts([row("Doritos Sweet Chili", 6.5, "Folira Supermarket", "2026-11-20")]).products;
+  const cr = (name: string, size: string | null, store: string, price: number): CommunityRow => ({ product_key: productKey({ name, size, currency: "AWG", unit: null }), product_name: name, size_label: size, currency: "AWG", store_name: store, price, reporters: 1, last_month: "2026-11-01" });
+  const r = searchBestPrices({ q: "doritos sweet chili", products: mine, community: [cr("Doritos Sweet Chili 9.75 oz", "276 g", "Amazing Supermarket", 6.25), cr("Doritos Sweet Chili Tortilla Chips 9.75 oz", "276 g", "Hua Run Supercenter", 5.95)], online: [], currency: "AWG" });
+  const big = r.find((x) => x.size === "276 g");
+  eq("sizeless receipt + two spellings of the 276 g bag are one list", big?.offers.map((o) => `${o.store}:${o.price}`), ["Hua Run Supercenter:5.95", "Amazing Supermarket:6.25", "Folira Supermarket:6.5"]);
+  eq("one group, not three", r.length, 1);
+  const two = searchBestPrices({ q: "doritos sweet chili", products: mine, community: [cr("Doritos Sweet Chili 9.75 oz", "276 g", "Amazing Supermarket", 6.25), cr("Doritos Sweet Chili 2.75 oz", "78 g", "Ling & Sons Food Market", 2.5)], online: [], currency: "AWG" });
+  eq("two bag sizes stay two products (the receipt with no size is not guessed into either)", two.length, 3);
+  const diff = searchBestPrices({ q: "coca cola", products: [], community: [cr("Coca Cola", null, "A", 1), cr("Coca Cola Zero", null, "B", 1)], online: [], currency: "AWG" });
+  eq("Coca Cola and Coca Cola Zero are not merged", diff.length, 2);
+}
 if (fail) process.exit(1);
 console.log("ok best-prices");
