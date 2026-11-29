@@ -2264,6 +2264,23 @@ try {
     }
   });
 
+  await test("groceries: one Prices card replaces the old links, and phones use the + button instead of Scan receipt", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.goto(`${BASE}/personal/groceries`);
+      await page.getByTestId("prices-link").waitFor();
+      assert((await page.getByTestId("prices-link").getAttribute("href")) === "/personal/groceries/prices", "one Prices card opens the Prices page");
+      assert((await page.getByTestId("smart-cart-link").count()) + (await page.getByTestId("best-store-link").count()) + (await page.getByTestId("price-check-link").count()) === 0, "the Smart Cart, Best Prices and Add a price links are gone from Groceries");
+      assert(!(await page.getByRole("link", { name: "Scan receipt" }).isVisible()), "no Scan receipt button on a phone: the + button does it");
+      await page.setViewportSize({ width: 1100, height: 800 });
+      assert(await page.getByRole("link", { name: "Scan receipt" }).isVisible(), "a computer keeps the Scan receipt button");
+    } finally { await ctx.close(); }
+  });
+
   await test("prices: one page with a search, My items and My list, and Smart cart as its own button; the old addresses open the right section", async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     ctx.setDefaultTimeout(60_000);
@@ -2353,8 +2370,9 @@ try {
       await signIn(page, "pat@example.com", "Correct-Horse-1");
       await page.waitForURL((u) => u.pathname === "/");
       await page.goto(`${BASE}/personal/groceries`);
-      await page.getByTestId("best-store-link").click();
+      await page.getByTestId("prices-link").click();
       await page.getByRole("heading", { level: 1, name: /Prices/ }).waitFor();
+      for (let i = 0; i < 6 && (await page.getByTestId("prices-tab-list").getAttribute("aria-selected")) !== "true"; i++) { await page.getByTestId("prices-tab-list").click(); await page.waitForTimeout(1000); } // the first tap can land before the page is ready
       await page.getByRole("heading", { name: "Best store for your list" }).waitFor();
       const usual = page.getByTestId("usual-item");
       await usual.first().waitFor({ timeout: 60000 });
@@ -2385,7 +2403,7 @@ try {
     }
   });
 
-  await test("home: the price cards show what changed and the cheapest store for your list, and open their pages", async () => {
+  await test("home: the Prices card shows what changed and the cheapest store for your list, and opens the Prices page", async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     ctx.setDefaultTimeout(60_000);
     const page = await ctx.newPage();
@@ -2404,7 +2422,7 @@ try {
       const t = await tracker.innerText();
       assert(/Milk/.test(t) && /went up 9%/.test(t), `the tracker card names the item that went up (got: ${t})`);
       assert(/1 cost more/.test(t), "and counts it");
-      assert((await page.getByTestId("glance-best").count()) === 0, "no shopping list yet: no Best prices card");
+      assert((await page.getByTestId("glance-best").count()) === 0, "no shopping list yet: no cheapest-store line");
       // Make a list on the Best prices page, then the second card appears
       await page.goto(`${BASE}/personal/groceries/basket`);
       const usual = page.getByTestId("usual-item");
@@ -2414,15 +2432,12 @@ try {
       await page.goto(`${BASE}/`);
       const best = page.getByTestId("glance-best");
       await best.waitFor({ timeout: 60_000 });
-      assert(/cheapest for your list/.test(await best.innerText()), "the Best prices card names the cheapest store");
+      assert(/cheapest for your list/.test(await best.innerText()), "the Prices card names the cheapest store for the list");
       assert((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), "the swipe row does not make the page scroll sideways");
-      const sizeOf = async () => { const a = await tracker.boundingBox(); const b = await best.boundingBox(); return [Math.round(a.width), Math.round(a.height), Math.round(b.width), Math.round(b.height)]; };
-      let [aw, ah, bw, bh] = await sizeOf();
-      assert(aw === bw && ah === bh, `both cards are the same size on a phone (${aw}x${ah} and ${bw}x${bh})`);
+      assert((await page.getByTestId("glance-prices").count()) === 1 && (await page.getByTestId("glance-prices").getByTestId("glance-tracker").count()) === 1, "Price tracker and Best prices are one Prices card");
       await page.setViewportSize({ width: 1100, height: 800 });
       await page.waitForTimeout(300);
-      [aw, ah, bw, bh] = await sizeOf();
-      assert(aw === bw && ah === bh, `and side by side on a wide screen (${aw}x${ah} and ${bw}x${bh})`);
+      assert((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), "and it fits a wide screen");
       await page.setViewportSize({ width: 390, height: 844 });
       await tracker.click();
       await page.waitForURL((u) => u.pathname === "/personal/groceries/prices");
@@ -7204,9 +7219,9 @@ try {
     try {
       await signIn(page, "pat@example.com", "Correct-Horse-1");
       await page.waitForURL((u) => u.pathname === "/");
-      // The entry is on Groceries
-      await page.goto(`${BASE}/personal/groceries`);
-      await page.getByTestId("smart-cart-link").waitFor();
+      // The entry is a button on the Prices page
+      await page.goto(`${BASE}/personal/groceries/prices`);
+      await page.getByTestId("prices-smart-cart").waitFor();
       // Free: a locked preview and Get Pro
       await page.goto(`${BASE}/personal/groceries/smart-cart`);
       await page.getByTestId("sc-free").waitFor();

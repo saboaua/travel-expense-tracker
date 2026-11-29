@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChevronLeft, ChevronRight, Users, Globe, CloudOff, Plus, Tag, TrendingUp, ShoppingCart, ShoppingBag, Map as MapIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, Users, Globe, CloudOff, Plus, TrendingUp, ShoppingCart, ShoppingBag } from "lucide-react";
 import { Bars } from "@/components/personal/Bars";
 import { categoryTotals, monthlyTotals, monthOf, percentChange, topItems, type ReceiptLite } from "@/lib/personal/grocery";
 import { fetchMonthItems, fetchOverview, monthItemsKey, monthItemsLoaded, overviewItemsWithWaiting, overviewKey, type Overview } from "@/lib/offline-grocery";
@@ -43,16 +43,6 @@ function shift(m: string, delta: number) {
   const [y, mo] = m.split("-").map(Number);
   const d = new Date(Date.UTC(y, mo - 1 + delta, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-/** A white tile: the icon on a tinted square, the label under it on a phone and beside it on a computer. */
-function ActionTile({ href, label, tint, testid, children }: { href: string; label: string; tint: string; testid?: string; children: React.ReactNode }) {
-  return (
-    <Link href={href} data-testid={testid} className="flex min-h-[5.5rem] flex-col items-center justify-center gap-2 rounded-2xl border bg-card px-2 py-3 text-center shadow-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[4.5rem] md:flex-row md:justify-start md:gap-3 md:px-4 md:text-left">
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tint}`}>{children}</span>
-      <span className="text-sm font-semibold leading-tight md:text-base">{label}</span>
-    </Link>
-  );
 }
 
 function ReceiptRow({ id, unsent, base, store, onDelete, children }: { id: string; unsent: boolean; base: string; store: string; onDelete: (id: string) => void; children: React.ReactNode }) {
@@ -160,27 +150,20 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
             <h1 className="flex items-center gap-3 text-2xl font-bold md:text-3xl">{rtype && <TypeIcon icon={rtype.icon} color={rtype.color} className="h-10 w-10" />}{!typed && (shopping ? <TileButton id="shopping" icon={ShoppingBag} tone="projects" /> : <TileButton id="groceries" icon={ShoppingCart} tone="groceries" />)}{typed ? rtype?.name ?? "Receipts" : shopping ? "Shopping" : "Groceries"}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{typed ? "Your receipts of this type, month by month" : shopping ? "Clothes, electronics, home and other stores" : "Monthly spending, categories and item price changes"}</p>
           </div>
-          <Link href={`${base}/new`} className="block md:shrink-0"><Button className="h-12 w-full gap-2 rounded-2xl text-base shadow-md shadow-primary/30 md:h-11 md:w-auto md:px-8"><Plus className="h-5 w-5" /> {typed ? "Scan receipt" : shopping ? "Scan shopping receipt" : "Scan receipt"}</Button></Link>
+          <Link href={`${base}/new`} className="block max-md:hidden md:shrink-0"><Button className="h-12 w-full gap-2 rounded-2xl text-base shadow-md shadow-primary/30 md:h-11 md:w-auto md:px-8"><Plus className="h-5 w-5" /> {typed ? "Scan receipt" : shopping ? "Scan shopping receipt" : "Scan receipt"}</Button></Link>
         </div>
         {rtype && <TypeActions type={rtype} all={types} onChanged={reloadTypes} />}
         {!shopping && (
-          <div className="grid grid-cols-3 gap-3 md:gap-4">
-          <ActionTile href="/personal/groceries/prices" label="Price tracker" tint="bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300"><TrendingUp className="h-5 w-5" aria-hidden="true" /></ActionTile>
-          <ActionTile href="/personal/groceries/basket" label="Best Prices" testid="best-store-link" tint="bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300"><MapIcon className="h-5 w-5" aria-hidden="true" /></ActionTile>
-          <ActionTile href="/personal/groceries/price-check" label="Add a price" testid="price-check-link" tint="bg-slate-100 text-slate-600 dark:bg-slate-500/20 dark:text-slate-300"><Tag className="h-5 w-5" aria-hidden="true" /></ActionTile>
-        </div>
+          <Link href="/personal/groceries/prices" data-testid="prices-link" className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card p-3 shadow-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300"><TrendingUp className="h-5 w-5" aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1"><b className="block text-sm">Prices</b><span className="block text-xs text-muted-foreground">Search any item, see what you buy and your best store</span></span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
         )}
         {!shopping && (
           <Link href="/personal/household" data-testid="household-link" className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card p-3 shadow-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300"><Users className="h-5 w-5" aria-hidden="true" /></span>
             <span className="min-w-0"><b className="block text-sm">Household</b><span className="block text-xs text-muted-foreground">One shopping list and the spending you share</span></span>
-          </Link>
-        )}
-        {!shopping && (
-          <Link href="/personal/groceries/smart-cart" data-testid="smart-cart-link" className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-100 to-emerald-50 p-3 shadow-sm transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-emerald-500/30 dark:from-emerald-500/20 dark:to-emerald-500/5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600/15 text-emerald-700 dark:text-emerald-300"><ShoppingCart className="h-6 w-6" aria-hidden="true" /></span>
-            <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-[15px] font-extrabold">Smart Cart<span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-extrabold text-violet-800 dark:bg-violet-500/20 dark:text-violet-200">PRO</span></span><span className="block text-xs text-emerald-900 dark:text-emerald-200">Your usual cart, and where it costs least</span></span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-emerald-800 dark:text-emerald-200" aria-hidden="true" />
           </Link>
         )}
       </div>
