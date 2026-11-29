@@ -4,7 +4,7 @@ import { AWG_PER_USD } from "@/lib/personal/dashboard";
 import { isMissingColumn } from "@/lib/columns";
 import { todayISO } from "@/lib/utils";
 import { UTILITY_KINDS } from "@/lib/personal/utilities";
-import { orderSiteInForward, orderSiteOfSender, parseOrderEmail } from "@/lib/personal/order-email";
+import { orderMailWanted, orderSiteInForward, orderSiteOfSender, parseOrderEmail } from "@/lib/personal/order-email";
 import { onlinePaid, siteLabel } from "@/lib/personal/online-orders";
 import { normalizeItemName } from "@/lib/personal/grocery";
 
@@ -115,6 +115,8 @@ export async function handleInbound(db: SupabaseClient, p: InboundPayload, notif
   const site = orderSiteOfSender(sender || direct) ?? (/forwarding-noreply@google\.com/i.test(direct) ? null : orderSiteInForward(text));
   if (site && !/forwarding-noreply@google\.com/i.test(direct)) {
     const label = siteLabel(site);
+    // eBay's other emails (ads, offers, shipping notes) are dropped quietly: no log line, so the list stays clean
+    if (!orderMailWanted(site, subject)) return { ok: true, status: "ignored_sender" };
     const order = parseOrderEmail({ site, text, date });
     // Forwarding order emails is Pro: a checked email waits and is added when Pro starts (photo, upload and by hand stay free)
     if (order && locked && (await locked(userId, "orders_email"))) {

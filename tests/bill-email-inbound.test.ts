@@ -190,5 +190,16 @@ const webMail = (extra: Record<string, unknown> = {}) => ({
   r = await handleInbound(m.db, amazonMail({ MessageID: "p2" }), notify, "strict", async () => false);
   eq([r.ok && r.status, m.t.grocery_receipts.length], ["order_added", 1], "with Pro the same email is added");
 
+  // eBay sends everything from one address: only "Order confirmed" is read, the rest is dropped without a log line
+  const EBAY = "Thanks for shopping! Your order is confirmed.\nEstimated delivery:\nSat, Sep 20 - Fri, Sep 26\nGarmin Fenix 7\nPrice: $425.00\nOrder number: 27-13567-16772\nOrder total: $425.00";
+  const ebayMail = (extra: Record<string, unknown> = {}) => ({ From: "eBay <ebay@ebay.com>", To: `bills-${TOKEN}@in.example.com`, Subject: "Order confirmed: Garmin Fenix 7 (010-02540-00)", Date: "2026-11-22T14:00:00Z", MessageID: "e1", TextBody: EBAY, ...extra });
+  m = makeDb(seed());
+  r = await handleInbound(m.db, ebayMail({ Subject: "Intel NUC10i7FNH Mi...: Act now, intel", MessageID: "e0" }), notify, "strict");
+  eq([r.ok && r.status, m.t.grocery_receipts.length, (m.t.bill_email_log ?? []).length], ["ignored_sender", 0, 0], "an eBay ad is dropped quietly, even if it contains an order total");
+  r = await handleInbound(m.db, ebayMail(), notify, "strict");
+  eq([r.ok && r.status, m.t.grocery_receipts.length], ["order_added", 1], "an eBay Order confirmed email is added");
+  r = await handleInbound(m.db, ebayMail({ Subject: "Fwd: Order confirmed: Garmin", MessageID: "e2", TextBody: EBAY.replace("27-13567-16772", "27-99999-11111") }), notify, "strict");
+  eq([r.ok && r.status, m.t.grocery_receipts.length], ["order_added", 2], "a forwarded Order confirmed email is also added");
+
   process.exit(failed ? 1 : 0);
 })();

@@ -1,4 +1,4 @@
-import { ORDER_SENDERS, orderSiteInForward, orderSiteOfSender, parseOrderEmail, readAmount } from "../src/lib/personal/order-email";
+import { ORDER_SENDERS, orderMailWanted, orderSiteInForward, orderSiteOfSender, parseOrderEmail, readAmount } from "../src/lib/personal/order-email";
 
 let fail = 0;
 const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
@@ -50,4 +50,6 @@ const er = parseOrderEmail({ site: "ebay", text: ebayReal, date: "2025-09-17" })
 eq("ebay: number, total, the later delivery day and the item with its price", er && [er.order_ref, er.total, er.arrives_on, er.items.map((x) => [x.name.slice(0, 20), x.quantity, x.line_total])], ["27-13567-16772", 425, "2025-09-26", [["Garmin Fenix 7 Unise", 1, 425]]]);
 eq("ebay: a quantity line is used", parseOrderEmail({ site: "ebay", text: "Phone case\nPrice: $9.50\nQuantity: 2\nOrder total: $19.00", date: "2026-11-01" })?.items.map((x) => [x.quantity, x.unit_price, x.line_total]), [[2, 9.5, 19]]);
 eq("every built-in order sender belongs to its own shop", ORDER_SENDERS.map((a) => orderSiteOfSender(a)), ["amazon", "aliexpress", "ebay"]);
+eq("ebay: only Order confirmed subjects count", ["Order confirmed: Garmin Fenix 7 (010-02540-00)", "Fwd: Order confirmed: Garmin", "RE: order confirmed: x", "Intel NUC10i7FNH Mi...: Act now, intel", "Your item has shipped", "", null].map((x) => orderMailWanted("ebay", x)), [true, true, true, false, false, false, false]);
+eq("amazon and aliexpress are not filtered by subject", [orderMailWanted("amazon", "Ordered: Cable"), orderMailWanted("aliexpress", "")], [true, true]);
 process.exit(fail ? 1 : 0);

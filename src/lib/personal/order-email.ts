@@ -126,5 +126,11 @@ export function parseOrderEmail(i: { site: OnlineSite; text: string; date: strin
   return { site: i.site, order_ref: ref, order_date, total: total.amount, currency: total.currency, arrives_on, items: readItems(lines) };
 }
 
+/** eBay sends everything from one address (offers, price drops, "Act now" ads), so only its "Order confirmed" emails count. A forward's "Fwd:" is allowed. Amazon and AliExpress use separate order addresses. */
+export function orderMailWanted(site: OnlineSite, subject: string | null | undefined): boolean {
+  if (site !== "ebay") return true;
+  return /^\s*(?:(?:fwd?|re|tr|rv|wg)\s*:\s*)*order confirmed\b/i.test(subject ?? "");
+}
+
 /** The shops' order confirmation addresses. The app hands these to the Gmail script itself, so a person never has to add them one by one. */
 export const ORDER_SENDERS = ["auto-confirm@amazon.com", "transaction@notice.aliexpress.com", "ebay@ebay.com"];
