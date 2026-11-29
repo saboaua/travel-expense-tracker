@@ -260,7 +260,7 @@ export function BestStore() {
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4 p-4 pb-28 md:p-8">
       <div>
-        <Link href="/personal/groceries" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
+        <Link href="/personal/groceries" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
         <h1 className="mt-1 text-2xl font-bold">Best Prices</h1>
         <p className="text-sm text-muted-foreground">Your receipts, community prices and online price lists</p>
       </div>

@@ -160,7 +160,7 @@ export default function AdminSupportPage() {
                 <div className="flex flex-wrap gap-2 pt-1">
                   <a
                     href={`mailto:${r.email}?subject=${encodeURIComponent(`Re: ${r.subject || "Your support request"}`)}`}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm hover:bg-accent"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm hover:bg-accent"
                   >
                     <Mail className="h-4 w-4" /> Reply
                   </a>

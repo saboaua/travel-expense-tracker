@@ -220,7 +220,7 @@ export default function LoginPage() {
                   <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="h-5 w-5 rounded-md border-slate-300" style={{ accentColor: primaryColor }} />
                   <span className="text-sm text-slate-700 dark:text-slate-300">Remember me</span>
                 </label>
-                <Link href="/forgot-password" className="text-sm font-semibold transition-opacity hover:opacity-80" style={{ color: primaryColor }}>
+                <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm font-semibold transition-opacity hover:opacity-80" style={{ color: primaryColor }}>
                   Forgot password?
                 </Link>
               </div>
@@ -249,20 +249,20 @@ export default function LoginPage() {
             </form>
 
             <p className="mt-6 hidden border-t border-slate-200 pt-4 text-center text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400 lg:block">
-              Want an account? <button type="button" onClick={() => setRequesting(true)} className="font-semibold" style={{ color: primaryColor }}>Request one</button>
+              Want an account? <button type="button" onClick={() => setRequesting(true)} className="py-3 font-semibold" style={{ color: primaryColor }}>Request one</button>
             </p>
               </>
             )}
           </div>
 
-          {!requesting && <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400 lg:hidden">Want an account? <button type="button" onClick={() => setRequesting(true)} className="font-semibold" style={{ color: primaryColor }}>Request one</button></p>}
+          {!requesting && <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400 lg:hidden">Want an account? <button type="button" onClick={() => setRequesting(true)} className="py-3 font-semibold" style={{ color: primaryColor }}>Request one</button></p>}
 
           <div className="mt-auto flex items-center justify-center gap-3 pt-8 text-[12.5px] text-slate-500 lg:mt-8 lg:pt-0">
             <span className="flex items-center gap-1"><Lock className="h-3 w-3" />Encrypted</span>
             <span>·</span>
-            <Link href="/privacy" className="transition-colors hover:text-slate-700 dark:hover:text-slate-300">Privacy Policy</Link>
+            <Link href="/privacy" className="inline-flex min-h-11 items-center transition-colors hover:text-slate-700 dark:hover:text-slate-300">Privacy Policy</Link>
             <span>·</span>
-            <Link href="/contact" className="transition-colors hover:text-slate-700 dark:hover:text-slate-300">Contact Support</Link>
+            <Link href="/contact" className="inline-flex min-h-11 items-center transition-colors hover:text-slate-700 dark:hover:text-slate-300">Contact Support</Link>
           </div>
         </div>
       </main>

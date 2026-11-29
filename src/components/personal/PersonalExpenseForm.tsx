@@ -198,7 +198,7 @@ export function PersonalExpenseForm({ kind, projectId, expenseId }: { kind: Pers
 
   return (
     <div className="p-4 md:p-8 pb-28 max-w-lg mx-auto">
-      <Link href={back} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-6">
+      <Link href={back} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-2">
         <ArrowLeft className="h-4 w-4" /> Back
       </Link>
       {!expenseId && (

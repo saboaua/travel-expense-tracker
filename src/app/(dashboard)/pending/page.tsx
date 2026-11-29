@@ -190,7 +190,7 @@ export default function PendingPage() {
         </Card>
       ))}
 
-      <Link href="/" className="inline-block text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground">
         Back to dashboard
       </Link>
     </div>

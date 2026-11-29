@@ -14,7 +14,7 @@ import { METHOD_LABEL, priceFor, userReference, type PayMethod, type PaymentSett
 type Person = { id: string; email: string | null; name: string; role: string; plan: PlanRow | null };
 type Choice = ManualPeriod | "free";
 
-const chip = "inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-[13.5px] font-bold";
+const chip = "inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-[13.5px] font-bold";
 
 export default function AdminPlansPage() {
   const [people, setPeople] = useState<Person[]>([]);

@@ -198,7 +198,7 @@ export default function AdminSecurityPage() {
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-2">
             {[1, 7, 30, 90].map((d) => (
-              <button key={d} type="button" onClick={() => setRange(d)} className="h-8 px-3 rounded-lg border text-xs hover:bg-accent">
+              <button key={d} type="button" onClick={() => setRange(d)} className="min-h-11 px-3.5 rounded-lg border text-sm hover:bg-accent">
                 {d === 1 ? "Last 24h" : `Last ${d} days`}
               </button>
             ))}

@@ -197,7 +197,7 @@ export function EmailInbox() {
           <Card className="space-y-2 rounded-2xl p-4" data-testid="email-connection">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold">Gmail connection</h2>
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${lastMail ? STATUS.added.cls : STATUS.ignored_sender.cls}`} data-testid="email-status">{lastMail ? "Connected" : "Not connected yet"}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${lastMail ? STATUS.added.cls : STATUS.ignored_sender.cls}`} data-testid="email-status">{lastMail ? "Connected" : "Not connected yet"}</span>
             </div>
             <p className="text-[13px] leading-snug text-muted-foreground">{lastMail ? `Last email arrived ${formatDate(lastMail.created_at.slice(0, 10))}.` : "Set up takes about 3 minutes, once. After that new bills and orders arrive on their own, within about 5 minutes."}</p>
             {address && (
@@ -229,7 +229,7 @@ export function EmailInbox() {
                   <div className="flex min-h-14 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200"><Mail className="h-[19px] w-[19px]" aria-hidden="true" /></span>
                     <span className="min-w-0 flex-1"><b className="block text-[15px]">{s.name}</b><span className="block truncate text-xs text-muted-foreground">{s.email}</span></span>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${site ? tagCls.orders : tagCls.bills}`} data-testid="email-sender-kind">{site ? "Online orders" : "Bills"}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${site ? tagCls.orders : tagCls.bills}`} data-testid="email-sender-kind">{site ? "Online orders" : "Bills"}</span>
                     <button type="button" onClick={() => removeSender(s)} className="min-h-11 px-2 text-[13px] font-semibold text-red-700 dark:text-red-300" aria-label={`Remove ${s.name}`}>Remove</button>
                   </div>
                   <div className="ml-[52px]">
@@ -257,7 +257,7 @@ export function EmailInbox() {
                   <div className="flex min-h-14 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"><Mail className="h-[19px] w-[19px]" aria-hidden="true" /></span>
                     <span className="min-w-0 flex-1"><b className="block text-[15px]">{s.name}</b><span className="block truncate text-xs text-muted-foreground">{s.email}</span></span>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${site ? tagCls.orders : tagCls.bills}`}>{site ? "Online orders" : "Bills"}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${site ? tagCls.orders : tagCls.bills}`}>{site ? "Online orders" : "Bills"}</span>
                     <Button type="button" variant="outline" className="h-10" onClick={() => addSender(s.name, s.email)} data-testid={`email-suggest-${s.email}`} aria-label={`Allow ${s.name}`}>Allow</Button>
                   </div>
                   {site && <div className="ml-[52px]">{paidPick(site, s.name)}</div>}
@@ -284,7 +284,7 @@ export function EmailInbox() {
                 <li className="flex gap-2.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background">1</span>
                   <span className="min-w-0 flex-1"><b>Copy your script</b><span className="block text-muted-foreground">It already holds your private key, so there is nothing to type or paste into it.</span>
-                    <pre className="relative mt-2 max-h-32 overflow-hidden rounded-xl bg-slate-900 p-3 text-[11.5px] leading-relaxed text-slate-200" data-testid="email-script" tabIndex={0}>{script}</pre>
+                    <pre className="relative mt-2 max-h-32 overflow-hidden rounded-xl bg-slate-900 p-3 text-xs leading-relaxed text-slate-200" data-testid="email-script" tabIndex={0}>{script}</pre>
                     <Button type="button" variant="outline" className="mt-2 h-10 gap-1.5" onClick={() => copy(script, "script")} data-testid="email-copy"><Copy className="h-4 w-4" aria-hidden="true" />{copied === "script" ? "Copied" : "Copy script"}</Button>
                   </span>
                 </li>
@@ -312,7 +312,7 @@ export function EmailInbox() {
                     <li key={r.id} className="py-2.5" data-testid="email-log-row">
                       <div className="flex items-center gap-3">
                         <span className="min-w-0 flex-1"><b className="block truncate text-[15px]">{r.status === "confirmation" ? "Gmail forwarding code" : r.summary && r.status === "added" ? r.summary : r.subject || r.sender || "Email"}</b><span className="block truncate text-xs text-muted-foreground">{formatDate(r.created_at.slice(0, 10))}{r.status !== "added" && r.sender ? ` · ${r.sender}` : ""}{r.status !== "added" && r.summary && r.status !== "confirmation" ? ` · ${r.summary}` : ""}</span></span>
-                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${st.cls}`}>{st.text}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${st.cls}`}>{st.text}</span>
                       </div>
                       {r.status === "confirmation" && r.code && (
                         <div className="mt-1.5 flex items-center gap-3"><span className="text-2xl font-bold tracking-[0.12em] tabular-nums" data-testid="email-code">{r.code}</span><Button type="button" variant="outline" className="h-10 gap-1.5" onClick={() => copy(r.code!, r.id)}><Copy className="h-4 w-4" aria-hidden="true" />{copied === r.id ? "Copied" : "Copy code"}</Button></div>

@@ -130,7 +130,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 key={y}
                 href={y === currentYear ? "/reports" : `/reports?year=${y}`}
                 aria-current={y === year ? "page" : undefined}
-                className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${y === year ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
+                className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium transition-colors ${y === year ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
               >
                 {y}
               </Link>

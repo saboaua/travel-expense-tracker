@@ -55,7 +55,7 @@ export default function ResetPasswordPage() {
               <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">This link no longer works</h1>
               <p className="text-sm text-slate-500 dark:text-slate-400">Reset links can only be used once and expire after a while. Ask for a new one and use it right away.</p>
               <Link href="/forgot-password" className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary text-sm font-medium text-white hover:bg-primary/90">Send a new link</Link>
-              <Link href="/login" className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-primary/80"><ArrowLeft className="h-4 w-4" />Back to sign in</Link>
+              <Link href="/login" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:text-primary/80"><ArrowLeft className="h-4 w-4" />Back to sign in</Link>
             </div>
           )}
 

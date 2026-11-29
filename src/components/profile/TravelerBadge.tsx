@@ -12,7 +12,7 @@ export function TravelerMedal({ size = 64, count = 0, locked = false }: { size?:
   return (
     <span className="relative inline-flex shrink-0 items-center justify-center rounded-full text-white shadow-md" style={{ width: size, height: size, background: locked ? "linear-gradient(145deg,#cbd5e1,#94a3b8)" : "linear-gradient(145deg,#14b8a6,#0f766e)", boxShadow: "inset 0 0 0 4px rgba(255,255,255,.35)" }} aria-hidden="true" data-testid={locked ? "traveler-medal-locked" : "traveler-medal"}>
       <Globe style={{ width: size * 0.5, height: size * 0.5 }} strokeWidth={2} />
-      <span className="absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-white px-1.5 text-[11px] font-extrabold leading-4" style={{ background: locked ? "#94a3b8" : "#f59e0b" }}>{count}</span>
+      <span className="absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-white px-1.5 text-xs font-extrabold leading-4" style={{ background: locked ? "#94a3b8" : "#f59e0b" }}>{count}</span>
     </span>
   );
 }
@@ -26,7 +26,7 @@ export function TravelerRow({ t }: { t: TravelerState }) {
     <div className={`flex items-center gap-3 rounded-2xl border bg-card p-3 ${t.earned ? "" : "opacity-90"}`} data-testid="badge-traveler">
       <TravelerMedal size={52} count={t.countries.length} locked={!t.earned} />
       <div className="flex-1">
-        <div className="flex items-center justify-between gap-2"><b className="text-base">Groceries traveler</b><span className="rounded-lg bg-muted px-2 py-0.5 text-[11px] font-bold">{t.earned ? "Earned" : `${TRAVELER_FROM} countries`}</span></div>
+        <div className="flex items-center justify-between gap-2"><b className="text-base">Groceries traveler</b><span className="rounded-lg bg-muted px-2 py-0.5 text-xs font-bold">{t.earned ? "Earned" : `${TRAVELER_FROM} countries`}</span></div>
         <p className="text-sm text-muted-foreground">{t.earned ? `Earned with prices from ${names.length} countries.` : "Share grocery prices in a second country to earn it."}</p>
         {names.length > 0 && <p className="mt-1 flex flex-wrap gap-1.5">{names.map((n) => <span key={n} className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">{n}</span>)}</p>}
       </div>

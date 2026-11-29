@@ -76,11 +76,11 @@ export function ReceiptTypesManager() {
                       <span className="block text-xs text-muted-foreground"><Money amount={spent[t.id] ?? 0} currency={cur} /> this month</span>
                     </span>
                   </Link>
-                  <span className="flex flex-col items-end gap-0.5">
-                    <input type="checkbox" role="switch" aria-label={`Show ${t.name} on the dashboard`} checked={t.show_in_budget} onChange={() => toggle(t)} className="h-6 w-11 accent-primary" />
-                    <span className="text-[11px] text-muted-foreground">On dashboard</span>
-                  </span>
-                  <Link href={`/personal/types/${t.id}`} aria-label={`Open ${t.name}`} className="flex h-10 w-6 items-center justify-center text-muted-foreground"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
+                  <label className="flex min-h-11 cursor-pointer flex-col items-end justify-center gap-0.5 pl-1">
+                    <input type="checkbox" role="switch" aria-label={`Show ${t.name} on the dashboard`} checked={t.show_in_budget} onChange={() => toggle(t)} className="h-7 w-11 accent-primary" />
+                    <span className="text-xs text-muted-foreground">On dashboard</span>
+                  </label>
+                  <Link href={`/personal/types/${t.id}`} aria-label={`Open ${t.name}`} className="flex h-11 w-10 items-center justify-center text-muted-foreground"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
                 </div>
               ))}
             </CardContent></Card>

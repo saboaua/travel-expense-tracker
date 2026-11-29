@@ -23,7 +23,7 @@ export function MonthlyBars({
           return (
             <div key={i} className="group relative flex h-full flex-1 flex-col justify-end" title={`${MONTH_SHORT[i]}: ${fmt(v)}`}>
               {v > 0 && (
-                <span className="pointer-events-none absolute -top-5 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-1.5 py-0.5 text-[10px] font-medium text-background group-hover:block">
+                <span className="pointer-events-none absolute -top-5 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-1.5 py-0.5 text-xs font-medium text-background group-hover:block">
                   {fmt(v)}
                 </span>
               )}
@@ -41,7 +41,7 @@ export function MonthlyBars({
       </div>
       <div className="mt-2 flex gap-1.5 sm:gap-2">
         {MONTH_SHORT.map((m, i) => (
-          <span key={m} className={`flex-1 text-center text-[10px] sm:text-xs ${i === focusIndex ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+          <span key={m} className={`flex-1 text-center text-xs sm:text-xs ${i === focusIndex ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
             <span className="sm:hidden">{m[0]}</span>
             <span className="hidden sm:inline">{m}</span>
           </span>

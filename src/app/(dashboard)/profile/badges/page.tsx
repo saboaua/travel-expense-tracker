@@ -45,7 +45,7 @@ export default function BadgesPage() {
                 <BadgeShield level={t.level} size={52} locked={!earned} />
                 <div className="flex-1">
                   <div className="flex items-center justify-between gap-2"><b className="text-base">{t.name}</b>
-                    <span className="rounded-lg bg-muted px-2 py-0.5 text-[11px] font-bold">{b.level === t.level ? "Your level" : earned ? "Earned" : `${t.from.toLocaleString("en-US")} prices`}</span></div>
+                    <span className="rounded-lg bg-muted px-2 py-0.5 text-xs font-bold">{b.level === t.level ? "Your level" : earned ? "Earned" : `${t.from.toLocaleString("en-US")} prices`}</span></div>
                   <p className="text-sm text-muted-foreground">{sub}</p>
                   {earned && <button type="button" onClick={() => setSharing({ level: t.level, total: b.level === t.level ? b.total : t.from })} className="mt-1 inline-flex min-h-9 items-center gap-1.5 text-sm font-bold text-primary" data-testid={`share-${t.name.toLowerCase()}`}><Share2 className="h-4 w-4" aria-hidden="true" /> Share</button>}
                 </div>

@@ -25,7 +25,7 @@ const SCOPES: { id: Scope; label: string; includes: string }[] = [
   { id: "project", label: "Project", includes: "One project: its name, every expense and the totals." },
 ];
 const PersonalDashboard = dynamic(() => import("@/components/personal/PersonalDashboard"), { ssr: false, loading: () => <p className="py-6 text-center text-sm text-muted-foreground">Loading your spending…</p> });
-const pill = "inline-flex min-h-[38px] items-center rounded-xl border px-3 text-[13.5px] font-bold";
+const pill = "inline-flex min-h-11 items-center rounded-xl border px-3 text-[13.5px] font-bold";
 
 export default function ReportsPage() {
   const pro = usePro();

@@ -188,13 +188,13 @@ export default function AdminHelpPage() {
                     <p className="truncate text-sm font-medium">{t.title}</p>
                     <p className="text-xs text-muted-foreground">Order {t.sort_order}</p>
                   </div>
-                  <button type="button" onClick={() => togglePublished(t)} className={cn("min-h-9 rounded-full px-3 text-xs font-semibold", t.published ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200")} aria-label={t.published ? `Published. Tap to make “${t.title}” a draft` : `Draft. Tap to publish “${t.title}”`}>
+                  <button type="button" onClick={() => togglePublished(t)} className={cn("min-h-11 rounded-full px-3.5 text-xs font-semibold", t.published ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200")} aria-label={t.published ? `Published. Tap to make “${t.title}” a draft` : `Draft. Tap to publish “${t.title}”`}>
                     {t.published ? "Published" : "Draft"}
                   </button>
                   <div className="flex items-center gap-1">
                     <Link href={`/help/${t.slug}`} aria-label={`View ${t.title}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ExternalLink className="h-4 w-4" /></Link>
-                    <button type="button" onClick={() => edit(t)} aria-label={`Edit ${t.title}`} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><Pencil className="h-4 w-4" /></button>
-                    <button type="button" onClick={() => remove(t)} aria-label={`Delete ${t.title}`} className="flex h-9 w-9 items-center justify-center rounded-lg text-destructive hover:bg-accent"><Trash2 className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => edit(t)} aria-label={`Edit ${t.title}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><Pencil className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => remove(t)} aria-label={`Delete ${t.title}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-destructive hover:bg-accent"><Trash2 className="h-4 w-4" /></button>
                   </div>
                 </li>
               ))}

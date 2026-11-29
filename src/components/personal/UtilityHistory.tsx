@@ -61,7 +61,7 @@ export function UtilityHistory() {
           {h.bars.map((b) => (
             <div key={b.month} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
               <div className={`w-full rounded-t ${b.usd > 0 ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-700"}`} style={{ height: `${b.usd > 0 ? Math.max(8, (b.usd / max) * 100) : 4}%` }} />
-              <span className="text-[11px] text-muted-foreground">{monthShort(b.month)}</span>
+              <span className="text-xs text-muted-foreground">{monthShort(b.month)}</span>
             </div>
           ))}
         </div>

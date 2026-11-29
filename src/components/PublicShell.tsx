@@ -51,16 +51,16 @@ export function PublicShell({
           <div className="mt-6">{children}</div>
         </div>
 
-        <div className="mt-6 flex items-center justify-center gap-3 text-xs text-slate-400">
-          <Link href="/login" className="hover:text-slate-600 dark:hover:text-slate-300">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 text-xs text-slate-400">
+          <Link href="/login" className="inline-flex min-h-11 items-center hover:text-slate-600 dark:hover:text-slate-300">
             Back to sign in
           </Link>
           <span>·</span>
-          <Link href="/privacy" className="hover:text-slate-600 dark:hover:text-slate-300">
+          <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-slate-600 dark:hover:text-slate-300">
             Privacy Policy
           </Link>
           <span>·</span>
-          <Link href="/contact" className="hover:text-slate-600 dark:hover:text-slate-300">
+          <Link href="/contact" className="inline-flex min-h-11 items-center hover:text-slate-600 dark:hover:text-slate-300">
             Contact Support
           </Link>
         </div>
