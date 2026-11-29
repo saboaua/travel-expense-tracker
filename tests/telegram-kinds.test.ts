@@ -10,7 +10,7 @@ eq(PUSH_PREF_KEYS.every((k) => (TELEGRAM_KEYS as readonly string[]).includes(k))
 // Nothing chosen yet: the old kinds follow the old switches, the new ones start off
 const fresh = normalizeKinds(null, { trip_reminders: true, admin_alerts: true });
 eq([fresh.trips, fresh.documents, fresh.summary, fresh.support, fresh.accountRequests, fresh.iptv], [true, true, true, true, true, true], "the kinds that already went to Telegram stay on");
-eq(TELEGRAM_KEYS.filter((k) => fresh[k]).sort(), ["accountRequests", "documents", "iptv", "summary", "support", "trips"], "new alerts start off for Telegram");
+eq(TELEGRAM_KEYS.filter((k) => fresh[k]).sort(), ["accountRequests", "documents", "iptv", "reminders", "summary", "support", "trips"], "only trips, documents, summary, your reminders and admin alerts start on for Telegram");
 const off = normalizeKinds({}, { trip_reminders: false, admin_alerts: false });
 eq(TELEGRAM_KEYS.some((k) => off[k]), false, "someone who had turned reminders off stays off");
 eq(normalizeKinds({ budget: true, trips: false, junk: true, flights: "yes" }, { trip_reminders: true, admin_alerts: true }).budget, true, "a saved choice wins");
@@ -23,8 +23,8 @@ eq(parseKindsPatch({ nope: true }), null, "a patch with nothing known is refused
 
 eq(visibleKeys(false).some((k) => ADMIN_KEYS.includes(k)), false, "admin alerts are hidden from everyone else");
 eq(visibleKeys(true).length, TELEGRAM_KEYS.length, "an admin sees all");
-eq(countOn(fresh, false), { on: 3, total: TELEGRAM_KEYS.length - ADMIN_KEYS.length }, "count for a normal person");
-eq(countOn(fresh, true), { on: 6, total: TELEGRAM_KEYS.length }, "count for an admin");
+eq(countOn(fresh, false), { on: 4, total: TELEGRAM_KEYS.length - ADMIN_KEYS.length }, "count for a normal person");
+eq(countOn(fresh, true), { on: 7, total: TELEGRAM_KEYS.length }, "count for an admin");
 
 const copied = copyPhoneChoices({ ...DEFAULT_PUSH_PREFS, budget: false, views: true }, fresh);
 eq([copied.budget, copied.views, copied.trips, copied.summary], [false, true, true, true], "copying the phone choices keeps the weekly summary");

@@ -8,8 +8,8 @@ export type TelegramKinds = Record<TelegramKey, boolean>;
 
 /** Alerts only an admin sees. */
 export const ADMIN_KEYS: readonly TelegramKey[] = ["support", "accountRequests", "iptv"];
-/** Alerts Telegram already sent before each one had its own switch (trip reminders, document expiry, weekly summary). They follow the old switch. */
-const TRIP_KEYS: readonly TelegramKey[] = ["trips", "documents", "summary"];
+/** Alerts Telegram already sent before each one had its own switch (trip reminders, document expiry, weekly summary). They follow the old switch. Reminders you made yourself do too: you asked for them, so they arrive unless you turned them off. */
+const TRIP_KEYS: readonly TelegramKey[] = ["trips", "documents", "summary", "reminders"];
 
 /**
  * What a person has chosen. Anything never chosen: the old three kinds follow the switch they had, everything else starts off,
