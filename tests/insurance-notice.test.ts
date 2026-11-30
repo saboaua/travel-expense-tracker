@@ -1,4 +1,4 @@
-import { insuranceCostPatch, pickInsuranceSlot, premiumAmount, sanitizeInsuranceNotice } from "../src/lib/personal/insurance-notice";
+import { insuranceCostPatch, isInsuranceSender, pickInsuranceSlot, premiumAmount, sanitizeInsuranceNotice } from "../src/lib/personal/insurance-notice";
 import { handleInbound } from "../src/lib/bill-email-inbound";
 
 let failed = 0;
@@ -26,6 +26,8 @@ eq(pickInsuranceSlot([{ kind: "car_insurance", label: "P-1" }, { kind: "car_insu
 eq(pickInsuranceSlot([{ kind: "car_insurance", label: "P-1" }], "A-35400"), { kind: "car_insurance_2", setLabel: true }, "a new plate takes the next free slot");
 eq(pickInsuranceSlot([{ kind: "car_insurance", label: "P-1" }, { kind: "car_insurance_2", label: "P-2" }, { kind: "car_insurance_3", label: "P-3" }], "A-35400"), null, "three other cars: left for the person");
 eq(pickInsuranceSlot([{ kind: "car_insurance", label: "P-1" }, { kind: "car_insurance_2", label: "P-2" }], null), null, "no plate and several cars: not guessed");
+
+eq([isInsuranceSender("Boogards Insurance", "renewals@boogaard.aw"), isInsuranceSender("Boogaard", "a@boogaard.aw"), isInsuranceSender("Elmar", "noreply@elmar.aw"), isInsuranceSender("Aruba Verzekeringen", "x@y.aw")], [true, true, false, true], "insurance senders are told apart for the label");
 
 // the whole email
 type Row = Record<string, unknown>;

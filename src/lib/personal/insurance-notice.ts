@@ -99,3 +99,8 @@ export function pickInsuranceSlot(existing: Pick<FixedCost, "kind" | "label">[],
 export function insuranceCostPatch(n: InsuranceNotice) {
   return { schedule: "yearly" as const, amount: n.amount, currency: n.currency, due_month: Number(n.due_date.slice(5, 7)), day: Math.min(28, Number(n.due_date.slice(8, 10))), active: true };
 }
+
+/** A sender that is an insurance agent or company, by its name or address ("Boogaards Insurance", "verzekeringen@..."). Only the label in the senders list uses this. */
+export function isInsuranceSender(name: string | null | undefined, email: string | null | undefined): boolean {
+  return /insur|assuran|assurantie|verzeker|seguro|polisa|boogaard/i.test(`${name ?? ""} ${email ?? ""}`);
+}

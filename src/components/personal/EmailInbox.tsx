@@ -18,6 +18,7 @@ import { gmailScript } from "@/lib/personal/gmail-script";
 import { featureLocked } from "@/lib/limits";
 import { onlinePaid, type OnlineSite } from "@/lib/personal/online-orders";
 import { orderSiteOfSender } from "@/lib/personal/order-email";
+import { isInsuranceSender } from "@/lib/personal/insurance-notice";
 import { PAID_WITH, type PaidWith } from "@/lib/paid-with";
 import { useLimits } from "@/lib/use-limits";
 import { todayISO } from "@/lib/utils";
@@ -152,7 +153,9 @@ export function EmailInbox() {
   const copyAddress = () => { if (address) void copy(address, "address"); };
   const cap = "text-xs font-semibold uppercase tracking-wider text-muted-foreground";
   const label = "mb-1.5 block text-[13px] font-bold text-foreground/80";
-  const tagCls = { orders: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200", bills: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" };
+  const tagCls = { orders: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200", bills: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200", insurance: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200" };
+  const kindOf = (name: string, email: string) => (siteOf(email) ? "orders" : isInsuranceSender(name, email) ? "insurance" : "bills") as "orders" | "insurance" | "bills";
+  const KIND_TEXT = { orders: "Online orders", insurance: "Insurance", bills: "Bills" };
   const paidPick = (site: OnlineSite, name: string) => (
     <label className="mt-1.5 flex min-h-11 items-center gap-2 text-[13px] text-muted-foreground">Paid with
       <select value={paidFor(site)} onChange={(e) => void savePaid(site, e.target.value as PaidWith)} aria-label={`${name} orders are paid with`} data-testid={`paid-${site}`} className="h-11 rounded-xl border bg-background px-3 text-sm font-bold text-foreground">
@@ -229,11 +232,13 @@ export function EmailInbox() {
                   <div className="flex min-h-14 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200"><Mail className="h-[19px] w-[19px]" aria-hidden="true" /></span>
                     <span className="min-w-0 flex-1"><b className="block text-[15px]">{s.name}</b><span className="block truncate text-xs text-muted-foreground">{s.email}</span></span>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${site ? tagCls.orders : tagCls.bills}`} data-testid="email-sender-kind">{site ? "Online orders" : "Bills"}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${tagCls[kindOf(s.name, s.email)]}`} data-testid="email-sender-kind">{KIND_TEXT[kindOf(s.name, s.email)]}</span>
                     <button type="button" onClick={() => removeSender(s)} className="min-h-11 px-2 text-[13px] font-semibold text-red-700 dark:text-red-300" aria-label={`Remove ${s.name}`}>Remove</button>
                   </div>
                   <div className="ml-[52px]">
-                    {site ? paidPick(site, s.name) : (<>
+                    {site ? paidPick(site, s.name) : kindOf(s.name, s.email) === "insurance" ? (
+                    <p className="text-xs leading-snug text-muted-foreground" data-testid="email-insurance-note">A picture of a premium notice updates your car insurance: due date and premium. Add the plate on each car insurance so it finds the right one.</p>
+                    ) : (<>
                     <p className="text-xs font-bold text-foreground/70">{(s.accounts ?? []).length ? "Only these accounts are added" : "Every account from this sender is added"}</p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       {(s.accounts ?? []).map((a) => (
@@ -257,7 +262,7 @@ export function EmailInbox() {
                   <div className="flex min-h-14 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"><Mail className="h-[19px] w-[19px]" aria-hidden="true" /></span>
                     <span className="min-w-0 flex-1"><b className="block text-[15px]">{s.name}</b><span className="block truncate text-xs text-muted-foreground">{s.email}</span></span>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${site ? tagCls.orders : tagCls.bills}`}>{site ? "Online orders" : "Bills"}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${tagCls[kindOf(s.name, s.email)]}`}>{KIND_TEXT[kindOf(s.name, s.email)]}</span>
                     <Button type="button" variant="outline" className="h-10" onClick={() => addSender(s.name, s.email)} data-testid={`email-suggest-${s.email}`} aria-label={`Allow ${s.name}`}>Allow</Button>
                   </div>
                   {site && <div className="ml-[52px]">{paidPick(site, s.name)}</div>}
