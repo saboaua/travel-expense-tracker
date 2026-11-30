@@ -2292,7 +2292,7 @@ try {
       await page.getByRole("heading", { level: 1, name: /Prices/ }).waitFor();
       assert((await page.getByTestId("price-search-input").count()) === 1, "one search box for any item");
       assert((await page.getByTestId("prices-tab-items").getAttribute("aria-selected")) === "true", "the tracker address opens My items");
-      assert((await page.getByTestId("price-tiles").count()) + (await page.getByText("Scan receipt").count()) > 0, "the tracker is inside My items");
+      assert((await page.getByTestId("price-tiles").count()) + (await page.getByTestId("prices-add").count()) > 0, "the tracker is inside My items");
       const sc = page.getByTestId("prices-smart-cart");
       assert(/Smart cart/.test(await sc.innerText()) && /PRO/.test(await sc.innerText()) && (await sc.getAttribute("href")) === "/personal/groceries/smart-cart", "Smart cart is a banner that opens the Smart cart");
       const sb = await sc.boundingBox(); const se = await page.getByTestId("price-search-input").boundingBox();
@@ -4058,6 +4058,59 @@ try {
     }
   });
 
+  await test("phone design: a slim bar after the title scrolls away, the Prices + menu, and compact empty rows", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      // the slim bar
+      await page.goto(`${BASE}/personal/utilities`);
+      await page.getByRole("heading", { level: 1, name: /Utilities/ }).waitFor();
+      await page.evaluate(() => { const sp = document.createElement("div"); sp.style.height = "2400px"; document.querySelector("#app-scroll > div")?.appendChild(sp); });
+      assert((await page.getByTestId("scroll-bar").count()) === 0, "no bar while the title is in view");
+      await page.evaluate(() => document.getElementById("app-scroll").scrollTo({ top: 400 }));
+      await page.getByTestId("scroll-bar").waitFor();
+      const bar = page.getByTestId("scroll-bar");
+      assert(/Utilities/.test(await bar.innerText()), "the bar names the page");
+      assert((await bar.getByRole("link").getAttribute("href")) === "/personal", "its arrow goes back to Personal");
+      const bb = await bar.boundingBox();
+      assert(bb && bb.y === 0 && bb.height >= 44 && bb.height <= 60, "it is a slim bar at the top: " + JSON.stringify(bb));
+      await page.evaluate(() => document.getElementById("app-scroll").scrollTo({ top: 0 }));
+      await page.getByTestId("scroll-bar").waitFor({ state: "detached" });
+      // Home has no back link, so no bar
+      await page.goto(`${BASE}/`);
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => { const sp = document.createElement("div"); sp.style.height = "2400px"; document.querySelector("#app-scroll > div")?.appendChild(sp); document.getElementById("app-scroll").scrollTo({ top: 600 }); });
+      await page.waitForTimeout(400);
+      assert((await page.getByTestId("scroll-bar").count()) === 0, "Home has no bar");
+      // the Prices + menu
+      await page.goto(`${BASE}/personal/groceries/prices`);
+      await page.getByTestId("prices-add").waitFor();
+      assert((await page.getByTestId("tracker-price-check").count()) === 0, "the menu is closed at first");
+      await page.getByTestId("prices-add").click();
+      assert((await page.getByTestId("tracker-price-check").getAttribute("href")) === "/personal/groceries/price-check" && (await page.getByTestId("prices-scan").getAttribute("href")) === "/personal/groceries/new", "the + offers Add a price and Scan receipt");
+      await page.keyboard.press("Escape");
+      assert((await page.getByTestId("prices-add").getAttribute("aria-expanded")) === "false", "Escape closes it");
+      const tabs = await page.getByTestId("prices-tabs").boundingBox();
+      assert(tabs && tabs.y < 300, "the tabs sit high on the first screen: " + tabs?.y);
+      // compact empty rows
+      await page.goto(`${BASE}/`);
+      const sub = page.getByRole("link", { name: /Add a subscription/ });
+      if (await sub.count()) { const b = await sub.first().boundingBox(); assert(b && b.height < 80, "the empty Subscriptions row is one short row: " + b?.height); }
+      // Fixed costs with nothing set up: chips, not seven rows
+      const stash = fake.table("fixed_costs").splice(0);
+      try {
+        await page.goto(`${BASE}/personal/fixed`);
+        await page.getByTestId("fixed-setup").waitFor();
+        assert((await page.getByTestId("fixed-setup").getByRole("link").count()) >= 6, "a chip for each payment you can set up");
+        await page.getByTestId("fixed-row-mortgage").click();
+        await page.waitForURL((u) => u.pathname === "/personal/fixed/mortgage");
+      } finally { stash.forEach((r) => fake.table("fixed_costs").push(r)); }
+    } finally { await ctx.close(); }
+  });
+
   await test("desktop: the Personal pages use the wide screen, with the form beside the list, and nothing scrolls sideways", async () => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     ctx.setDefaultTimeout(60_000);
@@ -4264,6 +4317,7 @@ try {
       await page.getByTestId("watch-sheet").waitFor({ state: "detached" });
       assert(fake.table("price_watches").length === 1 && fake.table("price_watches")[0].rule === "below_last", "the watch is saved");
       assert(Number(fake.table("price_watches")[0].target) === 5, "it compares with the 5 last paid");
+      await page.getByTestId("chips-more").click();
       await page.getByTestId("tracker-watches").click();
       await page.waitForURL((u) => u.pathname === "/personal/groceries/watches");
       const row = page.getByTestId("watch-row").first();

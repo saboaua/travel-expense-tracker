@@ -27,13 +27,12 @@ export function SectionCard({ id, testId, title, href, seeAll = "See all", seeAl
   );
 }
 
-/** What an empty section shows: the same dashed tile everywhere. */
+/** What an empty section shows: one short dashed row with an Add action, the same everywhere. */
 export function EmptyTile({ href, title, text }: { href: string; title: string; text: string }) {
   return (
-    <Link href={href} className="mt-1 flex min-h-[5.5rem] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed p-3 text-center text-muted-foreground transition-colors hover:border-primary hover:text-foreground">
-      <Plus className="h-5 w-5 text-primary" aria-hidden="true" />
-      <span className="text-sm font-semibold text-foreground">{title}</span>
-      <span className="text-xs">{text}</span>
+    <Link href={href} className="mt-1 flex min-h-14 items-center gap-3 rounded-xl border-2 border-dashed px-3 py-2 text-muted-foreground transition-colors hover:border-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-foreground">{title}</span><span className="block truncate text-xs">{text}</span></span>
+      <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary"><Plus className="h-4 w-4" aria-hidden="true" />Add</span>
     </Link>
   );
 }

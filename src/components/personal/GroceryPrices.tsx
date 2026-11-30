@@ -56,13 +56,14 @@ const OnlineChip = () => <span className={`${chipBase} ${ONLINE_CHIP}`}>Online</
 type OnlineData = { matches: Record<string, OnlineMatch[]>; enabled: StoreId[]; stores: { id: StoreId; name: string; site?: string; checkedAt: string | null }[]; setup?: string };
 const shopLink = (url: string | null) => (url && /^https:\/\/(shop\.superfoodaruba\.com|shop\.lingandsons\.com)\//.test(url) ? url : null);
 
-export function GroceryPrices({ embedded = false }: { embedded?: boolean } = {}) {
+export function GroceryPrices({ embedded = false, query: pageQuery = "" }: { embedded?: boolean; /** When embedded, what is typed in the page's one search box */ query?: string } = {}) {
   const { data, loading, error, savedAt } = useCachedQuery<TrackerRow[]>((uid) => pricesKey(uid), (sb) => fetchPrices(sb), []);
   const matchesQ = useCachedQuery<MatchDecision[]>((uid) => priceMatchesKey(uid), (sb) => fetchPriceMatches(sb), []);
   const online = useOnline();
   const rows = useMemo(() => data ?? [], [data]);
   const decisions = useMemo(() => matchesQ.data ?? [], [matchesQ.data]);
   const [query, setQuery] = useState("");
+  const [more, setMore] = useState(false);
   const [currency, setCurrency] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>("saving");
   const [filter, setFilter] = useState<PriceFilter>("all");
@@ -140,7 +141,7 @@ export function GroceryPrices({ embedded = false }: { embedded?: boolean } = {})
   const elsewhereCount = useMemo(() => inCur.filter((p) => p.saving || verdicts.get(p.key)?.cheaper || community.has(p.key)).length, [inCur, verdicts, community]);
 
   const list = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = (embedded ? pageQuery : query).trim().toLowerCase();
     const by: Record<Sort, (a: Product, b: Product) => number> = {
       saving: (a, b) => (b.saving?.amount ?? 0) - (a.saving?.amount ?? 0) || (b.changePct ?? -Infinity) - (a.changePct ?? -Infinity),
       increase: (a, b) => (b.changePct ?? -Infinity) - (a.changePct ?? -Infinity),
@@ -149,7 +150,7 @@ export function GroceryPrices({ embedded = false }: { embedded?: boolean } = {})
       name: (a, b) => a.name.localeCompare(b.name),
     };
     return inCur.filter((p) => (filter === "elsewhere" ? !!(p.saving || verdicts.get(p.key)?.cheaper || community.has(p.key)) : matchesFilter(p, filter)) && (!q || p.names.some((n) => n.name.toLowerCase().includes(q)) || p.name.toLowerCase().includes(q))).sort(by[sort]);
-  }, [inCur, query, sort, filter, verdicts, community]);
+  }, [inCur, query, pageQuery, embedded, sort, filter, verdicts, community]);
 
   const answerOnline = useCallback(async (productKey: string, m: OnlineMatch, same: boolean) => {
     setNote(null);
@@ -210,6 +211,25 @@ export function GroceryPrices({ embedded = false }: { embedded?: boolean } = {})
           <Link href="/personal/groceries" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
         </div>
       )}
+      {embedded ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 text-sm text-muted-foreground">{inCur.length} item{inCur.length === 1 ? "" : "s"} · {summary.stores} store{summary.stores === 1 ? "" : "s"}{onlineData && onlineData.enabled.length > 0 && cur === ONLINE_CURRENCY ? ` · ${onlineData.enabled.length} online` : ""} · {cur}</p>
+          <div className="flex shrink-0 gap-2">
+            <Select className="h-11 w-auto min-w-fit px-2" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
+              <option value="saving">Biggest saving</option>
+              <option value="increase">Biggest price increase</option>
+              <option value="recent">Most recent</option>
+              <option value="purchases">Most purchased</option>
+              <option value="name">Name</option>
+            </Select>
+            {currencies.length > 1 && (
+              <Select className="h-11 w-auto min-w-fit px-2" value={cur} onChange={(e) => setCurrency(e.target.value)} aria-label="Currency">
+                {currencies.map((c) => <option key={c}>{c}</option>)}
+              </Select>
+            )}
+          </div>
+        </div>
+      ) : (
       <div className="flex items-center justify-between gap-3">
         <div>
           {!embedded && <h1 className="flex items-center gap-3 text-2xl font-bold md:text-3xl"><TileButton id="prices" icon={TrendingUp} tone="groceries" />Price tracker</h1>}
@@ -221,6 +241,8 @@ export function GroceryPrices({ embedded = false }: { embedded?: boolean } = {})
         <Link href="/personal/groceries/new"><Button className="h-11 gap-2"><Plus className="h-4 w-4" /> <span className="sm:hidden">Scan</span><span className="hidden sm:inline">Scan receipt</span></Button></Link>
         </div>
       </div>
+
+      )}
 
       <OfflineNotice savedAt={savedAt} />
       {error && <Alert>{error}</Alert>}
@@ -249,13 +271,20 @@ export function GroceryPrices({ embedded = false }: { embedded?: boolean } = {})
         </div>
       )}
 
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+      <div className={embedded ? "flex flex-wrap gap-2" : "-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"}>
         {pill("all", "All", inCur.length)}
         {pill("up", "Went up", summary.up)}
         {pill("down", "Went down", summary.down)}
-        {pill("stores", "Compare stores", multi)}
+        {embedded && !more && filter !== "stores" ? (
+          <button type="button" onClick={() => setMore(true)} aria-expanded={false} data-testid="chips-more" className="min-h-10 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">More</button>
+        ) : (
+          <>
+            {pill("stores", "Compare stores", multi)}
+            {embedded && <Link href="/personal/groceries/watches" className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border bg-card px-3.5 text-sm font-semibold text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="tracker-watches"><Bell className="h-4 w-4" aria-hidden="true" />Price watches{watches.length > 0 ? ` (${watches.length})` : ""}</Link>}
+          </>
+        )}
       </div>
-      <div className="flex flex-col gap-2 sm:flex-row">
+      {!embedded && <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <Input className="h-11 pl-9" placeholder="Search items" aria-label="Search items" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -272,7 +301,7 @@ export function GroceryPrices({ embedded = false }: { embedded?: boolean } = {})
             {currencies.map((c) => <option key={c}>{c}</option>)}
           </Select>
         )}
-      </div>
+      </div>}
 
       {!loading && !error && list.length === 0 && (
         <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">{products.length === 0 ? "Scan a grocery receipt and its items will appear here." : "No items match."}</CardContent></Card>

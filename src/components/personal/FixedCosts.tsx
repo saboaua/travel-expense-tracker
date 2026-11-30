@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Money as AmountText } from "@/components/ui/money";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronRight, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -156,7 +156,17 @@ export function FixedCostsHub() {
               {coming.map(({ c, n }) => <div key={c.kind} className="flex justify-between border-t py-2 text-sm first:border-0"><span>{costName(c)}<span className="block text-xs text-muted-foreground">Due {Number(n!.date.slice(8, 10))} {MONTHS[Number(n!.date.slice(5, 7)) - 1]}</span></span><b className="tabular-nums"><AmountText amount={n!.amount} currency={c.currency} /></b></div>)}
             </Card>
           )}
-          <div className="lg:grid lg:grid-cols-2 lg:gap-x-6">
+          {!costs.some((c) => c.active) && (
+            <Card className="rounded-2xl p-4" data-testid="fixed-setup">
+              <p className="text-sm font-bold">Set up a payment once</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {SECTIONS.flatMap((s) => s.rows).map((r) => (
+                  <Link key={r.kind} href={r.href} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`fixed-row-${r.kind}`}><Plus className="h-4 w-4 text-primary" aria-hidden="true" />{costName(undefined, r.kind)}</Link>
+                ))}
+              </div>
+            </Card>
+          )}
+          {costs.some((c) => c.active) && <div className="lg:grid lg:grid-cols-2 lg:gap-x-6">
           {SECTIONS.map((s) => (
             <section key={s.cat}>
               <h2 className="mb-1 mt-3 text-sm font-bold text-slate-700 dark:text-slate-200">{s.title}</h2>
@@ -170,7 +180,7 @@ export function FixedCostsHub() {
               </Card>
             </section>
           ))}
-          </div>
+          </div>}
           <p className="px-1 text-[13px] text-muted-foreground">Monthly payments are added every month until the end date. Yearly bills are added in the month they are due. All of it counts in your monthly budget.</p>
         </>
       )}

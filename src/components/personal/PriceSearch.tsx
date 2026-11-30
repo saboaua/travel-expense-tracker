@@ -3,9 +3,8 @@
 import { countryForShared } from "@/lib/country";
 import { useMemo, useState } from "react";
 import { Money } from "@/components/ui/money";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
@@ -23,7 +22,7 @@ const SOURCE_CLS: Record<OfferSource, string> = {
 };
 
 /** Best Prices: look up any item and see the cheapest place, from your receipts, the community and the online price lists. */
-export function PriceSearch({ products, currency, country = null }: { products: Product[]; currency: string; country?: string | null }) {
+export function PriceSearch({ products, currency, country = null, onQuery, trailing }: { products: Product[]; currency: string; country?: string | null; /** Tells the page what is typed, so it can narrow your own items as you type */ onQuery?: (q: string) => void; /** Sits after the field in the same row (the Add menu) */ trailing?: React.ReactNode }) {
   const online = useOnline();
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,12 +55,22 @@ export function PriceSearch({ products, currency, country = null }: { products: 
     setBusy(false);
   };
 
+  const clear = () => { setFound(null); setErr(null); setAsked(""); };
+  const showResults = !!found || !!err;
+
   return (
-    <Card data-testid="price-search"><CardContent className="space-y-3 p-4">
+    <div data-testid="price-search" className="space-y-3">
       <form onSubmit={run} className="flex gap-2" role="search">
-        <div className="relative flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a price: Corona, rice, milk…" className="pl-9" aria-label="Search a price" data-testid="price-search-input" /></div>
-        <Button type="submit" className="h-10" disabled={busy || q.trim().length < 2}>{busy ? "…" : "Search"}</Button>
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input value={q} onChange={(e) => { setQ(e.target.value); onQuery?.(e.target.value); }} placeholder="Search any price" className="h-11 pl-9 pr-24" aria-label="Search a price" data-testid="price-search-input" enterKeyHint="search" />
+          {q.trim().length >= 2 && <button type="submit" disabled={busy} className="absolute right-1.5 top-1.5 inline-flex h-8 items-center rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{busy ? "…" : "Search"}</button>}
+        </div>
+        {trailing}
       </form>
+      {showResults && (
+    <Card><CardContent className="space-y-3 p-4">
+      <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{asked ? <>Prices for “{asked}”</> : "Prices"}</p><button type="button" onClick={clear} aria-label="Close the results" className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="h-4 w-4" aria-hidden="true" /></button></div>
       {err && <Alert variant="info">{err}</Alert>}
       {groups && groups.length === 0 && <p className="text-sm text-muted-foreground" data-testid="price-search-empty">No price found for “{asked}”. Community prices appear as soon as one shopper has paid for the item.</p>}
       <div className="space-y-4" data-testid="price-search-results">
@@ -79,5 +88,7 @@ export function PriceSearch({ products, currency, country = null }: { products: 
       </div>
       <p className="text-xs text-muted-foreground">Includes your receipts, community prices (the middle price shoppers paid, nobody can be identified) and online price lists. Works whether or not you share your own prices.</p>
     </CardContent></Card>
+      )}
+    </div>
   );
 }
