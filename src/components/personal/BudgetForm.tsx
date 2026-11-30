@@ -12,7 +12,8 @@ import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { BUDGET_AREAS, parseBudgetInput, pickBudget, type BudgetCurrency, type BudgetSetting } from "@/lib/personal/budget";
-import { fetchBudgets } from "@/lib/personal/budget-data";
+import { fetchBudgets, fetchPeriodRule } from "@/lib/personal/budget-data";
+import { CALENDAR, periodFor, ruleSummary, type PeriodRule } from "@/lib/personal/budget-period";
 import { AREA_STYLE } from "@/components/personal/BudgetCard";
 import { todayISO } from "@/lib/utils";
 import { useReceiptTypes } from "@/lib/use-receipt-types";
@@ -27,8 +28,19 @@ const chip = (on: boolean) =>
 /** Where you set the monthly budget: the amount, whether it is for every month or one, optional limits for each area, and an alert. */
 export function BudgetForm() {
   const router = useRouter();
-  const thisMonth = `${todayISO().slice(0, 7)}-01`;
+  const today = todayISO();
+  // the month the running period is named after (December, when your December period started on 24 Nov)
+  const [thisMonth, setThisMonth] = useState(`${today.slice(0, 7)}-01`);
   const monthName = new Date(`${thisMonth}T12:00:00`).toLocaleString("en-US", { month: "long" });
+  const [mode, setMode] = useState<PeriodRule["mode"]>("calendar");
+  const [day, setDay] = useState("24");
+  const [lastDay, setLastDay] = useState(false);
+  const [pays, setPays] = useState<"same" | "next">("next");
+  const [periodSaved, setPeriodSaved] = useState(false);
+  const [periodMissing, setPeriodMissing] = useState(false);
+  const dayNum = Math.round(Number(day));
+  const dayOk = lastDay || (Number.isFinite(dayNum) && dayNum >= 1 && dayNum <= 28);
+  const draftRule: PeriodRule = mode === "payday" && dayOk ? { mode: "payday", day: lastDay ? 0 : dayNum, pays } : CALENDAR;
   const [loaded, setLoaded] = useState(false);
   const [rows, setRows] = useState<BudgetSetting[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -55,16 +67,23 @@ export function BudgetForm() {
 
   useEffect(() => {
     let alive = true;
-    fetchBudgets(createClient()).then(({ rows: r, missing }) => {
+    const sb = createClient();
+    Promise.all([fetchBudgets(sb), fetchPeriodRule(sb)]).then(([{ rows: r, missing }, pr]) => {
       if (!alive) return;
       if (missing) { setError(setupNeeded("The monthly budget", "migration_budget.sql")); setSetupMissing(true); }
+      const month = periodFor(pr.rule, today).month;
+      setThisMonth(month);
+      setPeriodSaved(pr.saved);
+      setPeriodMissing(pr.missing);
+      if (pr.rule.mode === "payday") { setMode("payday"); setLastDay(pr.rule.day === 0); setDay(pr.rule.day === 0 ? "24" : String(pr.rule.day)); setPays(pr.rule.pays); }
       setRows(r);
-      fill(pickBudget(r, thisMonth));
-      setOnlyThisMonth(!!r.find((x) => x.month === thisMonth));
+      fill(pickBudget(r, month));
+      setOnlyThisMonth(!!r.find((x) => x.month === month));
       setLoaded(true);
     });
     return () => { alive = false; };
-  }, [thisMonth]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once when the page opens
+  }, []);
 
   // Switching between "every month" and "only this month" shows the budget that applies to that choice
   const choose = (only: boolean) => {
@@ -93,7 +112,15 @@ export function BudgetForm() {
     }
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) { setBusy(false); return setError("Sign in again to save."); }
-    const month = onlyThisMonth ? thisMonth : null;
+    // the period setting is saved with the budget (only when it changed or is not the calendar month)
+    if (mode === "payday" && !dayOk) { setBusy(false); return setError("Type a payday between 1 and 28, or choose the last day of the month."); }
+    if (mode === "payday" || periodSaved) {
+      const pbody = { user_id: session.user.id, mode: draftRule.mode, start_day: draftRule.mode === "payday" ? draftRule.day : 1, pays_for: draftRule.mode === "payday" ? draftRule.pays : "next" };
+      const { error: pe } = await supabase.from("personal_budget_period").upsert(pbody, { onConflict: "user_id" });
+      if (pe) { setBusy(false); return setError(/relation|schema cache|does not exist/i.test(pe.message) ? setupNeeded("The budget period", "migration_budget_period.sql") : "Could not save the budget period. Check your connection."); }
+    }
+    // a budget "only for this month" belongs to the month the period is named after
+    const month = onlyThisMonth ? periodFor(draftRule, today).month : null;
     const existing = rows.find((x) => (x.month ?? null) === month);
     const body = { user_id: session.user.id, month, amount: value, currency, limits: out, alert_at_80: alertOn };
     const { error: err } = existing?.id ? await supabase.from("personal_budgets").update(body).eq("id", existing.id) : await supabase.from("personal_budgets").insert(body);
@@ -142,6 +169,37 @@ export function BudgetForm() {
           </div>
         </div>
 
+        <div className="space-y-3 rounded-2xl border bg-card p-4" data-testid="budget-period">
+          <div>
+            <span className={label} id="bg-period">Budget period</span>
+            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="bg-period">
+              <button type="button" aria-pressed={mode === "calendar"} onClick={() => setMode("calendar")} className={chip(mode === "calendar")} data-testid="period-calendar">Calendar month</button>
+              <button type="button" aria-pressed={mode === "payday"} onClick={() => setMode("payday")} className={chip(mode === "payday")} data-testid="period-payday">From my payday</button>
+            </div>
+          </div>
+          {mode === "payday" && (
+            <div className="space-y-3" data-testid="period-payday-fields">
+              <div>
+                <label htmlFor="bg-payday" className={label}>My payday is on day</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input id="bg-payday" inputMode="numeric" autoComplete="off" value={lastDay ? "" : day} disabled={lastDay} onChange={(e) => setDay(e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="24" className="h-11 w-20 rounded-xl border bg-background px-3 text-center text-[15px] font-semibold tabular-nums disabled:opacity-40" data-testid="period-day" />
+                  <button type="button" aria-pressed={lastDay} onClick={() => setLastDay(!lastDay)} className={chip(lastDay)} data-testid="period-lastday">Last day of the month</button>
+                </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">Days 1 to 28, so it exists in every month.</p>
+              </div>
+              <div>
+                <span className={label} id="bg-pays">It pays for</span>
+                <div className="flex flex-wrap gap-2" role="group" aria-labelledby="bg-pays">
+                  <button type="button" aria-pressed={pays === "same"} onClick={() => setPays("same")} className={chip(pays === "same")} data-testid="period-same">The same month</button>
+                  <button type="button" aria-pressed={pays === "next"} onClick={() => setPays("next")} className={chip(pays === "next")} data-testid="period-next">The next month</button>
+                </div>
+              </div>
+            </div>
+          )}
+          <p className="rounded-lg bg-primary/5 px-3 py-2 text-[13px] leading-snug" data-testid="period-summary">{mode === "payday" && !dayOk ? "Type a payday between 1 and 28." : `${ruleSummary(draftRule, today)}${draftRule.mode === "payday" ? " Earlier periods are worked out the same way." : ""}`}</p>
+          {periodMissing && <p className="text-xs text-red-600">{setupNeeded("The budget period", "migration_budget_period.sql")}</p>}
+        </div>
+
         <div className="rounded-2xl border bg-card p-4">
           <div className="flex items-center gap-3">
             <span className="min-w-0 flex-1"><b className="block text-[15px]">Limits for each area</b><span className="block text-[13px] text-muted-foreground">Optional. Leave blank for no limit.</span></span>
@@ -177,7 +235,7 @@ export function BudgetForm() {
         </div>
 
         <div className="flex items-center gap-3 rounded-2xl border bg-card p-4">
-          <span className="min-w-0 flex-1"><b className="block text-[15px]">Tell me at 80%</b><span className="block text-[13px] text-muted-foreground">A phone alert when you get close, and again if you go over. It never shows an amount.</span></span>
+          <span className="min-w-0 flex-1"><b className="block text-[15px]">Tell me at 80%</b><span className="block text-[13px] text-muted-foreground">A phone alert when you get close, when it is all used and if you go over, plus one the day before a new payday period starts. It never shows an amount.</span></span>
           <Switch checked={alertOn} onChange={setAlertOn} label="Tell me at 80%" />
         </div>
 

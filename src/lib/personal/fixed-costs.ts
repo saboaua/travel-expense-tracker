@@ -90,10 +90,12 @@ export function dueAmount(c: FixedCost, month: string): number {
 }
 
 /** Everything that adds to the month's spending, one line per cost (gambling and statements from the entries of that month). */
-export function monthLines(costs: FixedCost[], entries: FixedEntry[], month: string): FixedLine[] {
+export function monthLines(costs: FixedCost[], entries: FixedEntry[], month: string, range?: { start: string; end: string }): FixedLine[] {
   const out: FixedLine[] = [];
   const m = monthKey(month);
-  const sum = (kind: FixedEntry["kind"], cur: BudgetCurrency) => round2(entries.filter((e) => e.kind === kind && monthKey(e.on_date) === m && e.currency === cur).reduce((t, e) => t + e.amount, 0));
+  // card and gambling entries count by their date: the calendar month, or the budget period when it starts on payday
+  const inside = (d: string) => (range ? d >= range.start && d <= range.end : monthKey(d) === m);
+  const sum = (kind: FixedEntry["kind"], cur: BudgetCurrency) => round2(entries.filter((e) => e.kind === kind && inside(e.on_date) && e.currency === cur).reduce((t, e) => t + e.amount, 0));
   for (const c of costs) {
     if (!c.active) continue;
     if (c.schedule === "statement" || c.schedule === "limit") {

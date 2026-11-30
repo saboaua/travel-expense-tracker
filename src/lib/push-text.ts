@@ -139,7 +139,7 @@ function detailed(kind: PushKind, d: PushData, today?: string): string | null {
       const month = clean(d.label, 20);
       return `New ${co} bill${month ? ` for ${month}` : ""}${d.date ? `, due ${shortDate(d.date, today)}` : ""}.`;
     }
-    case "budget": return d.item === "over" ? "You are over this month's budget." : d.item === "near" ? "You have used most of this month's budget." : null;
+    case "budget": return d.item === "over" ? "You are over this month's budget." : d.item === "full" ? "You have used all of this month's budget." : d.item === "near" ? "You have used most of this month's budget." : d.item === "newperiod" ? "Your new budget period starts tomorrow." : null;
     case "recap": {
       const month = clean(d.label, 20);
       if (!month) return null;

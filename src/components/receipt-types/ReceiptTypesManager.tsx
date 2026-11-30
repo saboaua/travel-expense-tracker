@@ -12,7 +12,7 @@ import { Alert } from "@/components/ui/alert";
 import { useReceiptTypes } from "@/lib/use-receipt-types";
 import { saveReceiptType } from "@/lib/receipt-types-data";
 import { spentByTypeId } from "@/lib/personal/budget";
-import { fetchMonthInputs } from "@/lib/personal/budget-data";
+import { fetchCurrentPeriod, fetchMonthInputs } from "@/lib/personal/budget-data";
 import { fetchBudgets } from "@/lib/personal/budget-data";
 import { pickBudget } from "@/lib/personal/budget";
 import { todayISO } from "@/lib/utils";
@@ -27,18 +27,18 @@ export function ReceiptTypesManager() {
   const [error, setError] = useState<string | null>(null);
   const [spent, setSpent] = useState<Record<string, number>>({});
   const [cur, setCur] = useState("USD");
-  const month = `${todayISO().slice(0, 7)}-01`;
 
   useEffect(() => {
     let alive = true;
     (async () => {
       const sb = createClient();
-      const [{ rows }, inputs] = await Promise.all([fetchBudgets(sb), fetchMonthInputs(sb, month)]);
-      const c = pickBudget(rows, month)?.currency ?? "AWG";
+      const { rule, period } = await fetchCurrentPeriod(sb, todayISO());
+      const [{ rows }, inputs] = await Promise.all([fetchBudgets(sb), fetchMonthInputs(sb, period.month, undefined, rule.mode === "payday" ? period : undefined)]);
+      const c = pickBudget(rows, period.month)?.currency ?? "AWG";
       if (alive) { setCur(c); setSpent(spentByTypeId(inputs, c)); }
     })().catch(() => {});
     return () => { alive = false; };
-  }, [month, types.length]);
+  }, [types.length]);
 
   const sorted = useMemo(() => [...types].sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)), [types]);
 

@@ -7,6 +7,7 @@
 import { convert, round2, type BudgetCurrency } from "@/lib/personal/money";
 import { HOUSE_CATEGORY } from "@/lib/personal/quick-spend";
 import { totalsByCategory, type FixedCategory, type FixedLine } from "@/lib/personal/fixed-costs";
+import { daysBetween, type Period } from "@/lib/personal/budget-period";
 
 export const BUDGET_AREAS = [
   { key: "groceries", label: "Groceries" },
@@ -56,7 +57,7 @@ export type MonthInputs = {
   /** utility bills PAID in the month */
   utilities: { amount_usd: number | string | null }[];
   /** utility bills not paid yet: not counted, only mentioned (optional) */
-  utilitiesDue?: { amount_usd: number | string | null }[];
+  utilitiesDue?: { amount_usd: number | string | null; due_date?: string | null }[];
   spends: { amount: number | string; currency: string; amount_usd?: number | string | null; category: string; project_id?: string | null; house_area?: string | null }[];
   /** fill-ups of the car this month (optional: older callers have none) */
   fuel?: { amount: number | string; currency: string; amount_usd?: number | string | null }[];
@@ -106,6 +107,14 @@ export function utilitiesDueAmount(inp: MonthInputs, currency: BudgetCurrency): 
   return round2((inp.utilitiesDue ?? []).reduce((t, u) => t + (convert(Number(u.amount_usd) || 0, "USD", currency) ?? 0), 0));
 }
 
+/**
+ * Unpaid utility bills that are due by the end of the period (or have no date), in the budget's currency. They are not in "spent"
+ * until you pay them, so the per-day figure keeps them aside. Fixed costs are not here: they already count in the month they fall due.
+ */
+export function billsDueBy(inp: MonthInputs, currency: BudgetCurrency, periodEnd: string): number {
+  return round2((inp.utilitiesDue ?? []).filter((u) => !u.due_date || u.due_date.slice(0, 10) <= periodEnd).reduce((t, u) => t + (convert(Number(u.amount_usd) || 0, "USD", currency) ?? 0), 0));
+}
+
 /** How many entries could not be converted to the budget's currency (a receipt in euros, say) and so are left out. */
 export function uncountedEntries(inp: MonthInputs, currency: BudgetCurrency): number {
   let n = 0;
@@ -113,6 +122,15 @@ export function uncountedEntries(inp: MonthInputs, currency: BudgetCurrency): nu
   for (const s of inp.spends) if (convert(Number(s.amount), s.currency, currency, s.amount_usd == null ? null : Number(s.amount_usd)) == null) n++;
   for (const f of inp.fuel ?? []) if (convert(Number(f.amount), f.currency, currency, f.amount_usd == null ? null : Number(f.amount_usd)) == null) n++;
   return n;
+}
+
+/** What the phone alert reacts to: 80% ("near"), all of it used ("full") and past it ("over"). */
+export type AlertState = "ok" | "near" | "full" | "over";
+export function alertState(spent: number, budget: number): AlertState {
+  if (budget <= 0) return "ok";
+  if (spent > budget) return "over";
+  if (spent >= budget) return "full";
+  return spent >= budget * NEAR_AT ? "near" : "ok";
 }
 
 export function budgetState(spent: number, budget: number): BudgetState {
@@ -124,11 +142,13 @@ export function budgetState(spent: number, budget: number): BudgetState {
 export type BudgetView = {
   budget: number; currency: BudgetCurrency; spent: number; left: number; over: number;
   state: BudgetState; byArea: ByArea; limits: Limits;
-  /** days still to go in the month, today included; 0 after the last day */
+  /** days still to go in the period, today included; 0 after the last day */
   daysLeft: number; daysInMonth: number;
-  /** how much a day you can still spend; null when nothing is left or the month is over */
+  /** how much a day you can still spend; null when nothing is left or the period is over */
   perDay: number | null;
-  /** how far through the month we are, 0..1 */
+  /** unpaid bills kept aside before working out perDay (0 when none) */
+  billsDue: number;
+  /** how far through the period we are, 0..1 */
   pace: number;
   /** entries left out because their currency could not be converted */
   uncounted: number;
@@ -141,15 +161,22 @@ export function daysInMonthOf(today: string): number {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
-export function budgetView(setting: BudgetSetting, byArea: ByArea, today: string, uncounted = 0, byType: Record<string, number> = {}): BudgetView {
+export type ViewOptions = { period?: Period; billsDue?: number };
+
+export function budgetView(setting: BudgetSetting, byArea: ByArea, today: string, uncounted = 0, byType: Record<string, number> = {}, opts: ViewOptions = {}): BudgetView {
   const spent = round2(BUDGET_AREAS.reduce((t, a) => t + (byArea[a.key] ?? 0), 0) + (byArea.savings ?? 0) + (byArea.shopping ?? 0) + FIXED_AREAS.reduce((t, k) => t + (byArea[k] ?? 0), 0) + Object.values(byType).reduce((t, v) => t + v, 0));
-  const dim = daysInMonthOf(today), day = Number(today.slice(8, 10));
-  const daysLeft = dim - day + 1;
+  const p = opts.period;
+  const dim = p ? p.days : daysInMonthOf(today);
+  // day = which day of the period today is (1 = first day); before the period starts it is 1, after it ends it is past the last
+  const day = p ? Math.max(1, daysBetween(p.start, today) + 1) : Number(today.slice(8, 10));
+  const daysLeft = Math.max(0, dim - day + 1);
   const left = round2(Math.max(0, setting.amount - spent));
+  const billsDue = round2(Math.max(0, opts.billsDue ?? 0));
+  const spare = round2(left - billsDue);
   return {
     budget: setting.amount, currency: setting.currency, spent, left, over: round2(Math.max(0, spent - setting.amount)),
     state: budgetState(spent, setting.amount), byArea, limits: setting.limits, daysLeft, daysInMonth: dim,
-    perDay: left > 0 && daysLeft > 0 ? Math.round(left / daysLeft) : null,
+    perDay: spare > 0 && daysLeft > 0 ? Math.round(spare / daysLeft) : null, billsDue,
     pace: Math.min(1, Math.max(0, (day - 1) / dim)),
     uncounted, byType,
   };

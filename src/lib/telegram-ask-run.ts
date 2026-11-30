@@ -12,9 +12,9 @@ import { lastPaid, cheapest, type WatchOffer } from "@/lib/personal/price-watch"
 import { isConfirmed, productKey, searchCommunity, sharingOn } from "@/lib/personal/community";
 import { lookupNames, matchCommunity } from "@/lib/personal/product-match";
 import { codeOfCountryName, countryForShared } from "@/lib/country";
-import { BUDGET_AREAS, budgetView, pickBudget, readBudget, spentByArea, spentByTypeId } from "@/lib/personal/budget";
-import { fetchMonthInputs } from "@/lib/personal/budget-data";
-import { monthStart } from "@/lib/personal/utilities";
+import { BUDGET_AREAS, billsDueBy, budgetView, pickBudget, readBudget, spentByArea, spentByTypeId } from "@/lib/personal/budget";
+import { fetchMonthInputs, fetchPeriodRule } from "@/lib/personal/budget-data";
+import { periodFor, periodName } from "@/lib/personal/budget-period";
 import { keyOf } from "@/lib/personal/household";
 import { findByPrefix, pickProduct, productCallback, type Candidate } from "@/lib/telegram-ask";
 import { escapeHtml } from "@/lib/telegram-notify";
@@ -147,17 +147,19 @@ export async function chosenProductReply(db: Db, uid: string, prefix: string): P
 
 // ---- budget ----
 export async function budgetReply(db: Db, uid: string, today: string): Promise<Reply> {
-  const month = monthStart(today);
+  const { rule } = await fetchPeriodRule(db, uid);
+  const period = periodFor(rule, today);
+  const month = period.month;
   const res = await db.from("personal_budgets").select("month, amount, currency, limits, alert_at_80").eq("user_id", uid).limit(100);
   if (res.error || !res.data) return { text: "I could not read your budget right now. Try again in a moment." };
   const setting = pickBudget((res.data as Parameters<typeof readBudget>[0][]).map(readBudget), month);
   if (!setting) return { text: "You have not set a monthly budget yet. Set one in the app and I can tell you how much is left.", buttons: [[open("Open Personal", "/personal")]] };
-  const inputs = await fetchMonthInputs(db, month, uid);
-  const v = budgetView(setting, spentByArea(inputs, setting.currency), today, 0, spentByTypeId(inputs, setting.currency));
+  const inputs = await fetchMonthInputs(db, month, uid, rule.mode === "payday" ? period : undefined);
+  const v = budgetView(setting, spentByArea(inputs, setting.currency), today, 0, spentByTypeId(inputs, setting.currency), { period, billsDue: billsDueBy(inputs, setting.currency, period.end) });
   const fmt = (n: number) => formatCurrency(n, v.currency);
-  const monthName = new Date(`${month}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
+  const monthName = periodName(period);
   const lines = [v.over > 0 ? `<b>${fmt(v.over)} over your budget of ${fmt(v.budget)} in ${monthName}</b>` : `<b>${fmt(v.left)} left of ${fmt(v.budget)} in ${monthName}</b>`];
-  if (v.over === 0 && v.perDay) lines.push(`That is about ${fmt(v.perDay)} a day for the ${v.daysLeft} days left.`);
+  if (v.over === 0 && v.perDay) lines.push(`That is about ${fmt(v.perDay)} a day for the ${v.daysLeft} days left${v.billsDue > 0 ? ", after the bills still due" : ""}.`);
   let top: { label: string; used: number } | null = null;
   for (const a of BUDGET_AREAS) { const lim = v.limits[a.key]; if (lim && lim > 0) { const used = (v.byArea[a.key] ?? 0) / lim; if (!top || used > top.used) top = { label: a.label, used }; } }
   if (top && top.used >= 0.5) lines.push(`${top.label} is closest to its limit, ${Math.round(top.used * 100)}% used.`);

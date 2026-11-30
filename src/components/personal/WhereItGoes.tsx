@@ -7,7 +7,8 @@ import { ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/card";
 import { spentByArea, spentByTypeId, uncountedEntries, utilitiesDueAmount, type SpentArea } from "@/lib/personal/budget";
-import { fetchMonthInputs } from "@/lib/personal/budget-data";
+import { fetchCurrentPeriod, fetchMonthInputs } from "@/lib/personal/budget-data";
+import { periodName } from "@/lib/personal/budget-period";
 import { slices, pieSlices, type PieKey } from "@/lib/personal/where-it-goes";
 import { AREA_STYLE } from "@/components/personal/BudgetCard";
 import { formatCurrency, todayISO } from "@/lib/utils";
@@ -21,19 +22,24 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 /** Where this month's money went: groceries, utilities, savings, house and quick spends, each counted once (same rules as the budget). */
 export function WhereItGoes({ currency }: { currency?: BudgetCurrency | null }) {
   const [data, setData] = useState<{ by: Record<SpentArea, number> & { types: number }; uncounted: number; due: number; cur: BudgetCurrency } | null>(null);
-  const today = todayISO(), month = `${today.slice(0, 7)}-01`;
-  const monthName = MONTHS[Number(today.slice(5, 7)) - 1];
+  const today = todayISO();
+  const [monthName, setMonthName] = useState(MONTHS[Number(today.slice(5, 7)) - 1]);
 
   useEffect(() => {
     if (currency === null) return; // the page is still working out its currency; undefined means choose by what the month uses
     let alive = true;
     (async () => {
-      const inputs = await fetchMonthInputs(createClient(), month);
+      const sb = createClient();
+      // the budget's own period: the calendar month, or from your payday
+      const { rule, period } = await fetchCurrentPeriod(sb, today);
+      const inputs = await fetchMonthInputs(sb, period.month, undefined, rule.mode === "payday" ? period : undefined);
+      if (alive) setMonthName(periodName(period));
       const cur = currency ?? dominantCurrency([...inputs.groceries, ...inputs.spends]);
       if (alive) setData({ by: { ...spentByArea(inputs, cur), types: Object.values(spentByTypeId(inputs, cur)).reduce((t, v) => t + v, 0) }, uncounted: uncountedEntries(inputs, cur), due: utilitiesDueAmount(inputs, cur), cur });
     })().catch(() => { if (alive) setData(null); });
     return () => { alive = false; };
-  }, [currency, month]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- today does not change while the page is open
+  }, [currency]);
 
   const list = useMemo(() => (data ? slices(data.by) : []), [data]);
   const total = list.reduce((t, s) => t + s.value, 0);

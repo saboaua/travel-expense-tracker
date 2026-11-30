@@ -11,6 +11,7 @@ export const EXPORT_TABLES: { table: string; owner: string; bucket?: string; col
   { table: "personal_expenses", owner: "user_id", bucket: "receipts", cols: PERSONAL_EXPENSE_COLS_PAY, base: PERSONAL_EXPENSE_COLS },
   { table: "utility_bills", owner: "user_id", bucket: "receipts", cols: UTILITY_BILL_COLS_REF, base: UTILITY_BILL_COLS },
   { table: "personal_budgets", owner: "user_id", cols: BUDGET_COLS },
+  { table: "personal_budget_period", owner: "user_id", cols: "mode, start_day, pays_for" },
   { table: "fixed_costs", owner: "user_id", cols: FIXED_COST_COLS },
   { table: "fixed_entries", owner: "user_id", cols: FIXED_ENTRY_COLS },
   { table: "savings_plans", owner: "user_id", cols: SAVINGS_PLAN_COLS },

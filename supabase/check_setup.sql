@@ -186,6 +186,7 @@ need_tables(tbl, fix) as (values
   ('bill_email_log','migration_bill_emails.sql'),
   ('utility_prefs','migration_utilities.sql'),
   ('personal_budgets','migration_budget.sql'),
+  ('personal_budget_period','migration_budget_period.sql'),
   ('savings_plans','migration_savings.sql'),
   ('savings_events','migration_savings.sql'),
   ('price_checks','migration_price_notes.sql'),

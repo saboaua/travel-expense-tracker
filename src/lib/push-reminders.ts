@@ -8,8 +8,9 @@ import { isLocked } from "@/lib/limits-server";
 import { addDaysISO } from "@/lib/utils";
 import { REMINDER_DAYS, reminderDue } from "@/lib/trip-checklist";
 import { entryReminderDue, isConfirmationPaper, reminderDaysWindow } from "@/lib/entry-card";
-import { budgetState, budgetView, pickBudget, readBudget, spentByArea, spentByTypeId } from "@/lib/personal/budget";
-import { fetchMonthInputs } from "@/lib/personal/budget-data";
+import { alertState, budgetView, pickBudget, readBudget, spentByArea, spentByTypeId } from "@/lib/personal/budget";
+import { fetchMonthInputs, fetchPeriodRule } from "@/lib/personal/budget-data";
+import { isLastDayOfPeriod, periodFor } from "@/lib/personal/budget-period";
 import { fetchRecapState } from "@/lib/personal/recap-data";
 import { monthName, recapMonth } from "@/lib/personal/recap";
 import { gamblingState, KIND_LABEL, costName, paymentFallsOn, readCost, yearlyAlert, readEntry, type FixedCost } from "@/lib/personal/fixed-costs";
@@ -157,9 +158,11 @@ export async function utilityReminders(db: SupabaseClient, today: string): Promi
   return n;
 }
 
-/** Once a month at 80% of the budget, and once more if it goes over, for people who turned the alert on. The words never carry an amount. */
+/**
+ * Once a period at 80% of the budget, when it is all used, and once more if it goes over, for people who turned the alert on; and the
+ * day before a new payday period starts. The words never carry an amount.
+ */
 export async function budgetAlerts(db: SupabaseClient, today: string): Promise<number> {
-  const month = monthStart(today);
   // Everyone with an alert on somewhere, then ALL of their budgets: the one that counts this month may be a month-only budget with the alert off
   const alerted = await db.from("personal_budgets").select("user_id").eq("alert_at_80", true).limit(5000);
   if (alerted.error) { if (missing(alerted.error.message)) return 0; throw new Error(alerted.error.message); }
@@ -173,14 +176,16 @@ export async function budgetAlerts(db: SupabaseClient, today: string): Promise<n
   let n = 0;
   for (const [userId, rows] of byUser) {
     try {
-      const setting = pickBudget(rows, month);
+      const { rule } = await fetchPeriodRule(db, userId);
+      const period = periodFor(rule, today);
+      const setting = pickBudget(rows, period.month);
       if (!setting || !setting.alert_at_80) continue;
-      const inputsNow = await fetchMonthInputs(db, month, userId);
-      const view = budgetView(setting, spentByArea(inputsNow, setting.currency), today, 0, spentByTypeId(inputsNow, setting.currency));
-      const state = budgetState(view.spent, view.budget);
-      if (state === "ok") continue;
-      if (!(await claimOnce(userId, `budget:${month}:${state}`))) continue;
-      n += await sendPush(userId, "budget", "budget", { item: state }, { today });
+      const inputsNow = await fetchMonthInputs(db, period.month, userId, rule.mode === "payday" ? period : undefined);
+      const view = budgetView(setting, spentByArea(inputsNow, setting.currency), today, 0, spentByTypeId(inputsNow, setting.currency), { period });
+      const state = alertState(view.spent, view.budget);
+      if (state !== "ok" && (await claimOnce(userId, `budget:${period.month}:${state}`))) n += await sendPush(userId, "budget", "budget", { item: state }, { today });
+      // the day before the next payday period starts (the last day of this one)
+      if (rule.mode === "payday" && isLastDayOfPeriod(period, today) && (await claimOnce(userId, `budget:${period.month}:newperiod`))) n += await sendPush(userId, "budget", "budget", { item: "newperiod" }, { today });
     } catch (e) { console.error("[cron] budget alert for one person failed", e instanceof Error ? e.message : e); }
   }
   return n;

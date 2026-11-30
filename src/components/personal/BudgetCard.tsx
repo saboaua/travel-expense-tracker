@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { Money } from "@/components/ui/money";
 import Link from "next/link";
-import { ChevronRight, Coins, Dices, Fuel, FileCheck2, Home, Landmark, CreditCard, PiggyBank, Settings, ShoppingBag, ShoppingCart, Zap, Check } from "lucide-react";
+import { ChevronLeft, ChevronRight, Coins, Dices, Fuel, FileCheck2, Home, Landmark, CreditCard, PiggyBank, Settings, ShoppingBag, ShoppingCart, Zap, Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/card";
-import { BUDGET_AREAS, budgetView, pickBudget, spentByArea, spentByTypeId, uncountedEntries, utilitiesDueAmount, type BudgetView, type SpentArea } from "@/lib/personal/budget";
-import { fetchBudgets, fetchFixedCosts, fetchMonthInputs } from "@/lib/personal/budget-data";
+import { BUDGET_AREAS, billsDueBy, budgetView, pickBudget, spentByArea, spentByTypeId, uncountedEntries, utilitiesDueAmount, type BudgetView, type SpentArea } from "@/lib/personal/budget";
+import { fetchBudgets, fetchFixedCosts, fetchMonthInputs, fetchPeriodRule } from "@/lib/personal/budget-data";
+import { nextPaydayWords, periodDates, periodFor, periodName, previousPeriod, type Period, type PeriodRule } from "@/lib/personal/budget-period";
 import { CATEGORY_LABEL, configuredCategories, nextYearly, costName, MONTHS, type FixedCategory, type FixedCost } from "@/lib/personal/fixed-costs";
 import { convert } from "@/lib/personal/money";
 import { typeBudgetLines, type ReceiptType } from "@/lib/receipt-types";
@@ -139,26 +140,41 @@ export function BudgetCard() {
   const [hidden, setHidden] = useState(false);
   const [costs, setCosts] = useState<FixedCost[]>([]);
   const [types, setTypes] = useState<ReceiptType[]>([]);
+  const [rule, setRule] = useState<PeriodRule | null>(null);
+  /** 0 = the running period, -1 = the one before, and so on */
+  const [back, setBack] = useState(0);
+  const [period, setPeriod] = useState<Period | null>(null);
+  /** an earlier period that had no budget */
+  const [pastNone, setPastNone] = useState(false);
 
   useEffect(() => {
     let alive = true;
     (async () => {
       const supabase = createClient();
-      const today = todayISO(), month = `${today.slice(0, 7)}-01`;
+      const today = todayISO();
+      const { rule: r } = rule ? { rule } : await fetchPeriodRule(supabase);
+      let p = periodFor(r, today);
+      for (let i = 0; i < -back; i++) p = previousPeriod(r, p);
       const { rows, missing } = await fetchBudgets(supabase);
       if (!alive) return;
       if (missing) return setHidden(true);
-      const setting = pickBudget(rows, month);
+      const setting = pickBudget(rows, p.month);
+      if (!setting && back < 0) { setRule(r); setPeriod(p); setPastNone(true); return; }
       if (!setting) return setNone(true);
-      const [inputs, fx, ty] = await Promise.all([fetchMonthInputs(supabase, month), fetchFixedCosts(supabase), fetchReceiptTypes(supabase)]);
+      setNone(false);
+      setPastNone(false);
+      const [inputs, fx, ty] = await Promise.all([fetchMonthInputs(supabase, p.month, undefined, r.mode === "payday" ? p : undefined), fetchFixedCosts(supabase), fetchReceiptTypes(supabase)]);
       if (!alive) return;
+      setRule(r);
+      setPeriod(p);
       setCosts(fx.costs);
       setTypes(ty.data?.types ?? []);
       setDue(utilitiesDueAmount(inputs, setting.currency));
-      setView(budgetView(setting, spentByArea(inputs, setting.currency), today, uncountedEntries(inputs, setting.currency), spentByTypeId(inputs, setting.currency)));
+      setView(budgetView(setting, spentByArea(inputs, setting.currency), today, uncountedEntries(inputs, setting.currency), spentByTypeId(inputs, setting.currency), { period: p, billsDue: back === 0 ? billsDueBy(inputs, setting.currency, p.end) : 0 }));
     })().catch(() => { if (alive) setHidden(true); });
     return () => { alive = false; };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the rule is read once; only moving to another period reloads
+  }, [back]);
 
   if (hidden) return null;
   if (none) {
@@ -172,27 +188,44 @@ export function BudgetCard() {
       </Link>
     );
   }
-  if (!view) return <Card className="min-h-[220px] rounded-2xl lg:col-span-2" aria-hidden="true">&nbsp;</Card>;
+  if (pastNone && period) {
+    return (
+      <Card className="rounded-2xl p-4 md:p-5 lg:col-span-2" data-testid="budget-past-none">
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setBack(back - 1)} aria-label={`Previous ${rule?.mode === "payday" ? "period" : "month"}`} data-testid="budget-prev" className="-ml-2 flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
+          <p className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{periodName(period)} budget</p>
+          <button type="button" onClick={() => setBack(back + 1)} aria-label={`Next ${rule?.mode === "payday" ? "period" : "month"}`} data-testid="budget-next" className="flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">No budget was set for {periodName(period)}.</p>
+      </Card>
+    );
+  }
+  if (!view || !period) return <Card className="min-h-[220px] rounded-2xl lg:col-span-2" aria-hidden="true">&nbsp;</Card>;
 
   const lines = typeBudgetLines(types, view.byType);
   const soon = comingUpNote(costs, todayISO(), view.currency);
-  const month = new Date(`${todayISO().slice(0, 7)}-01T12:00:00`).toLocaleString("en-US", { month: "long" });
+  const payday = rule?.mode === "payday";
+  const name = period ? periodName(period) : "";
+  const unit = payday ? "period" : "month";
   return (
     <Card className="rounded-2xl p-4 md:p-5 lg:col-span-2" data-testid="budget-card" data-state={view.state}>
-      <div className="flex items-center gap-2">
-        <p className="flex-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{month} budget</p>
+      <div className="flex items-center gap-1">
+        <button type="button" onClick={() => setBack(back - 1)} aria-label={`Previous ${unit}`} data-testid="budget-prev" className="-ml-2 flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
+        <p className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground" data-testid="budget-title">{name} budget</p>
+        <button type="button" onClick={() => setBack(back + 1)} disabled={back >= 0} aria-label={`Next ${unit}`} data-testid="budget-next" className="flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent disabled:opacity-30"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${STATE_CLASS[view.state]}`} data-testid="budget-state">{view.state === "ok" && <Check className="h-3 w-3" aria-hidden="true" />}{STATE_TEXT[view.state]}</span>
       </div>
+      {payday && <p className="mt-1 text-[13px] text-muted-foreground" data-testid="budget-period-dates">{periodDates(period)}{back === 0 ? ` · ${nextPaydayWords(period, todayISO())}` : ""}</p>}
       <p className="mt-2.5 text-[30px] font-bold leading-none tabular-nums" data-testid="budget-headline">
         {view.over > 0 ? <><span className="text-red-700 dark:text-red-300"><span className="text-sm font-bold">Over by</span> <Money amount={view.over} currency={view.currency} /></span> <span className="text-sm font-medium text-muted-foreground">of {formatCurrency(view.budget, view.currency)}</span></> : <><Money amount={view.left} currency={view.currency} /> <span className="text-sm font-medium text-muted-foreground">left of {formatCurrency(view.budget, view.currency)}</span></>}
       </p>
       <div className="mb-1.5 mt-3"><TotalBar v={view} types={types} /></div>
       <p className="mb-1 flex flex-wrap gap-x-4 text-xs text-muted-foreground" data-testid="budget-legend">
-        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-muted-foreground/70" aria-hidden="true" />Where today is in the month</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-muted-foreground/70" aria-hidden="true" />{back === 0 ? `Where today is in the ${unit}` : `The ${unit} is over`}</span>
         {view.over > 0 && <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-foreground" aria-hidden="true" />Your budget</span>}
       </p>
       <p className="mb-1.5 text-[13px] text-muted-foreground" data-testid="budget-line">
-        {formatCurrency(view.spent, view.currency)} spent · {view.daysLeft} {view.daysLeft === 1 ? "day" : "days"} left{view.perDay ? ` · about ${formatCurrency(view.perDay, view.currency)} a day` : ""}
+        {formatCurrency(view.spent, view.currency)} spent · {view.daysLeft} {view.daysLeft === 1 ? "day" : "days"} left{view.perDay ? ` · about ${formatCurrency(view.perDay, view.currency)} a day${view.billsDue > 0 ? " after bills still due" : ""}` : ""}
       </p>
       {BUDGET_AREAS.map((a) => <AreaRow key={a.key} k={a.key} v={view} />)}
       {view.byArea.shopping > 0 && <AreaRow k="shopping" v={view} />}

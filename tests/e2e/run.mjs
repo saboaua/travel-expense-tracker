@@ -105,7 +105,7 @@ const hhRpc = (name, body, uid) => {
   if (name === "household_set_split") { hh.household.split_on = body.p_on === true; hh.household.split_from = body.p_on ? "2026-11-01" : null; return { status: 200, body: null }; }
   if (name === "household_settle") { hh.settled.push(String(body.p_month).slice(0, 7) + "-01"); return { status: 200, body: null }; }
   if (name === "household_month") return { status: 200, body: hh.receipts.filter((r) => String(r.purchase_date).slice(0, 7) === String(body.p_month).slice(0, 7)).map((r) => ({ ...r, mine: r.paid_by === uid })) };
-  if (name === "household_split_adjust") return { status: 200, body: [] };
+  if (name === "household_split_adjust" || name === "household_split_adjust_range") return { status: 200, body: [] };
   if (name === "household_others") return { status: 200, body: hh.members.filter((m) => m.user_id !== uid).map((m) => m.user_id) };
   return null;
 };
@@ -4233,6 +4233,80 @@ try {
       await ctx.close();
       fake.table("personal_budgets").splice(0);
       fake.table("user_plans").splice(0);
+      for (const t of Object.keys(stash)) { const a = fake.table(t); a.splice(0); a.push(...stash[t]); }
+    }
+  });
+
+  await test("budget period: the budget runs from payday (24 Nov to 23 Dec is December), shows its dates, next payday and a per-day figure after bills, and goes back a period", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const stash = {};
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      for (const t of ["grocery_receipts", "personal_spends", "utility_bills", "personal_expenses", "personal_budgets", "personal_budget_period"]) { stash[t] = fake.table(t).splice(0); }
+      const rc = (id, date, total) => ({ id: `7f000000-0000-4000-8000-00000000${id}`, user_id: PAT, store: "Payday Market", purchase_date: date, total, currency: "AWG", prices_only: false, created_at: new Date().toISOString() });
+      fake.table("grocery_receipts").push(rc("f001", "2026-11-20", 400), rc("f002", "2026-11-25", 600));
+      fake.table("personal_budgets").push({ id: "7f000000-0000-4000-8000-00000000f003", user_id: PAT, month: null, amount: 3000, currency: "AWG", limits: {}, alert_at_80: false });
+      fake.table("utility_bills").push({ id: "7f000000-0000-4000-8000-00000000f004", user_id: PAT, kind: "water", provider: "Setar", amount: 50, currency: "USD", amount_usd: 50, due_date: "2026-12-05", paid_on: null, created_at: new Date().toISOString() });
+      await ctx.clock.setFixedTime(new Date("2026-11-30T12:00:00-04:00"));
+
+      // the calendar month stays the default: November holds both receipts
+      await page.goto(`${BASE}/`);
+      await page.getByTestId("budget-card").waitFor();
+      assert(/November budget/i.test(await page.getByTestId("budget-title").textContent()), "calendar month by default");
+      assert((await page.getByTestId("budget-period-dates").count()) === 0, "no period dates for the calendar month");
+      assert(/1,000/.test(await page.getByTestId("budget-line").textContent()), "both receipts count in November: " + (await page.getByTestId("budget-line").textContent()));
+
+      // choose payday 24, pays for the next month
+      await page.goto(`${BASE}/personal/budget`);
+      await page.getByTestId("period-payday").waitFor();
+      assert((await page.getByTestId("period-summary").textContent()).includes("1st to the last day"), "the form starts on the calendar month");
+      await page.getByTestId("period-payday").click();
+      await page.getByTestId("period-day").fill("24");
+      await page.getByTestId("period-next").click();
+      assert((await page.getByTestId("period-summary").textContent()).includes("Your December budget runs from 24 Nov to 23 Dec."), "the form says what it will do: " + (await page.getByTestId("period-summary").textContent()));
+      await page.getByTestId("period-day").fill("40");
+      assert(/between 1 and 28/.test(await page.getByTestId("period-summary").textContent()), "a payday above 28 is refused");
+      await page.getByTestId("period-day").fill("24");
+      await page.getByTestId("budget-save").click();
+      await page.waitForURL((u) => u.pathname === "/");
+      const row = fake.table("personal_budget_period").find((r) => r.user_id === PAT);
+      assert(row && row.mode === "payday" && row.start_day === 24 && row.pays_for === "next", "the period is saved: " + JSON.stringify(row));
+
+      // December: 24 Nov to 23 Dec, only the receipt of 25 Nov counts
+      await page.getByTestId("budget-card").waitFor();
+      await page.waitForFunction(() => /December budget/i.test(document.querySelector("[data-testid=budget-title]")?.textContent || ""));
+      const dates = await page.getByTestId("budget-period-dates").textContent();
+      assert(/24 Nov to 23 Dec/.test(dates) && /Next payday in 24 days/.test(dates), "dates and next payday: " + dates);
+      const line = await page.getByTestId("budget-line").textContent();
+      assert(/600\.00 spent/.test(line) && /24 days left/.test(line), "only the receipt after payday counts: " + line);
+      assert(/a day after bills still due/.test(line), "the per-day figure keeps the unpaid bill aside: " + line);
+      assert(/2,400/.test(await page.getByTestId("budget-headline").textContent()), "2,400 is left: " + (await page.getByTestId("budget-headline").textContent()));
+
+      // one period back: 24 Oct to 23 Nov is November, and holds the receipt of 20 Nov
+      await page.getByTestId("budget-prev").click();
+      await page.waitForFunction(() => /November budget/i.test(document.querySelector("[data-testid=budget-title]")?.textContent || ""));
+      assert(/24 Oct to 23 Nov/.test(await page.getByTestId("budget-period-dates").textContent()), "the earlier period has its dates");
+      await page.waitForFunction(() => /400\.00 spent/.test(document.querySelector("[data-testid=budget-line]")?.textContent || ""));
+      assert(/0 days left/.test(await page.getByTestId("budget-line").textContent()), "a finished period has no days left");
+      await page.getByTestId("budget-next").click();
+      await page.waitForFunction(() => /December budget/i.test(document.querySelector("[data-testid=budget-title]")?.textContent || ""));
+      assert((await page.getByTestId("budget-next").isDisabled()), "you cannot go past the running period");
+      assert((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), "no sideways scroll");
+
+      // back to the calendar month
+      await page.goto(`${BASE}/personal/budget`);
+      await page.getByTestId("period-calendar").waitFor();
+      assert((await page.getByTestId("period-day").inputValue()) === "24", "the saved payday is shown again");
+      await page.getByTestId("period-calendar").click();
+      await page.getByTestId("budget-save").click();
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.waitForFunction(() => /November budget/i.test(document.querySelector("[data-testid=budget-title]")?.textContent || ""));
+      assert(fake.table("personal_budget_period").find((r) => r.user_id === PAT)?.mode === "calendar", "switched back to the calendar month");
+    } finally {
+      await ctx.close();
       for (const t of Object.keys(stash)) { const a = fake.table(t); a.splice(0); a.push(...stash[t]); }
     }
   });
