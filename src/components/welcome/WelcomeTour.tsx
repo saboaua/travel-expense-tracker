@@ -3,7 +3,7 @@
 import { useBrand } from "@/lib/use-brand";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Camera, Check, ChevronRight, Coins, Home, MapPin, Plane, Plus, Send, Share, ShoppingCart, Users, Wallet, Wifi, X, Zap, Mail, Download, ShoppingBag, Award, BedDouble, Briefcase, CreditCard, FileText, PiggyBank } from "lucide-react";
+import { Bell, BookOpen, Camera, Globe, TrendingUp, Check, ChevronRight, Coins, Home, MapPin, Plane, Plus, Send, Share, ShoppingCart, Users, Wallet, Wifi, X, Zap, Mail, Download, ShoppingBag, BedDouble, Briefcase, CreditCard, FileText, PiggyBank } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
@@ -63,7 +63,7 @@ function Slide({ id }: { id: HighlightId }) {
   if (id === "scan") {
     return (
       <>
-        <div><Count n={1} /><div className="mt-2.5"><Title sub="Tap the camera on the dashboard, or Upload a photo. Check the details, then save.">Scan, don&apos;t type</Title></div></div>
+        <div><Count n={1} /><div className="mt-2.5"><Title sub="Tap + at the bottom, or upload a photo. Check the details, then save.">Scan, don&apos;t type</Title></div></div>
         <div className="flex items-stretch gap-3" aria-hidden="true">
           <div className="flex-1 rounded-2xl border bg-muted/50 p-3 font-mono text-xs leading-7"><b className="block text-center">SUPER FOOD</b>MILK 1L · 3.25<br />CHICKEN · 14.88<br />BREAD · 8.20<br /><b>TOTAL · 26.33</b></div>
           <div className="flex items-center text-xl text-primary">→</div>
@@ -147,14 +147,15 @@ function Slide({ id }: { id: HighlightId }) {
   if (id === "community") {
     return (
       <>
-        <div><Count n={6} /><div className="mt-2.5"><Title sub="Share your prices and see where an item costs less.">Cheaper groceries, together</Title></div></div>
+        <div><Count n={6} /><div className="mt-2.5"><Title sub="One Prices page shows where an item costs least: your receipts, shared prices and online lists.">Cheaper groceries, together</Title></div></div>
         <div className="rounded-2xl border bg-card p-3" data-testid="tour-community" aria-hidden="true">
           <div className="text-xs font-bold text-muted-foreground">Profile › Community prices</div>
           <div className="mt-2 flex items-center gap-3"><div className="flex-1"><b className="text-[15px]">Share my prices</b><div className="text-[13px] text-muted-foreground">On. Thank you for helping.</div></div><span className="relative h-[30px] w-[52px] shrink-0 rounded-full bg-emerald-600"><span className="absolute left-[25px] top-[3px] h-6 w-6 rounded-full bg-white shadow" /></span></div>
         </div>
+        <Row icon={<TrendingUp className="h-5 w-5" />} tone={SOFT.blue} title="One Prices page" text="Search any item, or open My items and My list. Smart cart (Pro) prices your usual cart at every shop, with driving cost." />
         <Row icon={<Users className="h-5 w-5" />} tone={SOFT.violet} title="Turn it on yourself" text="Profile, Community prices, then switch on Share my prices. It is off until you do." />
         <Row icon={<Check className="h-5 w-5" />} tone={SOFT.green} title="Only store, item, size and price" text="Never your name, email, receipts, dates or totals. Last 60 days only." />
-        <Row icon={<Award className="h-5 w-5" />} tone={SOFT.amber} title="Earn badges" text="Share prices to become a Helper and level up. Turn it off and delete what you shared any time." />
+        <Row icon={<Globe className="h-5 w-5" />} tone={SOFT.amber} title="Helps your country" text="You see prices from the country you live in, and what you share helps people there. Turn it off and delete what you shared any time." />
         <Learn slug="community-prices" label="Share prices with the community" />
       </>
     );
@@ -167,8 +168,9 @@ function Slide({ id }: { id: HighlightId }) {
       <div><Count n={7} /><div className="mt-2.5"><Title sub="Each one has a guide in Help.">And it does the boring parts</Title></div></div>
       <div className="flex flex-col gap-2.5">
         {tile(<Mail className="h-5 w-5" />, "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300", "Bills from your Gmail", "Utility bills land in Utilities with a phone alert.")}
-        {tile(<ShoppingCart className="h-5 w-5" />, "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300", "Price tracker and badges", "See which store is cheaper. Earn badges for sharing prices.")}
-        {tile(<Send className="h-5 w-5" />, "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300", "Telegram", "Send a receipt photo to a chat and it is added.")}
+        {tile(<ShoppingCart className="h-5 w-5" />, "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300", "Prices and Smart cart", "Compare shops using receipts, community and online prices. Earn badges for sharing.")}
+        {tile(<Send className="h-5 w-5" />, "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300", "Telegram", "Send a receipt photo, ask what an item costs, and get your alerts.")}
+        {tile(<Bell className="h-5 w-5" />, "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300", "Reminders", "Things to do, with a phone or Telegram alert on time.")}
         {tile(<Users className="h-5 w-5" />, "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300", "Share with a partner", "Look at the same budget, trip or card together.")}
         {tile(<PiggyBank className="h-5 w-5" />, "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300", "Fuel, subscriptions, savings", "Fill-ups, what renews each month, and goals.")}
       </div>

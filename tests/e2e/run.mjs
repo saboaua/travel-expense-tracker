@@ -2057,10 +2057,10 @@ try {
     assert((await tourText()).includes("Your papers, always with you") && (await tourText()).includes("Loyalty cards"), "the fifth highlight is documents and cards");
     await page.getByTestId("tour-next").click();
     await page.getByTestId("tour-community").waitFor();
-    assert((await tourText()).includes("Profile, Community prices, then switch on Share my prices"), "the sixth highlight says how to turn on community prices");
+    assert((await tourText()).includes("Profile, Community prices, then switch on Share my prices") && (await tourText()).includes("One Prices page"), "the sixth highlight says how to turn on community prices and points to the Prices page");
     assert((await page.getByTestId("tour-learn").getAttribute("href")) === "/help/community-prices", "and links to its guide");
     await page.getByTestId("tour-next").click();
-    assert((await tourText()).includes("Bills from your Gmail") && (await tourText()).includes("Telegram"), "the last highlight is bills and more");
+    assert((await tourText()).includes("Bills from your Gmail") && (await tourText()).includes("Telegram") && (await tourText()).includes("Prices and Smart cart") && (await tourText()).includes("Reminders"), "the last highlight is bills and more, with Prices and Reminders");
     await page.getByTestId("tour-next").click();
     assert((await page.getByTestId("tour-count").innerText()).includes("3 of 5"), "then the picks step");
     await page.getByTestId("track-spending").click();
