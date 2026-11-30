@@ -2449,6 +2449,36 @@ try {
     }
   });
 
+  await test("home: Due payments under the budget lists what is late and due in 30 days, with a quick Mark paid for utility bills", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const BID = "9e000000-0000-4000-8000-00000000d001";
+    fake.table("utility_bills").push({ id: BID, user_id: PAT, kind: "electricity", provider: "Elmar", bill_month: addDays(today, -40).slice(0, 7) + "-01", amount: 95, currency: "AWG", exchange_rate: 0.558659, amount_usd: 53.07, paid_on: null, due_date: addDays(today, -4), receipt_path: null, notes: null, created_at: new Date().toISOString() });
+    fake.table("fixed_costs").push({ id: "9e000000-0000-4000-8000-00000000d002", user_id: PAT, kind: "car_loan", schedule: "monthly", amount: 420, amount2: null, currency: "AWG", day: Number(addDays(today, 5).slice(8, 10)) > 28 ? 28 : Number(addDays(today, 5).slice(8, 10)), due_month: null, due_month2: null, start_month: null, end_month: null, active: true });
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      const card = page.getByTestId("due-payments");
+      await card.waitFor({ timeout: 60_000 });
+      assert(/Elmar/.test(await card.innerText()) && /4 days late/.test(await card.innerText()), "the late electricity bill is listed as 4 days late");
+      assert(/Car loan/.test(await card.innerText()), "the car loan due in the next days is listed");
+      assert(/95\.00/.test(await page.getByTestId("due-overdue-total").innerText()), "Overdue adds up the late bill");
+      assert((await page.getByTestId("due-pay").count()) === 1, "only the utility bill has a Mark paid button");
+      assert((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), "the card does not make the page scroll sideways");
+      await page.getByTestId("due-pay").click();
+      await page.getByTestId("mark-paid").waitFor();
+      await page.getByTestId("mark-paid-save").click();
+      await page.waitForFunction(() => !document.querySelector("[data-testid=mark-paid]"));
+      await page.getByTestId("due-done").waitFor();
+      assert(!!fake.table("utility_bills").find((r) => r.id === BID).paid_on, "the bill is saved as paid");
+      assert(!/Elmar/.test(await card.innerText()), "and it leaves the list");
+    } finally {
+      await ctx.close();
+      for (const tb of ["utility_bills", "fixed_costs"]) { const a = fake.table(tb); for (let i = a.length - 1; i >= 0; i--) if (String(a[i].id).startsWith("9e000000-0000-4000-8000-00000000d00")) a.splice(i, 1); }
+    }
+  });
+
   await test("home gps: saved from the Home place card, and Best store measures from it when location is off", async () => {
     const gctx = await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 12.52049, longitude: -70.03051 }, permissions: ["geolocation"] });
     gctx.setDefaultTimeout(60_000);
@@ -6212,7 +6242,7 @@ try {
     } finally { await ctx.close(); rem.splice(0); }
   });
 
-  await test("home on a phone: Keep handy comes first, then the budget, documents and subscriptions in one column", async () => {
+  await test("home on a phone: Keep handy comes first, then the budget, subscriptions and documents in one column", async () => {
     const now = new Date().toISOString();
     const docs = fake.table("travel_documents");
     docs.push({ id: "d0c00000-0000-4000-8000-0000000007c1", user_id: ADMIN, kind: "id", title: "Phone ID", issuing_country: "Aruba", document_number: null, expiry_date: addDays(today, 800), trip_id: null, file_path: null, show_on: "personal", created_at: now });
@@ -6229,7 +6259,7 @@ try {
       await page.getByTestId("subs-card").getByText("Phone Music").waitFor();
       const y = async (sel) => (await page.locator(sel).first().boundingBox())?.y ?? -1;
       const handy = await y("[data-testid=keep-handy]"), budget = await y("[data-testid=budget-card],[data-testid=budget-empty]"), pdocs = await y("[data-testid=personal-docs]"), subs = await y("[data-testid=subs-card]");
-      assert(handy > 0 && handy < budget && budget < pdocs && pdocs < subs, `order was handy ${handy}, budget ${budget}, documents ${pdocs}, subscriptions ${subs}`);
+      assert(handy > 0 && handy < budget && budget < subs && subs < pdocs, `order was handy ${handy}, budget ${budget}, subscriptions ${subs}, documents ${pdocs}`);
       await page.getByTestId("personal-docs").getByText("ID card", { exact: true }).waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling on a phone");
       for (const el of await page.getByTestId("keep-handy").getByRole("link").all()) {
