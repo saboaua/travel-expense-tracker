@@ -11,6 +11,7 @@ import { attachWeightLines, guessGroceryCategory, type GroceryLine } from "@/lib
 import { checkGrocery, type ScanCheck } from "@/lib/receipt-check";
 import { buildShelfListPrompt, buildShelfPrompt, sanitizeShelfLabel, sanitizeShelfList, type ShelfLabelScan, type ShelfRow } from "@/lib/shelf-label";
 import { buildCardPrompt, sanitizeCardRead, type CardRead } from "@/lib/loyalty-read";
+import { buildInsurancePrompt, sanitizeInsuranceNotice, type InsuranceNotice } from "@/lib/personal/insurance-notice";
 import { askGroq, groqConfigured, groqModels } from "@/lib/ocr-groq";
 
 const DEFAULT_MODEL = "gemini-3.8-flash"; // override with OCR_MODEL (a Gemini model name)
@@ -601,6 +602,11 @@ export async function extractShelfLabelWithAi(image: { data: Uint8Array | ArrayB
 export async function extractShelfLabelsWithAi(image: { data: Uint8Array | ArrayBuffer; mime: string }, currency: string | null): Promise<ShelfRow[]> {
   const raw = await askAi(image, buildShelfListPrompt(currency), 2500, { backup: true });
   return sanitizeShelfList(raw, currency);
+}
+
+/** An insurance premium notice picture from an email (due date, booked premium, plate). Null when it is not one. */
+export async function extractInsuranceWithAi(image: { data: Uint8Array | ArrayBuffer; mime: string }): Promise<InsuranceNotice | null> {
+  return sanitizeInsuranceNotice(await askAi(image, buildInsurancePrompt(), 500, { backup: true }));
 }
 
 export async function extractCardWithAi(image: { data: Uint8Array | ArrayBuffer; mime: string }): Promise<CardRead> {

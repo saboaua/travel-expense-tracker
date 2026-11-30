@@ -7,6 +7,8 @@ import { UTILITY_KINDS } from "@/lib/personal/utilities";
 import { orderMailWanted, orderSiteInForward, orderSiteOfSender, parseOrderEmail } from "@/lib/personal/order-email";
 import { onlinePaid, siteLabel } from "@/lib/personal/online-orders";
 import { normalizeItemName } from "@/lib/personal/grocery";
+import { insuranceCostPatch, pickInsuranceSlot, type InsuranceNotice } from "@/lib/personal/insurance-notice";
+import { KIND_LABEL, readCost, type FixedKind } from "@/lib/personal/fixed-costs";
 
 /** What an email service hands us, in the shape Postmark's inbound webhook uses. */
 export type InboundPayload = {
@@ -17,7 +19,7 @@ export type InboundPayload = {
 };
 
 export type InboundResult =
-  | { ok: true; status: "no_address" | "rate_limited" | "ignored_sender" | "wrong_account" | "unreadable" | "confirmation" | "skipped_duplicate" | "added" | "needs_pro" | "order_added" | "order_duplicate" | "order_unreadable"; billId?: string }
+  | { ok: true; status: "no_address" | "rate_limited" | "ignored_sender" | "wrong_account" | "unreadable" | "confirmation" | "skipped_duplicate" | "added" | "needs_pro" | "order_added" | "order_duplicate" | "order_unreadable" | "insurance_updated"; billId?: string }
   | { ok: false; error: string };
 
 const MAX_PDF = 4 * 1024 * 1024;
@@ -75,7 +77,7 @@ type Notify = (userId: string, bill: { company: string; month: string; due: stri
  * One email arriving at someone's private address. `db` is the service client (nobody signed in is calling).
  * Never throws for bad mail: everything ends in a log line the person can read.
  */
-export async function handleInbound(db: SupabaseClient, p: InboundPayload, notify: Notify = async () => 0, verify: VerifyMode = "off", locked?: (userId: string, feature?: "bills_email" | "orders_email") => Promise<boolean>): Promise<InboundResult> {
+export async function handleInbound(db: SupabaseClient, p: InboundPayload, notify: Notify = async () => 0, verify: VerifyMode = "off", locked?: (userId: string, feature?: "bills_email" | "orders_email") => Promise<boolean>, readInsurance?: (image: { data: Uint8Array; mime: string }) => Promise<InsuranceNotice | null>): Promise<InboundResult> {
   const token = tokenFromRecipient(p.OriginalRecipient || p.To, p.MailboxHash);
   if (!token) return { ok: true, status: "no_address" };
   const addr = await db.from("bill_email_addresses").select("user_id").eq("token", token).maybeSingle();
@@ -159,6 +161,17 @@ export async function handleInbound(db: SupabaseClient, p: InboundPayload, notif
   if (!allowed.data) { await log("ignored_sender", { summary: "Not on your list of senders" }); return { ok: true, status: "ignored_sender" }; }
   // anyone can type any "From"; only mail the company really signed becomes a bill
   if (!senderVerified(p, verify, sender || direct)) { await log("ignored_sender", { summary: verify === "strict" ? "Could not confirm this email really came from the sender, so it was not trusted" : "No valid signature, so it was not trusted" }); return { ok: true, status: "ignored_sender" }; }
+  // A picture of a premium notice from an insurance agent (no bill in the text): the due date and premium go to the car insurance
+  const picture = (p.Attachments ?? []).find((a) => /^image\/(jpeg|png|webp)$/i.test(a.ContentType ?? "") && a.Content && (a.ContentLength ?? a.Content.length * 0.75) <= MAX_PDF);
+  if (parsed.type !== "bill" && picture?.Content && readInsurance) {
+    if (locked && (await locked(userId, "bills_email"))) {
+      await holdBill(db, userId, p);
+      await log("needs_pro", { summary: "Insurance notice: waiting for Pro" });
+      return { ok: true, status: "needs_pro" };
+    }
+    const done = await applyInsuranceNotice(db, userId, await readInsurance({ data: Buffer.from(picture.Content, "base64"), mime: picture.ContentType!.toLowerCase() }).catch(() => null));
+    if (done) { await log("added", { summary: done }); return { ok: true, status: "insurance_updated" }; }
+  }
   if (parsed.type !== "bill") { await log("unreadable", { summary: "Could not read a bill from this email. Add it by hand." }); return { ok: true, status: "unreadable" }; }
 
   // the same companies also bill other people (a parent's account): only the account numbers you listed are added
@@ -206,6 +219,26 @@ export async function handleInbound(db: SupabaseClient, p: InboundPayload, notif
   await log("added", { summary, bill_id: billId, account: parsed.account });
   await notify(userId, { company, month: monthName(parsed.bill_month), due: parsed.due_date });
   return { ok: true, status: "added", billId };
+}
+
+/** Writes the notice into the right car insurance (one row per car). Returns the line for the log, or null when nothing could be saved. */
+async function applyInsuranceNotice(db: SupabaseClient, userId: string, n: InsuranceNotice | null): Promise<string | null> {
+  if (!n) return null;
+  let res: { data: unknown[] | null; error: { message: string } | null } = await db.from("fixed_costs").select("id, kind, schedule, label").eq("user_id", userId);
+  if (res.error && isMissingColumn(res.error)) res = await db.from("fixed_costs").select("id, kind, schedule").eq("user_id", userId);
+  if (res.error) return null;
+  const existing = ((res.data ?? []) as Record<string, unknown>[]).map((r) => readCost({ amount: 0, ...r })).filter((c): c is NonNullable<typeof c> => !!c);
+  const slot = pickInsuranceSlot(existing, n.plate);
+  if (!slot) return null;
+  const patch = insuranceCostPatch(n);
+  const row = existing.find((c) => c.kind === slot.kind);
+  const label = slot.setLabel && n.plate ? { label: n.plate } : {};
+  const out = row
+    ? await db.from("fixed_costs").update({ ...patch, ...label }).eq("user_id", userId).eq("kind", slot.kind)
+    : await db.from("fixed_costs").insert({ user_id: userId, kind: slot.kind, ...patch, ...label });
+  if (out.error) return null;
+  const month = MONTH_NAMES[patch.due_month - 1] ?? "";
+  return `${KIND_LABEL[slot.kind as FixedKind]}${n.plate ? ` ${n.plate}` : ""} · due ${patch.day} ${month} · ${n.currency} ${r2(n.amount).toFixed(2)}${n.insurer ? ` · ${n.insurer}` : ""}`;
 }
 
 const HELD_MAX = 20;
