@@ -1,7 +1,7 @@
 /** Pure helpers for Reminders (Personal > "Reminders"): times, repeats, filters, snoozing and the quick-add sentence. No database here. */
 
 export type Repeat = "none" | "daily" | "weekly" | "monthly" | "yearly";
-export type AlertWhen = "at" | "hour" | "day";
+export type AlertWhen = "at" | "m15" | "m30" | "hour" | "h2" | "day";
 export type Reminder = {
   id: string; user_id: string; title: string; notes: string | null; due_at: string; repeat: Repeat; repeat_days: number[] | null; tz: string | null; alert: AlertWhen;
   color: string; icon: string; done_at: string | null; snoozed_until: string | null; last_alerted_for: string | null; created_at: string;
@@ -11,7 +11,7 @@ export const REPEATS: { id: Repeat; label: string }[] = [
   { id: "none", label: "Never" }, { id: "daily", label: "Daily" }, { id: "weekly", label: "Weekly" }, { id: "monthly", label: "Monthly" }, { id: "yearly", label: "Yearly" },
 ];
 export const ALERTS: { id: AlertWhen; label: string }[] = [
-  { id: "at", label: "At the time" }, { id: "hour", label: "1 hour before" }, { id: "day", label: "1 day before" },
+  { id: "at", label: "At the time" }, { id: "m15", label: "15 min before" }, { id: "m30", label: "30 min before" }, { id: "hour", label: "1 hour before" }, { id: "h2", label: "2 hours before" }, { id: "day", label: "1 day before" },
 ];
 export const REMINDER_COLORS = [
   { id: "blue", hex: "#2563eb" }, { id: "green", hex: "#16a34a" }, { id: "amber", hex: "#d97706" }, { id: "red", hex: "#dc2626" },
@@ -90,7 +90,11 @@ export function nextDue(due: Date, repeat: Repeat, after: Date, days: number[] |
 export function alertTime(r: Pick<Reminder, "due_at" | "alert" | "snoozed_until">): Date {
   if (r.snoozed_until) return new Date(r.snoozed_until);
   const d = new Date(r.due_at);
-  if (r.alert === "hour") d.setHours(d.getHours() - 1);
+  const MIN = 60_000;
+  if (r.alert === "m15") d.setTime(d.getTime() - 15 * MIN);
+  else if (r.alert === "m30") d.setTime(d.getTime() - 30 * MIN);
+  else if (r.alert === "hour") d.setHours(d.getHours() - 1);
+  else if (r.alert === "h2") d.setHours(d.getHours() - 2);
   else if (r.alert === "day") d.setDate(d.getDate() - 1);
   return d;
 }

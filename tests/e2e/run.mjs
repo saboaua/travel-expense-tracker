@@ -5368,6 +5368,29 @@ try {
     } finally { await ctx.close(); }
   });
 
+  await test("Reminders: the alert can be at the time, 15 or 30 minutes, 1 or 2 hours or 1 day before", async () => {
+    fake.table("reminders"); fake.table("reminder_photos"); fake.table("reminder_shares");
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.goto(`${BASE}/personal/reminders/new`);
+      await page.getByTestId("reminder-title").fill("Car service");
+      for (const label of ["At the time", "15 min before", "30 min before", "1 hour before", "2 hours before", "1 day before"]) {
+        assert((await page.getByRole("button", { name: label, exact: true }).count()) === 1, `the alert choice ${label} is offered`);
+      }
+      await page.getByRole("button", { name: "30 min before", exact: true }).click();
+      await page.getByTestId("reminder-pick-date").click();
+      await page.getByTestId("reminder-due").fill("2026-12-07T13:00");
+      await page.getByTestId("reminder-save").click();
+      await page.getByTestId("reminder-detail-title").waitFor();
+      const row = fake.table("reminders").find((r) => r.title === "Car service");
+      assert(row && row.alert === "m30", "saved with the 30 minute alert: " + JSON.stringify(row?.alert));
+    } finally { await ctx.close(); }
+  });
+
   await test("Global Settings on a desktop: three columns, the Pro parts listed on the left, a live Branding preview; a phone is unchanged", async () => {
     const dctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const pctx = await browser.newContext({ viewport: { width: 390, height: 844 } });

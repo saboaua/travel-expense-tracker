@@ -22,6 +22,11 @@ test("nextDue moves into the future", () => {
 });
 test("alert time and snooze", () => {
   assert.equal(alertTime(mk({ alert: "hour" })).getHours(), 9);
+  const due = new Date(mk({}).due_at).getTime();
+  assert.equal(due - +alertTime(mk({ alert: "m15" })), 15 * 60_000);
+  assert.equal(due - +alertTime(mk({ alert: "m30" })), 30 * 60_000);
+  assert.equal(due - +alertTime(mk({ alert: "h2" })), 2 * 3_600_000);
+  assert.equal(due - +alertTime(mk({ alert: "at" })), 0);
   const s = new Date(2026, 10, 22, 12);
   assert.equal(+alertTime(mk({ snoozed_until: s.toISOString() })), +s);
 });
