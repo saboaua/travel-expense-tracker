@@ -10,7 +10,7 @@ export function ScanModeSheet({ onScan, onLong, onLabels, onClose }: { onScan: (
   return (
     <BottomSheet title="How do you want to scan?" onClose={onClose} testId="scan-mode-sheet">
         <div className="space-y-2">
-          <button type="button" data-testid="scan-mode-one" onClick={onScan} className={`${row} border-border`}>
+          <button type="button" data-testid="scan-mode-one" onClick={onScan} className={`${row} border-border [@media(hover:hover)_and_(pointer:fine)]:!hidden`}>
             <IconTile tone="projects" className="h-10 w-10"><Camera className="h-5 w-5" /></IconTile>
             <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">Scan a receipt</span><span className="block text-xs text-muted-foreground">One photo of the receipt</span></span>
             <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />

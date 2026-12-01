@@ -333,7 +333,7 @@ try {
     const { ctx, page } = await newPage();
     await signIn(page, "pat@example.com", "Correct-Horse-1");
     await page.waitForURL((u) => u.pathname === "/");
-    await page.getByRole("button", { name: "Scan" }).waitFor();
+    await page.getByRole("button", { name: "Upload", exact: true }).waitFor();
     const style = await page.evaluate(() => {
       const css = (el, prop) => getComputedStyle(el)[prop];
       const btn = document.querySelector("button");
@@ -1027,7 +1027,7 @@ try {
     const { ctx, page } = await newPage();
     await signIn(page, "pat@example.com", "Correct-Horse-1");
     await page.waitForURL((u) => u.pathname === "/");
-    await page.getByRole("button", { name: "Scan" }).waitFor();
+    await page.getByRole("button", { name: "Upload", exact: true }).waitFor();
     await page.locator('input[type=file]:not([capture])').setInputFiles({ name: "receipt.jpg", mimeType: "image/jpeg", buffer: JPEG });
     // Free-time shopping is possible on a trip, so the question is asked, with the trip already chosen
     const trip = page.getByRole("radio", { name: /Miami Conference/ });
@@ -1046,7 +1046,7 @@ try {
     const { ctx, page } = await newPage();
     await signIn(page, "pat@example.com", "Correct-Horse-1");
     await page.waitForURL((u) => u.pathname === "/");
-    await page.getByRole("button", { name: "Scan" }).waitFor();
+    await page.getByRole("button", { name: "Upload", exact: true }).waitFor();
     const keep = (name, bytes) => page.evaluate(async ({ name, bytes }) => {
       const cache = await caches.open("lifolio-share");
       await cache.put("/shared-file", new Response(new Uint8Array(bytes), { headers: { "Content-Type": "image/jpeg", "X-File-Name": encodeURIComponent(name), "X-Last-Modified": String(Date.now()) } }));
@@ -1088,7 +1088,7 @@ try {
     });
     const file = (n, b64) => ({ name: n, mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") });
     const open = async () => {
-      await page.getByTestId("scan-more").click();
+      await page.getByTestId("upload-more").click();
       await page.getByRole("dialog", { name: "How do you want to scan?" }).waitFor();
       await page.getByTestId("scan-mode-long").click();
       await page.getByTestId("long-receipt").waitFor();
@@ -6925,6 +6925,27 @@ try {
       const roles = fake.table("roles");
       roles.splice(roles.findIndex((r) => r.key === "member-iptv"), 1);
     }
+  });
+
+  await test("home: on a computer Upload is the main button and Scan is not offered; a phone keeps Scan", async () => {
+    const { ctx, page } = await newPage(); // desktop Chromium: mouse, hover
+    await signIn(page, "pat@example.com", "Correct-Horse-1");
+    await page.waitForURL((u) => u.pathname === "/");
+    await page.getByRole("button", { name: "Upload", exact: true }).waitFor();
+    assert((await page.getByRole("button", { name: "Scan", exact: true }).count()) === 0, "no Scan button with a mouse");
+    await page.getByTestId("upload-more").click();
+    const sheet = page.getByTestId("scan-mode-sheet");
+    await sheet.waitFor();
+    assert((await sheet.getByTestId("scan-mode-one").isVisible()) === false, "the menu does not offer Scan a receipt with a mouse");
+    assert(await sheet.getByTestId("scan-mode-long").isVisible(), "Long receipt is still in the menu");
+    await ctx.close();
+    const phone = await browser.newContext({ viewport: { width: 820, height: 1100 }, hasTouch: true, isMobile: true });
+    const t = await phone.newPage();
+    await signIn(t, "pat@example.com", "Correct-Horse-1");
+    await t.waitForURL((u) => u.pathname === "/");
+    await t.getByRole("button", { name: "Scan", exact: true }).waitFor();
+    assert((await t.getByTestId("upload-split").isVisible()) === false, "a tablet keeps the old layout");
+    await phone.close();
   });
 
   await test("subscriptions: every active subscription shows a bar that fills until its renewal", async () => {
