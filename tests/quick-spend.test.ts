@@ -1,4 +1,4 @@
-import { AREA_PREFIX, filterHouse, houseTarget, houseSpends, houseTotalUsd, parseAmount, quickSpends, recentNames, summarizeSpends, type SpendRow } from "../src/lib/personal/quick-spend";
+import { AREA_PREFIX, filterHouse, groupByCategory, houseTarget, houseSpends, houseTotalUsd, parseAmount, quickSpends, recentNames, summarizeSpends, type SpendRow } from "../src/lib/personal/quick-spend";
 import { withLinkedTotals } from "../src/lib/offline-personal";
 
 let failed = 0;
@@ -51,5 +51,19 @@ const mixed = [row("q1", "Coffee", 10, "2026-11-02"), row("h1", "Door", 90, "202
 eq(quickSpends(mixed).map((r) => r.id), ["q1"], "house costs (category, area or project) are left out of Quick spend");
 eq(summarizeSpends(quickSpends(mixed), "AWG")?.total, 10, "the Quick spend total no longer includes house costs");
 eq(summarizeSpends(quickSpends([mixed[1]]), "AWG"), null, "only house costs: Quick spend shows nothing");
+
+// grouped by category: the numbers from the November screenshot
+const nov = [
+  { amount: 50, currency: "AWG", category: "Street food", id: "1" }, { amount: 98.2, currency: "AWG", category: "Street food", id: "2" },
+  { amount: 303, currency: "AWG", category: "Other", id: "3" }, { amount: 10, currency: "AWG", category: "Coffee & snacks", id: "4" },
+  { amount: 50, currency: "AWG", category: "Street food", id: "5" }, { amount: 40, currency: "AWG", category: "Coffee & snacks", id: "6" },
+];
+const g = groupByCategory(nov, "AWG");
+eq(g.map((x) => [x.category, x.total, x.count, x.share]), [["Other", 303, 1, 55], ["Street food", 198.2, 3, 36], ["Coffee & snacks", 50, 2, 9]], "groups are biggest first with total, count and share");
+eq(g.reduce((t, x) => t + x.total, 0), 551.2, "the groups add up to the month total");
+eq(g[1].rows.map((r) => r.id), ["1", "2", "5"], "a group keeps its spends in the order given");
+eq(groupByCategory([{ amount: 10, currency: "USD", category: "Other" }, { amount: 17.9, currency: "AWG", category: "Other" }], "AWG")[0].total, 35.8, "other currencies are converted into the month currency");
+eq(groupByCategory([{ amount: 5, currency: "AWG", category: "" }])[0].category, "Other", "no category counts as Other");
+eq(groupByCategory(null), [], "nothing to group");
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("quick-spend: all checks passed");

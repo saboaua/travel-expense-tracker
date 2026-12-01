@@ -26,6 +26,24 @@ export function summarizeSpends(rows: { amount: number | string; currency: strin
   return { total: r2(total), currency, count: rows.length, skipped };
 }
 
+export type SpendGroup<T> = { category: string; total: number; count: number; /** share of the month, 0 to 100 */ share: number; rows: T[] };
+
+/**
+ * The month's quick spends grouped by category, biggest first, all in the currency of the month total so the shares add up.
+ * Ties keep the order of the category list. A spend with no category counts as "Other".
+ */
+export function groupByCategory<T extends { amount: number | string; currency: string; amount_usd?: number | string | null; category: string }>(rows: T[] | null | undefined, show?: BudgetCurrency): SpendGroup<T>[] {
+  if (!rows?.length) return [];
+  const currency: BudgetCurrency = show ?? dominantCurrency(rows);
+  const by = new Map<string, T[]>();
+  for (const r of rows) { const k = r.category?.trim() || "Other"; by.set(k, [...(by.get(k) ?? []), r]); }
+  const groups = [...by.entries()].map(([category, list]) => { const t = summarizeSpends(list, currency); return { category, total: t?.total ?? 0, count: list.length, rows: list }; });
+  const sum = groups.reduce((t, g) => t + g.total, 0);
+  return groups
+    .map((g) => ({ ...g, share: sum > 0 ? Math.round((g.total / sum) * 100) : 0 }))
+    .sort((a, b) => b.total - a.total || QUICK_CATEGORIES.indexOf(a.category as never) - QUICK_CATEGORIES.indexOf(b.category as never));
+}
+
 /** The names you use most, newest-first on ties, with the category and currency you used last, for one-tap chips. */
 export function recentNames(rows: SpendRow[], limit = 4): { name: string; category: string; amount: number; currency: string }[] {
   const by = new Map<string, { name: string; count: number; last: SpendRow }>();

@@ -5,7 +5,7 @@ import { Coins } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Money } from "@/components/ui/money";
 import Link from "next/link";
-import { ArrowLeft, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import { toUsd } from "@/lib/currencies";
 import { useCurrencies } from "@/lib/use-currencies";
 import { AmountField } from "@/components/personal/AmountField";
 import { useUsdRate } from "@/lib/personal/use-rate";
-import { AREA_PREFIX, houseTarget, parseAmount, QUICK_CATEGORIES, QUICK_DEFAULT_CURRENCY, recentNames, quickSpends, summarizeSpends, type SpendRow } from "@/lib/personal/quick-spend";
+import { AREA_PREFIX, houseTarget, parseAmount, QUICK_CATEGORIES, QUICK_DEFAULT_CURRENCY, recentNames, groupByCategory, quickSpends, summarizeSpends, type SpendRow } from "@/lib/personal/quick-spend";
 import { openSigned } from "@/lib/open-signed";
 import { fetchAll } from "@/lib/personal/fetch-all";
 import { monthLabel, shiftMonth } from "@/lib/personal/utilities";
@@ -110,6 +110,12 @@ export function QuickSpend() {
   const shown = viewMonth === month ? thisMonth : older;
   const monthTotal = summarizeSpends(quickSpends(shown));
   const houseInMonth = summarizeSpends((shown ?? []).filter((r) => !quickSpends([r]).length));
+  // The month list: grouped by category (default) or every spend in date order; the choice is remembered
+  const [byCategory, setByCategory] = useState(true);
+  const [open, setOpen] = useState<string[]>([]);
+  useEffect(() => { try { if (localStorage.getItem("qs-view") === "list") setByCategory(false); } catch { /* private mode */ } }, []);
+  const pickView = (g: boolean) => { setByCategory(g); try { localStorage.setItem("qs-view", g ? "group" : "list"); } catch { /* private mode */ } };
+  const groups = useMemo(() => groupByCategory(quickSpends(shown), monthTotal ? (monthTotal.currency as "AWG" | "USD") : undefined), [shown, monthTotal]);
   const choices = currencies.some((c) => c.code === "USD") && currencies.some((c) => c.code === QUICK_DEFAULT_CURRENCY) ? [QUICK_DEFAULT_CURRENCY, "USD"] : [];
   const others = currencies.filter((c) => !choices.includes(c.code));
 
@@ -187,6 +193,19 @@ export function QuickSpend() {
       setError(err instanceof Error ? err.message : "Could not delete.");
     }
   };
+
+  const renderRow = (r: Listed) => (
+    <li key={r.id} className="flex min-h-14 items-center gap-3 py-2" data-testid="spend-row">
+      <button type="button" onClick={() => startEdit(r)} className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="spend-open" aria-label={`Change ${r.merchant || r.category}`}>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-semibold">{r.merchant || r.category}</span>
+        <span className="block text-[13px] text-muted-foreground">{formatDate(r.expense_date)} · {r.category}{r.waiting ? " · waiting to send" : ""}</span>
+      </span>
+      <span className="text-[15px] font-bold tabular-nums"><Money amount={Number(r.amount)} currency={r.currency} /></span>
+      </button>
+      <button type="button" onClick={() => remove(r)} aria-label={`Delete ${r.merchant || r.category}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-red-600 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-red-950"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+    </li>
+  );
 
   const yesterday = addDaysISO(todayISO(), -1);
   const label = "mb-1.5 block text-[13px] font-bold text-foreground/80";
@@ -294,20 +313,34 @@ export function QuickSpend() {
         {rows === null || shown === null ? <p className="py-4 text-sm text-muted-foreground">&nbsp;</p> : shown.length === 0 ? (
           <p className="py-4 text-sm text-muted-foreground">{viewMonth === month ? "Nothing yet this month." : "Nothing in this month."}</p>
         ) : (
-          <ul className="divide-y">
-            {shown.map((r) => (
-              <li key={r.id} className="flex min-h-14 items-center gap-3 py-2" data-testid="spend-row">
-                <button type="button" onClick={() => startEdit(r)} className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="spend-open" aria-label={`Change ${r.merchant || r.category}`}>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold">{r.merchant || r.category}</span>
-                  <span className="block text-[13px] text-muted-foreground">{formatDate(r.expense_date)} · {r.category}{r.waiting ? " · waiting to send" : ""}</span>
-                </span>
-                <span className="text-[15px] font-bold tabular-nums"><Money amount={Number(r.amount)} currency={r.currency} /></span>
-                </button>
-                <button type="button" onClick={() => remove(r)} aria-label={`Delete ${r.merchant || r.category}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-red-600 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-red-950"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="flex gap-2 py-3" role="group" aria-label="How to show this month" data-testid="spend-view">
+              <button type="button" aria-pressed={byCategory} onClick={() => pickView(true)} className={`${chip(byCategory)} flex-1 justify-center`} data-testid="spend-view-category">By category</button>
+              <button type="button" aria-pressed={!byCategory} onClick={() => pickView(false)} className={`${chip(!byCategory)} flex-1 justify-center`} data-testid="spend-view-list">All spends</button>
+            </div>
+            {byCategory && groups.length > 0 ? (
+              <ul className="divide-y border-t" data-testid="spend-groups">
+                {groups.map((g) => {
+                  const isOpen = open.includes(g.category);
+                  return (
+                    <li key={g.category} data-testid="spend-group" data-category={g.category}>
+                      <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? open.filter((c) => c !== g.category) : [...open, g.category])} className="block w-full py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                        <span className="flex items-baseline gap-2">
+                          <span className="flex min-w-0 flex-1 items-center gap-1 text-[15px] font-semibold"><span className="truncate">{g.category}</span><ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? "" : "-rotate-90"}`} aria-hidden="true" /></span>
+                          <span className="text-[15px] font-bold tabular-nums" data-testid="spend-group-total"><Money amount={g.total} currency={monthTotal?.currency ?? "AWG"} /></span>
+                        </span>
+                        <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(g.share, 2)}%` }} /></span>
+                        <span className="mt-1 block text-xs text-muted-foreground">{g.count} {g.count === 1 ? "spend" : "spends"} · {g.share}%{g.count > 1 ? ` · about ${formatCurrency(Math.round(g.total / g.count), monthTotal?.currency ?? "AWG")} each` : ""}</span>
+                      </button>
+                      {isOpen && <ul className="mb-3 divide-y rounded-xl bg-muted/40 px-3" data-testid="spend-group-rows">{g.rows.map(renderRow)}</ul>}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <ul className="divide-y border-t">{shown.map(renderRow)}</ul>
+            )}
+          </>
         )}
       </div>
       </div>

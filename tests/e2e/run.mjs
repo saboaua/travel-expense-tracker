@@ -3993,7 +3993,14 @@ try {
       const saved = fake.table("personal_spends")[0];
       assert(saved && saved.amount === 4.5 && saved.merchant === "Coffee" && saved.category === "Street food" && saved.currency === "AWG", "the spend is saved with its amount, name, category and AWG: " + JSON.stringify(saved));
       assert(!fake.table("expenses").some((e) => e.merchant === "Coffee"), "it never lands in business expenses");
-      await page.getByTestId("spend-list").getByText("Coffee").waitFor(); // the list refreshes after the save
+      // the month is grouped by category first: Street food holds the coffee
+      await page.getByTestId("spend-group").filter({ hasText: "Street food" }).waitFor(); // refreshes after the save
+      assert(/4\.50/.test(await page.getByTestId("spend-group-total").first().textContent()) && /1 spend · 100%/.test(await page.getByTestId("spend-group").first().textContent()), "the group shows its total, count and share: " + (await page.getByTestId("spend-group").first().textContent()));
+      assert((await page.getByTestId("spend-row").count()) === 0, "the spends of a group stay closed until it is opened");
+      await page.getByTestId("spend-group").first().getByRole("button").first().click();
+      assert(/Coffee/.test(await page.getByTestId("spend-group-rows").textContent()), "opening the group lists its spends");
+      await page.getByTestId("spend-view-list").click();
+      await page.getByTestId("spend-list").getByText("Coffee").waitFor();
       assert(/Coffee/.test(await page.getByTestId("spend-list").textContent()) && /4\.50/.test(await page.getByTestId("month-total").textContent()), "it is listed and counted this month");
       await page.reload();
       await page.getByTestId("recent-names").getByRole("button", { name: "Coffee" }).waitFor();
