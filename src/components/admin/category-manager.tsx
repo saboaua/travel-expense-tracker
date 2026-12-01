@@ -27,7 +27,7 @@ export function CategoryManager({
   noun,
   onCount,
 }: {
-  table: "categories" | "travel_categories" | "grocery_categories" | "house_areas";
+  table: "categories" | "travel_categories" | "grocery_categories" | "house_areas" | "quick_spend_categories";
   subtitle: string;
   addTitle: string;
   addPlaceholder: string;

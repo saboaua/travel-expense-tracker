@@ -52,7 +52,7 @@ fake.seed("currencies", [
   { code: "AWG", name: "Aruban Florin", usd_rate: 0.558659, enabled: true, sort_order: 2 },
   { code: "EUR", name: "Euro", usd_rate: 1.1, enabled: true, sort_order: 3 },
 ]);
-for (const t of ["store_categories", "accounting_settings", "accounting_exports", "profiles", "trips", "expenses", "personal_projects", "personal_expenses", "personal_spends", "house_areas", "utility_bills", "utility_prefs", "personal_budgets", "fixed_costs", "fixed_entries", "savings_plans", "savings_events", "price_checks", "grocery_receipts", "grocery_items", "travel_documents", "loyalty_cards", "security_events", "audit_logs", "support_requests", "subscriptions", "iptv_customers", "iptv_clients", "iptv_renewals", "trip_flights", "trip_papers", "entry_card_details", "trip_entry_cards", "price_imports", "shared_prices", "fuel_fillups", "grocery_price_matches", "grocery_online_matches", "grocery_online_prefs", "online_order_prefs", "price_watches", "store_catalog", "shopping_list_items", "grocery_item_rules", "store_locations", "bill_email_addresses", "bill_email_senders", "bill_email_log", "user_plans", "payment_settings", "plan_payments", "btc_addresses", "btc_wallet", "pro_limits", "business_projects", "business_project_receipts", "ai_scan_usage", "bill_email_held", "supermarket_places", "supermarket_places_removed", "logo_library", "receipt_types", "telegram_notify_prefs"]) fake.table(t);
+for (const t of ["store_categories", "accounting_settings", "accounting_exports", "profiles", "trips", "expenses", "personal_projects", "personal_expenses", "personal_spends", "house_areas", "quick_spend_categories", "utility_bills", "utility_prefs", "personal_budgets", "fixed_costs", "fixed_entries", "savings_plans", "savings_events", "price_checks", "grocery_receipts", "grocery_items", "travel_documents", "loyalty_cards", "security_events", "audit_logs", "support_requests", "subscriptions", "iptv_customers", "iptv_clients", "iptv_renewals", "trip_flights", "trip_papers", "entry_card_details", "trip_entry_cards", "price_imports", "shared_prices", "fuel_fillups", "grocery_price_matches", "grocery_online_matches", "grocery_online_prefs", "online_order_prefs", "price_watches", "store_catalog", "shopping_list_items", "grocery_item_rules", "store_locations", "bill_email_addresses", "bill_email_senders", "bill_email_log", "user_plans", "payment_settings", "plan_payments", "btc_addresses", "btc_wallet", "pro_limits", "business_projects", "business_project_receipts", "ai_scan_usage", "bill_email_held", "supermarket_places", "supermarket_places_removed", "logo_library", "receipt_types", "telegram_notify_prefs"]) fake.table(t);
 
 const PAT = fake.addUser({ email: "pat@example.com", password: "Correct-Horse-1", role: "user", full_name: "Pat Tester" });
 fake.addUser({ email: "newbie@example.com", password: "Temp-Pass-1", role: "user", full_name: "New Person" });
@@ -6528,6 +6528,51 @@ try {
     // the old link still works
     await admin.page.goto(`${BASE}/admin/travel-categories`);
     await admin.page.waitForURL(/\/admin\/categories#travel/);
+  });
+
+  await test("admin: Quick spend categories - a category added in the back end becomes a button, House and Other stay, and a removed one still shows on its old spend", async () => {
+    const six = ["Coffee & snacks", "Street food", "Transport", "Personal care", "House", "Other"];
+    six.forEach((name, i) => fake.table("quick_spend_categories").push({ id: `4c000000-0000-4000-8000-00000000000${i}`, name, icon: "tag", enabled: true, sort_order: i + 1 }));
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const stash = fake.table("personal_spends").splice(0);
+    try {
+      await admin.page.goto(`${BASE}/admin/categories`);
+      await admin.page.getByRole("button", { name: /^Quick spend/ }).click();
+      await admin.page.getByText("6 categories").waitFor();
+      await admin.page.locator("#quick_spend_categories-name").fill("Pharmacy");
+      await admin.page.locator("form").filter({ has: admin.page.locator("#quick_spend_categories-name") }).getByRole("button", { name: "Add" }).click();
+      await admin.page.getByLabel("Move Pharmacy up").waitFor();
+      assert(fake.table("quick_spend_categories").some((r) => r.name === "Pharmacy" && r.enabled && r.sort_order === 7), "Pharmacy is saved at the end of the list");
+
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.goto(`${BASE}/personal/spend`);
+      await page.getByRole("button", { name: "Pharmacy", exact: true }).waitFor();
+      await page.locator("#qs-amount").fill("12");
+      await page.getByRole("button", { name: "Pharmacy", exact: true }).click();
+      await page.getByTestId("quick-spend-save").click();
+      await page.getByTestId("quick-spend-done").waitFor();
+      assert(fake.table("personal_spends")[0]?.category === "Pharmacy", "the spend is saved under Pharmacy");
+      await page.getByTestId("spend-group").filter({ hasText: "Pharmacy" }).waitFor();
+
+      // switch House and Street food off in the back end: Street food goes, House stays on the page
+      for (const r of fake.table("quick_spend_categories")) if (r.name === "House" || r.name === "Street food" || r.name === "Pharmacy") r.enabled = false;
+      await page.reload();
+      await page.getByRole("button", { name: "Street food", exact: true }).waitFor({ state: "detached" }); // the list from the back end replaces the built-in one
+      assert((await page.getByRole("button", { name: "Transport", exact: true }).count()) === 1, "an enabled category stays");
+      assert((await page.getByRole("button", { name: "House", exact: true }).count()) === 1, "House stays even when switched off");
+      // the old Pharmacy spend still groups, and opening it keeps its category on the page
+      await page.getByTestId("spend-group").filter({ hasText: "Pharmacy" }).waitFor();
+      await page.getByTestId("spend-group").filter({ hasText: "Pharmacy" }).getByRole("button").first().click();
+      await page.getByRole("button", { name: "Change Pharmacy" }).click();
+      assert((await page.getByRole("button", { name: "Pharmacy", exact: true }).getAttribute("aria-pressed")) === "true", "a removed category stays on a spend being changed");
+    } finally {
+      await ctx.close();
+      fake.table("quick_spend_categories").splice(0);
+      const a = fake.table("personal_spends"); a.splice(0); a.push(...stash);
+    }
   });
 
   if (process.env.E2E_SHOT) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Briefcase, Home, ShoppingBasket } from "lucide-react";
+import { Briefcase, Coins, Home, ShoppingBasket } from "lucide-react";
 import { BackLink, PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { AccordionGroup, AccordionSection } from "@/components/ui/accordion";
@@ -16,7 +16,7 @@ const TRAVEL_TABS = [
 /** All category lists in one place: Travel (receipt categories and trip types) and Groceries. One section open at a time. */
 export default function AdminCategoriesPage() {
   const [tab, setTab] = useState<(typeof TRAVEL_TABS)[number]["id"]>("receipts");
-  const [counts, setCounts] = useState<{ receipts?: number; trips?: number; grocery?: number; house?: number }>({});
+  const [counts, setCounts] = useState<{ receipts?: number; trips?: number; grocery?: number; house?: number; quick?: number }>({});
 
   const n = (v: number | undefined, one: string, many: string) => (v === undefined ? null : `${v} ${v === 1 ? one : many}`);
   const travelSummary = [n(counts.receipts, "receipt category", "receipt categories"), n(counts.trips, "trip type", "trip types")].filter(Boolean).join(" · ") || "Receipt categories and trip types";
@@ -86,6 +86,19 @@ export default function AdminCategoriesPage() {
             deleteWarning="Delete this area? Spends you already saved keep the name."
             defaultIcon="home"
             onCount={(v) => setCounts((c) => ({ ...c, house: v }))}
+          />
+        </AccordionSection>
+
+        <AccordionSection id="quick" title="Quick spend" icon={<Coins />} tone="spend" summary={n(counts.quick, "category", "categories") ?? "Buttons on Quick spend"}>
+          <CategoryManager
+            table="quick_spend_categories"
+            noun="category"
+            subtitle="Shown as buttons when adding a Quick spend, and as groups in its month list. House and Other always stay on the page. Disabled ones are hidden from new spends."
+            addTitle="Add a category"
+            addPlaceholder="e.g. Pharmacy"
+            deleteWarning="Delete this category? Spends you already saved keep the name."
+            defaultIcon="tag"
+            onCount={(v) => setCounts((c) => ({ ...c, quick: v }))}
           />
         </AccordionSection>
       </AccordionGroup>

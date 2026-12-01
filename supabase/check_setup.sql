@@ -165,6 +165,7 @@ need_tables(tbl, fix) as (values
   ('logo_library','migration_logo_library.sql'),
   ('receipt_types','migration_receipt_types.sql'),
   ('house_areas','migration_house_areas.sql'),
+  ('quick_spend_categories','migration_quick_categories.sql'),
   ('user_plans','migration_project_types_plans.sql'),
   ('payment_settings','migration_pro_payments.sql'),
   ('plan_payments','migration_pro_payments.sql'),

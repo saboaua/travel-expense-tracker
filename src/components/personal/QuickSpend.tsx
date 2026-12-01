@@ -14,13 +14,13 @@ import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/confirm";
 import { resolveType } from "@/lib/personal/project-types";
 import { PERSONAL_SPEND_COLS, PERSONAL_SPEND_COLS_BASE, PERSONAL_SPEND_COLS_MID, withColumnFallback, withColumnFallback3 } from "@/lib/columns";
-import { useHouseAreas } from "@/lib/use-categories";
+import { useHouseAreas, useQuickCategories } from "@/lib/use-categories";
 import { ReceiptCapture } from "@/components/personal/ReceiptCapture";
 import { toUsd } from "@/lib/currencies";
 import { useCurrencies } from "@/lib/use-currencies";
 import { AmountField } from "@/components/personal/AmountField";
 import { useUsdRate } from "@/lib/personal/use-rate";
-import { AREA_PREFIX, houseTarget, parseAmount, QUICK_CATEGORIES, QUICK_DEFAULT_CURRENCY, recentNames, groupByCategory, quickSpends, summarizeSpends, type SpendRow } from "@/lib/personal/quick-spend";
+import { AREA_PREFIX, houseTarget, parseAmount, quickCategoryList, QUICK_CATEGORIES, QUICK_DEFAULT_CURRENCY, recentNames, groupByCategory, quickSpends, summarizeSpends, type SpendRow } from "@/lib/personal/quick-spend";
 import { openSigned } from "@/lib/open-signed";
 import { fetchAll } from "@/lib/personal/fetch-all";
 import { monthLabel, shiftMonth } from "@/lib/personal/utilities";
@@ -70,6 +70,9 @@ export function QuickSpend() {
   const [preview, setPreview] = useState<string | null>(null);
   const isHouse = category === "House";
   const areas = useHouseAreas();
+  const adminCategories = useQuickCategories();
+  // the admin's list; a spend being changed keeps its own category on the page even if it was removed since
+  const categories = useMemo(() => quickCategoryList(adminCategories.map((c) => c.name), editing?.category), [adminCategories, editing?.category]);
   useEffect(() => {
     const sb = createClient();
     const list = (cols: string) => sb.from("personal_projects").select(cols).eq("kind", "home_project").eq("status", "active").order("created_at", { ascending: false }).limit(50);
@@ -118,6 +121,9 @@ export function QuickSpend() {
   const groups = useMemo(() => groupByCategory(quickSpends(shown), monthTotal ? (monthTotal.currency as "AWG" | "USD") : undefined), [shown, monthTotal]);
   const choices = currencies.some((c) => c.code === "USD") && currencies.some((c) => c.code === QUICK_DEFAULT_CURRENCY) ? [QUICK_DEFAULT_CURRENCY, "USD"] : [];
   const others = currencies.filter((c) => !choices.includes(c.code));
+
+  // the chosen category must be one on the page: when the list changes (or loads), a missing one falls back to the first
+  useEffect(() => { if (!editing && !categories.includes(category)) setCategory(categories[0]); }, [categories, category, editing]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -244,7 +250,7 @@ export function QuickSpend() {
         <div>
           <span className={label} id="qs-cat">Category</span>
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="qs-cat">
-            {QUICK_CATEGORIES.map((c) => <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c)}>{c}</button>)}
+            {categories.map((c) => <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c)}>{c}</button>)}
           </div>
         </div>
 

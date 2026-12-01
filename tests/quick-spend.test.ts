@@ -1,4 +1,4 @@
-import { AREA_PREFIX, filterHouse, groupByCategory, houseTarget, houseSpends, houseTotalUsd, parseAmount, quickSpends, recentNames, summarizeSpends, type SpendRow } from "../src/lib/personal/quick-spend";
+import { AREA_PREFIX, filterHouse, groupByCategory, quickCategoryList, houseTarget, houseSpends, houseTotalUsd, parseAmount, quickSpends, recentNames, summarizeSpends, type SpendRow } from "../src/lib/personal/quick-spend";
 import { withLinkedTotals } from "../src/lib/offline-personal";
 
 let failed = 0;
@@ -65,5 +65,12 @@ eq(g[1].rows.map((r) => r.id), ["1", "2", "5"], "a group keeps its spends in the
 eq(groupByCategory([{ amount: 10, currency: "USD", category: "Other" }, { amount: 17.9, currency: "AWG", category: "Other" }], "AWG")[0].total, 35.8, "other currencies are converted into the month currency");
 eq(groupByCategory([{ amount: 5, currency: "AWG", category: "" }])[0].category, "Other", "no category counts as Other");
 eq(groupByCategory(null), [], "nothing to group");
+
+// the category buttons: the admin list, with House and Other always there
+eq(quickCategoryList(null), ["Coffee & snacks", "Street food", "Transport", "Personal care", "House", "Other"], "no admin list: the built-in six");
+eq(quickCategoryList([]), ["Coffee & snacks", "Street food", "Transport", "Personal care", "House", "Other"], "an empty list is the built-in six too");
+eq(quickCategoryList(["Transport", "Pharmacy", "Transport"]), ["Transport", "Pharmacy", "House", "Other"], "the admin order is kept, duplicates dropped, House and Other added");
+eq(quickCategoryList(["Pharmacy", "House", "Other"]), ["Pharmacy", "House", "Other"], "House and Other keep the admin's place when they are listed");
+eq(quickCategoryList(["Transport", "House", "Other"], "Street food"), ["Transport", "House", "Other", "Street food"], "a spend being changed keeps its own category");
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("quick-spend: all checks passed");

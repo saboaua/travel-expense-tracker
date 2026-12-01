@@ -26,6 +26,21 @@ export function summarizeSpends(rows: { amount: number | string; currency: strin
   return { total: r2(total), currency, count: rows.length, skipped };
 }
 
+/**
+ * The category buttons on Quick spend: the admin's enabled list in its order, with House and Other always present (House opens the
+ * house fields; Other is the catch-all), and the category of a spend being changed kept so it is never lost.
+ * With no list (the migration has not been run) it is the built-in six.
+ */
+export function quickCategoryList(admin: string[] | null | undefined, current?: string | null): string[] {
+  const out = (admin && admin.length ? [...admin] : [...QUICK_CATEGORIES]).map((c) => c.trim()).filter(Boolean);
+  const seen = new Set<string>();
+  const list = out.filter((c) => (seen.has(c.toLowerCase()) ? false : (seen.add(c.toLowerCase()), true)));
+  if (!list.includes(HOUSE_CATEGORY)) list.push(HOUSE_CATEGORY);
+  if (!list.some((c) => c === "Other")) list.push("Other");
+  if (current && !list.includes(current)) list.push(current);
+  return list;
+}
+
 export type SpendGroup<T> = { category: string; total: number; count: number; /** share of the month, 0 to 100 */ share: number; rows: T[] };
 
 /**

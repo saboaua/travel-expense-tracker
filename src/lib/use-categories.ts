@@ -9,7 +9,7 @@ import {
   type CategoryOption,
 } from "@/lib/category-icons";
 
-function useCategoryTable(table: "categories" | "travel_categories" | "grocery_categories" | "house_areas", fallback: CategoryOption[]) {
+function useCategoryTable(table: "categories" | "travel_categories" | "grocery_categories" | "house_areas" | "quick_spend_categories", fallback: CategoryOption[]) {
   const [items, setItems] = useState<CategoryOption[]>(fallback);
 
   useEffect(() => {
@@ -47,4 +47,9 @@ export function useHouseAreas() {
 /** Grocery item categories managed in Admin > Receipt Categories > Grocery */
 export function useGroceryCategories() {
   return useCategoryTable("grocery_categories", FALLBACK_GROCERY_CATEGORIES);
+}
+
+/** The Quick spend category buttons managed in Admin > Categories > Quick spend (empty until the migration is run) */
+export function useQuickCategories() {
+  return useCategoryTable("quick_spend_categories", []);
 }
