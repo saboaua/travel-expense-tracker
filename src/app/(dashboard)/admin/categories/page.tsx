@@ -24,7 +24,7 @@ export default function AdminCategoriesPage() {
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 md:p-8 pb-24 space-y-6`}>
       <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader title="Categories" description={<>Edit, reorder or create the categories offered on receipts, trips and the house.</>} />
+      <PageHeader title="Categories" description={<>Edit, reorder or create the categories offered on receipts, trips, groceries, the house and Quick spend.</>} />
 
       <AccordionGroup className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
         <AccordionSection id="travel" title="Travel" icon={<Briefcase />} tone="travel" summary={travelSummary}>

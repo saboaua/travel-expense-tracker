@@ -34,10 +34,10 @@ const sections: { href: string; feature: string; title: string; description: str
     href: "/admin/categories",
     feature: "categories.manage",
     title: "Categories",
-    description: "Travel receipts and trip types, grocery items, and house areas.",
+    description: "Travel receipts and trip types, grocery items, house areas, and Quick spend.",
     icon: Tag,
     tone: "projects",
-    tools: 3,
+    tools: 4,
   },
   {
     href: "/admin/logos",

@@ -6502,6 +6502,7 @@ try {
     for (const [t, name, n] of cats) fake.table(t).push({ id: `00000000-0000-4000-8000-0000000c${fake.table(t).length}${n}${t.length}`, name, icon: null, enabled: true, sort_order: n });
     await admin.page.goto(`${BASE}/admin/settings`);
     assert((await admin.page.getByText("Receipt Categories").count()) === 0 && (await admin.page.getByText("Travel Categories").count()) === 0, "the two old cards are gone");
+    assert((await admin.page.getByTestId("tools-count-categories").innerText()).trim() === "4 tools", "the Categories card counts its four lists: travel, groceries, house areas and Quick spend");
     await admin.page.getByRole("link", { name: /^Categories/ }).click();
     await admin.page.getByRole("heading", { name: "Categories", level: 1 }).waitFor();
     const travel = admin.page.getByRole("button", { name: /^Travel/ });
