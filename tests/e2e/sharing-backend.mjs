@@ -29,6 +29,7 @@ export async function createSharingBackend(fake, serviceKey = "") {
   await db.exec(readFileSync("supabase/migration_subscriptions.sql", "utf8"));
   await db.exec(readFileSync("supabase/migration_iptv_customers.sql", "utf8"));
   await db.exec(readFileSync("supabase/migration_iptv_manage.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migration_iptv_device_details.sql", "utf8"));
   await db.exec("insert into roles (key, permissions) values ('family', array['sharing','loyalty']), ('user', array[]::text[]), ('admin', array[]::text[]) on conflict do nothing");
 
   // Copy what the fake holds into the database before each call (upsert, and remove only what was really deleted)
@@ -48,7 +49,7 @@ export async function createSharingBackend(fake, serviceKey = "") {
     };
     // IPTV: the app writes through the fake; the functions read the same rows from the real database
     const settings = fake.table("app_settings")[0] || {};
-    await db.query("update app_settings set client_links_disabled = $1, iptv_contact = $2", [!!settings.client_links_disabled, settings.iptv_contact ?? null]);
+    await db.query("update app_settings set client_links_disabled = $1, iptv_contact = $2, iptv_company = $3", [!!settings.client_links_disabled, settings.iptv_contact ?? null, settings.iptv_company ?? null]);
     await db.query("delete from iptv_customers");
     for (const r of fake.table("iptv_customers")) {
       const cols = ["id", "created_by", "name", "contact", "share_token", "client_user_id"];

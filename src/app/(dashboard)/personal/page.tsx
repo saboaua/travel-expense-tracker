@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import type { IconTone } from "@/lib/icon-tones";
-import { Fuel, PiggyBank, ShoppingCart, Hammer, Home, Plane, ChevronRight, FolderOpen, CreditCard, TrendingUp, Repeat, Coins, Zap, Landmark, Mail, Plus, Send, Tv, Wallet, ShoppingBag, Tag, BellRing } from "lucide-react";
+import { Fuel, PiggyBank, ShoppingCart, Hammer, Home, Plane, ChevronRight, FolderOpen, CreditCard, TrendingUp, Repeat, Coins, Zap, Landmark, Mail, Plus, Send, Wallet, ShoppingBag, Tag, BellRing } from "lucide-react";
 import { PersonalTabs } from "@/components/layout/PersonalTabs";
 import { useAccess } from "@/lib/use-access";
 import { useSharing } from "@/lib/use-sharing";
@@ -57,17 +57,6 @@ export default function PersonalHubPage() {
     const monthStart = `${todayISO().slice(0, 7)}-01`;
     createClient().from("fuel_fillups").select("id, fill_date, unit, quantity, price_per_unit, amount, currency, amount_usd, station").gte("fill_date", monthStart).limit(500).then(({ data, error }) => setFuel(error ? null : fuelSummary((data ?? []) as unknown as FuelRow[], "AWG", "L")), () => setFuel(null));
   }, []);
-  // How many IPTV subscriptions an admin has assigned to this account. The tile is only shown when there is one.
-  const [myIptv, setMyIptv] = useState(0);
-  const wantsMyIptv = loaded && perms.has("iptv.mine"); // admins too: an admin can be a client of someone else's provider account
-  useEffect(() => {
-    if (!wantsMyIptv) return setMyIptv(0);
-    let alive = true;
-    createClient().rpc("my_iptv_subscriptions").then(({ data, error }) => {
-      if (alive) setMyIptv(!error && Array.isArray(data) ? data.length : 0);
-    });
-    return () => { alive = false; };
-  }, [wantsMyIptv]);
   // Cards partners share with me, shown on the right of the Loyalty cards tile (the left side is my own cards)
   const { overview } = useSharing();
   const [sharedCards, setSharedCards] = useState<number | null>(null);
@@ -181,7 +170,6 @@ export default function PersonalHubPage() {
     ...rowTiles.filter((t) => t.href === "/personal/travel").map((t) => ({ ...t, add: { href: "/personal/travel/new", label: "Add" } })),
     ...(perms.has("loyalty") ? [{ href: "/personal/loyalty", title: "Loyalty cards", icon: CreditCard, tone: "loyalty" as const, text: stats?.cards != null ? plural(stats.cards, "card") : "\u00a0", right: sharedCards != null && sharedCards > 0 ? `${sharedCards} shared` : "", add: { href: "/personal/loyalty", label: "Add" } }] : []),
     ...(perms.has("documents") ? [{ href: "/documents", title: "Documents", icon: FolderOpen, tone: "documents" as const, text: stats?.documents != null ? plural(stats.documents, "document") : "\u00a0", add: { href: "/documents", label: "Add" } }] : []),
-    ...(wantsMyIptv && myIptv > 0 ? [{ href: "/my-subscription", title: "My IPTV subscription", icon: Tv, tone: "subscriptions" as const, text: "See your service and when it ends" }] : []),
   ];
   const auto: Row[] = [
     { href: "/personal/email", title: "Email inbox", icon: Mail, tone: "utilities", text: "Bills and online orders from your inbox (Pro)" },

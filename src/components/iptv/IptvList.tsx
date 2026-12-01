@@ -33,6 +33,7 @@ export function IptvList() {
   const [sort, setSort] = useState<(typeof SORTS)[number]>("Soonest first");
   const [killed, setKilled] = useState(false);
   const [contact, setContact] = useState("");
+  const [company, setCompany] = useState("");
   const [owner, setOwner] = useState("");
 
   const load = useCallback(async () => {
@@ -48,8 +49,8 @@ export function IptvList() {
       const mine = subs.filter((x) => x.customer_id === c.id);
       return mine.length ? [{ id: c.id, client_name: c.name, contact: c.contact, subs: mine, expire_date: mine[0].expire_date, location: mine.find((x) => x.location)?.location ?? null, frequency: mine[0].frequency }] : [];
     }));
-    const { data: s } = await supabase.from("app_settings").select("client_links_disabled, iptv_contact").eq("id", 1).single();
-    if (s) { setKilled(!!s.client_links_disabled); setContact((s.iptv_contact as string) ?? ""); }
+    const { data: s } = await supabase.from("app_settings").select("client_links_disabled, iptv_contact, iptv_company").eq("id", 1).single();
+    if (s) { setKilled(!!s.client_links_disabled); setContact((s.iptv_contact as string) ?? ""); setCompany((s.iptv_company as string) ?? ""); }
     const { data: u } = await supabase.auth.getUser();
     if (u.user) { const { data: p } = await supabase.from("profiles").select("first_name").eq("id", u.user.id).single(); setOwner((p?.first_name as string) ?? ""); }
   }, [supabase]);
@@ -72,7 +73,7 @@ export function IptvList() {
     if (e) setError("Could not renew. Try again.");
     await load();
   };
-  const saveSettings = async (patch: { client_links_disabled?: boolean; iptv_contact?: string | null }) => {
+  const saveSettings = async (patch: { client_links_disabled?: boolean; iptv_contact?: string | null; iptv_company?: string | null }) => {
     const { error: e } = await supabase.from("app_settings").update(patch).eq("id", 1);
     if (e) setError("Could not save that setting.");
   };
@@ -151,6 +152,9 @@ export function IptvList() {
           <span className="flex-1"><span className="block font-semibold">Client links and client logins</span><span className="block text-sm text-muted-foreground">Turn off to stop every client view at once.</span></span>
           <Switch checked={!killed} label="Client links and client logins" onChange={(on) => { setKilled(!on); void saveSettings({ client_links_disabled: !on }); }} />
         </div>
+        <label className="flex flex-col gap-1.5 py-3 text-sm font-medium">Company name, shown to clients as &quot;From your company&quot;
+          <Input value={company} maxLength={60} onChange={(e) => setCompany(e.target.value)} onBlur={() => void saveSettings({ iptv_company: company.trim() || null })} placeholder="Leave empty to show From your provider" data-testid="iptv-company" />
+        </label>
         <label className="flex flex-col gap-1.5 py-3 text-sm font-medium">Your WhatsApp or email, shown to clients so they can reach you
           <Input value={contact} maxLength={40} onChange={(e) => setContact(e.target.value)} onBlur={() => void saveSettings({ iptv_contact: contact.trim() || null })} placeholder="+297 555 0100" />
         </label>

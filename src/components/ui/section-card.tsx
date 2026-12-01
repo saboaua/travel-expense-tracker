@@ -10,7 +10,8 @@ export function SectionCard({ id, testId, title, href, seeAll = "See all", seeAl
   id: string;
   testId?: string;
   title: string;
-  href: string;
+  /** Where "See all" goes; without it the heading stands alone */
+  href?: string;
   seeAll?: string;
   seeAllTestId?: string;
   className?: string;
@@ -20,7 +21,7 @@ export function SectionCard({ id, testId, title, href, seeAll = "See all", seeAl
     <section aria-labelledby={id} data-testid={testId} className={cn("rounded-2xl border bg-card p-4 shadow-sm", className)}>
       <div className="-mt-1 flex items-center justify-between gap-2">
         <h2 id={id} className="text-lg font-bold">{title}</h2>
-        <Link href={href} className={seeAllClass} data-testid={seeAllTestId}>{seeAll}</Link>
+        {href && <Link href={href} className={seeAllClass} data-testid={seeAllTestId}>{seeAll}</Link>}
       </div>
       {children}
     </section>

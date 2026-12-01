@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { Money } from "@/components/ui/money";
 import { useEffect, useState } from "react";
-import { Coins, Tag, CreditCard, Repeat, Tv, ChevronRight } from "lucide-react";
+import { Coins, Tag, CreditCard, Repeat, Tv, UserCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useAccess } from "@/lib/use-access";
 import { SUBSCRIPTION_COLS } from "@/lib/columns";
 import { RenewalBar } from "@/components/subscriptions/RenewalBar";
 import { approxUsd, cycleLabel, daysUntil, myShare, nextDue, totalsByCurrency, upcoming, type Sub } from "@/lib/subscriptions";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { cleanCustomerView, daysLeft, providerLabel, type CustomerView, type SubView } from "@/lib/iptv";
+import { IptvSheet } from "@/components/iptv/IptvSheet";
 import dynamic from "next/dynamic";
 import type { DocTile } from "@/components/documents/DocumentTiles";
 
@@ -66,69 +68,80 @@ function KeepHandy({ testId }: { testId: string }) {
   );
 }
 
-/** What you pay each month and what is due next. Null while loading or when the role has no subscriptions. */
-function SubscriptionsCard({ subs, today, testId }: { subs: Sub[] | null; today: string; testId: string }) {
-  if (subs === null) return null;
-  const totals = totalsByCurrency(subs, today);
-  const usd = approxUsd(totals);
-  const next = upcoming(subs, today, 365).slice(0, 3);
+type IptvRow = { sub: SubView; owner: string; contact: string | null };
+
+/** The IPTV an admin (the provider) assigned to this account, one row per subscription. Not part of the person's own subscriptions or total. */
+function ProviderGroup({ rows, today }: { rows: IptvRow[]; today: string }) {
+  const [open, setOpen] = useState<IptvRow | null>(null);
+  if (rows.length === 0) return null;
   return (
-    <SectionCard id={`${testId}-h`} testId={testId} title="Subscriptions" href="/personal/subscriptions" className="space-y-3">
-      {subs.length === 0 ? (
-        <EmptyTile href="/personal/subscriptions" title="Add a subscription" text="Track what you pay and when it is due" />
-      ) : (
-        <>
-          <div>
-            {usd != null ? (
-              <p className="text-2xl font-bold tabular-nums"><Money amount={usd} currency="USD" /><span className="text-sm font-medium text-muted-foreground"> / month (USD)</span></p>
-            ) : (
-              totals.map((t) => <p key={t.currency} className="text-xl font-bold tabular-nums"><Money amount={t.monthly} currency={t.currency} /><span className="text-sm font-medium text-muted-foreground"> / month</span></p>)
-            )}
-            <p className="text-xs text-muted-foreground">{subs.length === 1 ? "1 active subscription" : `${subs.length} active subscriptions`}</p>
-          </div>
-          <ul className="divide-y" data-testid={`${testId}-rows`}>
-            {next.map((s) => {
-              const pill = duePill(daysUntil(s, today));
-              return (
-                <li key={s.id} className="flex min-h-[52px] items-center gap-2.5 py-1.5">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold">{s.name}</span>
-                    <span className="block text-xs text-muted-foreground">{formatCurrency(myShare(s), s.currency)} {cycleLabel(s.cycle).toLowerCase()}</span>
-                    <RenewalBar s={s} today={today} />
-                    <span className="mt-0.5 block text-xs text-muted-foreground">Renews {formatDate(nextDue(s, today))}</span>
-                  </span>
-                  <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold", pill.cls)}>{pill.text}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
-    </SectionCard>
+    <div className="space-y-1.5" data-testid="iptv-group">
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="iptv-group-label"><UserCheck className="h-3.5 w-3.5" aria-hidden="true" />{providerLabel(rows[0].owner)}</p>
+      {rows.map((r, i) => {
+        const days = daysLeft(r.sub.expire_date, today);
+        const pill = days < 0 ? { text: "Ended", cls: "bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-200" } : duePill(days);
+        return (
+          <button key={i} type="button" onClick={() => setOpen(r)} data-testid="iptv-row" className="flex min-h-[56px] w-full items-center gap-2.5 rounded-xl bg-primary/5 px-2.5 py-1.5 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <IconTile tone="subscriptions" className="h-9 w-9"><Tv className="h-[18px] w-[18px]" /></IconTile>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">IPTV · {r.sub.plan}</span><span className="block text-xs text-muted-foreground">{days < 0 ? "Ended" : "Ends"} {formatDate(r.sub.expire_date)}</span></span>
+            <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold", pill.cls)}>{pill.text}</span>
+          </button>
+        );
+      })}
+      {open && <IptvSheet sub={open.sub} owner={open.owner} contact={open.contact} today={today} onClose={() => setOpen(null)} />}
+    </div>
   );
 }
 
-/** The IPTV service an admin assigned to this account. Nothing when there is none. */
-function MyIptv() {
-  const { perms, loaded } = useAccess();
-  const [n, setN] = useState(0);
-  const want = loaded && perms.has("iptv.mine");
-  useEffect(() => {
-    if (!want) return;
-    let alive = true;
-    createClient().rpc("my_iptv_subscriptions").then(({ data, error }) => { if (alive) setN(!error && Array.isArray(data) ? data.length : 0); });
-    return () => { alive = false; };
-  }, [want]);
-  if (!want || n === 0) return null;
+/**
+ * What you pay each month and what is due next, then the IPTV your provider gave you in its own group. `subs` is null while loading or
+ * when the role has no subscriptions; the card still shows for someone who only has IPTV.
+ */
+function SubscriptionsCard({ subs, iptv, today, testId }: { subs: Sub[] | null; iptv: IptvRow[]; today: string; testId: string }) {
+  if (subs === null && iptv.length === 0) return null;
+  const own = subs ?? [];
+  const totals = totalsByCurrency(own, today);
+  const usd = approxUsd(totals);
+  const next = upcoming(own, today, 365).slice(0, 3);
   return (
-    <section aria-labelledby="home-iptv-h" data-testid="home-iptv" className="space-y-2">
-      <h2 id="home-iptv-h" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">IPTV</h2>
-      <Link href="/my-subscription" className="flex min-h-[72px] items-center gap-3 rounded-2xl border bg-card px-4 py-3 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-        <IconTile tone="subscriptions" className="h-11 w-11"><Tv className="h-5 w-5" /></IconTile>
-        <span className="min-w-0 flex-1"><span className="block text-base font-semibold">My IPTV subscription</span><span className="block text-[13px] text-muted-foreground">See your service and when it ends</span></span>
-        <ChevronRight className="h-[18px] w-[18px] text-muted-foreground" aria-hidden="true" />
-      </Link>
-    </section>
+    <SectionCard id={`${testId}-h`} testId={testId} title="Subscriptions" href={subs === null ? undefined : "/personal/subscriptions"} className="space-y-3">
+      {subs !== null && own.length === 0 && iptv.length === 0 ? (
+        <EmptyTile href="/personal/subscriptions" title="Add a subscription" text="Track what you pay and when it is due" />
+      ) : (
+        <>
+          {own.length > 0 && (
+            <>
+              <div>
+                {usd != null ? (
+                  <p className="text-2xl font-bold tabular-nums"><Money amount={usd} currency="USD" /><span className="text-sm font-medium text-muted-foreground"> / month (USD)</span></p>
+                ) : (
+                  totals.map((t) => <p key={t.currency} className="text-xl font-bold tabular-nums"><Money amount={t.monthly} currency={t.currency} /><span className="text-sm font-medium text-muted-foreground"> / month</span></p>)
+                )}
+                <p className="text-xs text-muted-foreground">{own.length === 1 ? "1 active subscription" : `${own.length} active subscriptions`}{iptv.length > 0 ? " you pay for" : ""}</p>
+              </div>
+              <ul className="divide-y" data-testid={`${testId}-rows`}>
+                {next.map((s) => {
+                  const pill = duePill(daysUntil(s, today));
+                  return (
+                    <li key={s.id} className="flex min-h-[52px] items-center gap-2.5 py-1.5">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-semibold">{s.name}</span>
+                        <span className="block text-xs text-muted-foreground">{formatCurrency(myShare(s), s.currency)} {cycleLabel(s.cycle).toLowerCase()}</span>
+                        <RenewalBar s={s} today={today} />
+                        <span className="mt-0.5 block text-xs text-muted-foreground">Renews {formatDate(nextDue(s, today))}</span>
+                      </span>
+                      <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold", pill.cls)}>{pill.text}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+          {subs !== null && own.length === 0 && <p className="text-sm text-muted-foreground">No subscriptions of your own yet.</p>}
+          <ProviderGroup rows={iptv} today={today} />
+        </>
+      )}
+    </SectionCard>
   );
 }
 
@@ -148,6 +161,19 @@ export default function PersonalHome({ rows, projects, today, docs, docTotal, ca
   const { perms, loaded } = useAccess();
   const [subs, setSubs] = useState<Sub[] | null>(null);
   const wantSubs = loaded && perms.has("subscriptions");
+  // IPTV the person's provider assigned to their email: shown as its own group in the Subscriptions card
+  const [iptv, setIptv] = useState<IptvRow[]>([]);
+  const wantIptv = loaded && perms.has("iptv.mine");
+  useEffect(() => {
+    if (!wantIptv) { setIptv([]); return; }
+    let alive = true;
+    createClient().rpc("my_iptv_subscriptions").then(({ data, error }) => {
+      if (!alive) return;
+      const views = !error && Array.isArray(data) ? data.map(cleanCustomerView).filter((v): v is CustomerView => !!v) : [];
+      setIptv(views.flatMap((v) => v.subscriptions.map((sub) => ({ sub, owner: v.owner_name, contact: v.owner_contact }))));
+    });
+    return () => { alive = false; };
+  }, [wantIptv]);
 
   useEffect(() => {
     if (!wantSubs) return;
@@ -173,9 +199,8 @@ export default function PersonalHome({ rows, projects, today, docs, docTotal, ca
         </div>
         <div className="min-w-0 space-y-4">
           <RemindersCard />
-          <SubscriptionsCard subs={subs} today={today} testId="subs-card" />
+          <SubscriptionsCard subs={subs} iptv={iptv} today={today} testId="subs-card" />
           {canDocuments && <DocumentTiles tiles={docs} total={docTotal} idPrefix="personal-docs" />}
-          <MyIptv />
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
-import { breakdown, contactUrl, daysLabel, daysLeft, frequencyLabel, urgencyOf, type CustomerView, type SubView } from "@/lib/iptv";
+import { DeviceDetails } from "@/components/iptv/DeviceDetails";
+import { breakdown, clientRenewalMessage, contactUrl, daysLabel, daysLeft, frequencyLabel, urgencyOf, type CustomerView, type SubView } from "@/lib/iptv";
 import { cn } from "@/lib/utils";
 
 const card: Record<string, string> = { expired: "bg-red-900", now: "bg-primary", soon: "bg-primary", ok: "bg-primary" };
@@ -11,7 +12,7 @@ function SubCard({ sub, today, owner, contact, many }: { sub: SubView; today: st
   const b = breakdown(sub.expire_date, today);
   const total = Math.max(1, daysLeft(sub.expire_date, sub.date_subscribed || sub.expire_date));
   const pct = Math.max(2, Math.min(100, Math.round((Math.max(0, days) / total) * 100)));
-  const reach = contactUrl(contact, `Hi ${owner}, I would like to renew my ${nameOf(sub)} TV subscription.`);
+  const reach = contactUrl(contact, clientRenewalMessage(owner, nameOf(sub)));
   return (
     <section className={cn("space-y-2.5 rounded-2xl p-5 text-primary-foreground", card[u])}>
       <p className="flex justify-between gap-3 text-sm"><span className="font-semibold">{many ? nameOf(sub) : "Time left"}</span><span className="opacity-85">{b.expired ? "Ended" : "Ends"} {sub.expire_date}</span></p>
@@ -39,7 +40,12 @@ export function ClientSubscription({ view, today }: { view: CustomerView; today:
       <p className="text-sm text-muted-foreground">
         {view.first_name ? `Hi ${view.first_name}, ` : ""}you have {view.subscriptions.length} subscription{many ? "s" : ""}.{ending ? ` ${ending} ${ending === 1 ? "needs" : "need"} renewing.` : ""}
       </p>
-      {view.subscriptions.map((s, i) => <SubCard key={i} sub={s} today={today} owner={view.owner_name} contact={view.owner_contact} many={many} />)}
+      {view.subscriptions.map((s, i) => (
+        <div key={i} className="space-y-2">
+          <SubCard sub={s} today={today} owner={view.owner_name} contact={view.owner_contact} many={many} />
+          {(s.mac || s.portal) && <div className="rounded-xl border bg-card px-4 py-3"><DeviceDetails sub={s} /></div>}
+        </div>
+      ))}
       <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">History</h2>
       <div className="divide-y rounded-xl border bg-card px-4">
         {history.map((h, i) => (

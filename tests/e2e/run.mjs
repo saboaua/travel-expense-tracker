@@ -6804,6 +6804,11 @@ try {
 
     // Kill switch: every client view stops at once
     await page.goto(`${BASE}/admin/iptv`);
+    // the company name clients see as "From <company>"
+    await page.getByTestId("iptv-company").fill("Aruba TV Plus");
+    await page.getByTestId("iptv-company").blur();
+    await page.waitForTimeout(500);
+    assert(fake.table("app_settings")[0]?.iptv_company === "Aruba TV Plus", "the company name is saved");
     await page.getByRole("switch", { name: "Client links and client logins" }).click();
     await page.waitForTimeout(500);
     await visitor.page.reload();
@@ -6838,11 +6843,13 @@ try {
     await admin2.ctx.close();
 
     const { ctx, page } = await newPage();
+    fake.table("iptv_clients")[0].portal = "http://portal.example.com/c/"; // set by the admin
     await signIn(page, "maria@example.com", "Maria-Pass-123");
     await page.waitForURL((u) => u.pathname === "/my-subscription");
     await page.getByText("Hi Maria, you have").waitFor();
     const text = await page.locator("body").innerText();
-    for (const secret of ["00:1A:79", "48213", "A-20418", "J17454B8498X"]) assert(!text.includes(secret), `the client page hides ${secret}`);
+    for (const secret of ["48213", "A-20418", "J17454B8498X"]) assert(!text.includes(secret), `the client page hides ${secret}`);
+    assert(text.includes("00:1A:79:4C:2E:91") && text.includes("http://portal.example.com/c/"), "the signed-in client sees the MAC and portal of their box");
     for (const path of ["/", "/trips", "/personal/subscriptions", "/admin/iptv", "/admin/settings"]) {
       await page.goto(`${BASE}${path}`);
       await page.waitForURL((u) => u.pathname === "/my-subscription");
@@ -6864,41 +6871,52 @@ try {
     }
   });
 
-  await test("personal: My IPTV subscription only shows for a person an admin has assigned a subscription to", async () => {
+  await test("home: IPTV from the provider is a group in the Subscriptions card (not a card of its own), opens a popup with the MAC and portal, and shows the company name", async () => {
     // Maria was linked to an IPTV client in the test above; Sam has an account but no subscription. Both get a role that has the option.
-    fake.table("roles").push({ id: "member-iptv-role", key: "member-iptv", label: "Member", description: "Has My IPTV", permissions: ["personal", "iptv.mine"], known_features: [...FEATURES, "iptv.mine"], is_system: false, created_at: new Date().toISOString() });
+    fake.table("roles").push({ id: "member-iptv-role", key: "member-iptv", label: "Member", description: "Has My IPTV", permissions: ["personal", "personal.dashboard", "subscriptions", "iptv.mine"], known_features: [...FEATURES, "iptv.mine"], is_system: false, created_at: new Date().toISOString() });
     const profile = (name) => fake.table("profiles").find((p) => p.full_name === name);
     const before = { maria: profile("Maria Lopez").role, sam: profile("Sam Assistant").role };
     profile("Maria Lopez").role = "member-iptv";
     profile("Sam Assistant").role = "member-iptv";
     try {
-      for (const [email, pw, shown] of [["maria@example.com", "Maria-Pass-123", true], ["sam@example.com", "Sam-Pass-12345", false]]) {
-        const x = await newPage();
-        await signIn(x.page, email, pw);
-        await x.page.waitForURL((u) => u.pathname === "/");
-        await x.page.goto(`${BASE}/personal`);
-        await x.page.getByRole("heading", { name: "Personal", level: 1 }).waitFor();
-        await x.page.getByRole("link", { name: /Groceries|Projects/ }).first().waitFor();
-        if (shown) await x.page.getByRole("link", { name: /My IPTV subscription/ }).waitFor();
-        else {
-          await x.page.waitForTimeout(1500);
-          assert((await x.page.getByRole("link", { name: /My IPTV subscription/ }).count()) === 0, `${email} has no IPTV subscription, so the tile stays hidden`);
-        }
-        await x.ctx.close();
-      }
-      // An admin who is assigned a subscription on their own email sees the tile too
-      const id = fake.table("iptv_customers")[0].id;
-      const a2 = await newPage();
-      await signIn(a2.page, "admin@example.com", "Admin-Pass-123");
-      await a2.page.waitForURL((u) => u.pathname === "/");
-      await a2.page.goto(`${BASE}/admin/iptv/${id}`);
-      await a2.page.getByRole("button", { name: "Unlink", exact: true }).click(); // Maria is linked to this client from the test above
-      await a2.page.getByLabel("Client email").fill("admin@example.com");
-      await a2.page.getByRole("button", { name: "Link existing account" }).click();
-      await a2.page.getByText(/Linked\./).waitFor();
-      await a2.page.goto(`${BASE}/personal`);
-      await a2.page.getByRole("link", { name: /My IPTV subscription/ }).waitFor();
-      await a2.ctx.close();
+      assert(fake.table("iptv_customers").length > 0, "this test needs the iptv tests before it: run with E2E_ONLY=\"iptv|IPTV from the provider\"");
+      const x = await newPage();
+      await signIn(x.page, "maria@example.com", "Maria-Pass-123");
+      await x.page.waitForURL((u) => u.pathname === "/");
+      const card = x.page.getByTestId("subs-card");
+      await card.waitFor();
+      assert((await x.page.getByRole("link", { name: /My IPTV subscription/ }).count()) === 0, "there is no card of its own for IPTV");
+      await x.page.getByTestId("iptv-group").waitFor();
+      assert((await x.page.getByTestId("iptv-group-label").innerText()).trim() === "From Aruba TV Plus", "the group says who it is from: " + (await x.page.getByTestId("iptv-group-label").innerText()));
+      assert((await x.page.getByTestId("iptv-row").count()) === 2, "both subscriptions are rows");
+      await x.page.getByTestId("iptv-row").first().click();
+      await x.page.getByTestId("iptv-sheet").waitFor();
+      assert(/Provided by Aruba TV Plus/.test(await x.page.getByTestId("iptv-sheet-from").innerText()), "the popup says it is provided by the company");
+      assert((await x.page.getByTestId("iptv-mac").innerText()).trim() === "00:1A:79:4C:2E:91", "the popup shows the MAC of the box");
+      assert(/portal\.example\.com/.test(await x.page.getByTestId("iptv-portal").innerText()), "the popup shows the portal");
+      const sheet = await x.page.getByTestId("iptv-sheet").innerText();
+      for (const secret of ["48213", "A-20418", "J17454B8498X"]) assert(!sheet.includes(secret), `the popup hides ${secret}`);
+      assert(/not one of your own subscriptions/.test(sheet), "the popup says it is not their own subscription");
+      await x.page.keyboard.press("Escape");
+      await x.page.getByTestId("iptv-sheet").waitFor({ state: "detached" });
+
+      // no company name: "From your provider"
+      const settings = fake.table("app_settings")[0];
+      const kept = settings.iptv_company;
+      settings.iptv_company = null;
+      await x.page.reload();
+      await x.page.getByTestId("iptv-group-label").waitFor();
+      assert((await x.page.getByTestId("iptv-group-label").innerText()).trim() === "From your provider", "without a company name it says From your provider");
+      settings.iptv_company = kept;
+      await x.ctx.close();
+
+      const sam = await newPage();
+      await signIn(sam.page, "sam@example.com", "Sam-Pass-12345");
+      await sam.page.waitForURL((u) => u.pathname === "/");
+      await sam.page.getByTestId("subs-card").waitFor();
+      await sam.page.waitForTimeout(1500);
+      assert((await sam.page.getByTestId("iptv-group").count()) === 0, "a person with no IPTV assigned sees no provider group");
+      await sam.ctx.close();
     } finally {
       profile("Maria Lopez").role = before.maria;
       profile("Sam Assistant").role = before.sam;

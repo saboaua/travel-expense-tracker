@@ -1,6 +1,6 @@
 import {
   addMonths, breakdown, breakdownText, computeExpiry, renewedExpiry, urgencyOf, groupClients, dueForReminder, renewalMessage, contactUrl,
-  normalizeMac, cleanUrl, validateSubscription, validateCustomer, blankSubscription, cleanCustomerView, daysLabel, isDay,
+  normalizeMac, cleanUrl, validateSubscription, validateCustomer, blankSubscription, cleanCustomerView, daysLabel, isDay, providerLabel, clientRenewalMessage,
 } from "../src/lib/iptv";
 
 let fail = 0;
@@ -71,9 +71,22 @@ const raw = { first_name: "Carlos", owner_name: "Patrick", mac: "00:11", subscri
 ] };
 const cv = cleanCustomerView(raw)!;
 eq("view top-level fields", Object.keys(cv).sort(), ["first_name", "owner_contact", "owner_name", "subscriptions"]);
-eq("view sub fields", Object.keys(cv.subscriptions[0]).sort(), ["date_subscribed", "expire_date", "frequency", "history", "model", "plan"]);
+eq("view sub fields", Object.keys(cv.subscriptions[0]).sort(), ["date_subscribed", "expire_date", "frequency", "history", "mac", "model", "plan", "portal"]);
 eq("view sorted soonest first, junk dropped", cv.subscriptions.map((x) => x.plan), ["Premium", "Basic"]);
 eq("view history whitelist", Object.keys(cv.subscriptions[1].history[0]).sort(), ["expires_after", "frequency", "renewed_on"]);
 eq("view bad", cleanCustomerView({ subscriptions: [{ plan: "x", expire_date: "nope" }] }), null);
+const withBox = cleanCustomerView({ first_name: "M", owner_name: "Aruba TV Plus", subscriptions: [
+  { plan: "Basic", expire_date: "2027-01-10", mac: "00:1A:79:4C:2E:91", portal: "http://portal.example.com/c/", history: [] },
+  { plan: "Plus", expire_date: "2027-02-10", mac: 5, portal: "javascript:alert(1)", history: [] },
+  { plan: "Old", expire_date: "2027-03-10", history: [] },
+] });
+eq("box: mac and portal kept", [withBox?.subscriptions[0].mac, withBox?.subscriptions[0].portal], ["00:1A:79:4C:2E:91", "http://portal.example.com/c/"]);
+eq("box: junk mac and unsafe portal dropped", [withBox?.subscriptions[1].mac, withBox?.subscriptions[1].portal], [null, null]);
+eq("box: missing fields are null", [withBox?.subscriptions[2].mac, withBox?.subscriptions[2].portal], [null, null]);
+eq("label with company", providerLabel("Aruba TV Plus"), "From Aruba TV Plus");
+eq("label without company", providerLabel(""), "From your provider");
+eq("label default owner", providerLabel("your provider"), "From your provider");
+eq("renew message with company", clientRenewalMessage("Aruba TV Plus", "Basic"), "Hi Aruba TV Plus, I would like to renew my Basic TV subscription.");
+eq("renew message without company", clientRenewalMessage("your provider", "Basic"), "Hi, I would like to renew my Basic TV subscription.");
 console.log(fail ? `${fail} FAILED` : "iptv: all checks passed");
 process.exit(fail ? 1 : 0);

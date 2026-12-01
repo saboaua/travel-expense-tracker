@@ -196,6 +196,8 @@ export function validateSubscription(i: SubscriptionInput): { ok: true; value: S
 
 export type SubView = {
   plan: string; model: string | null; frequency: string; date_subscribed: string; expire_date: string;
+  /** the box's MAC and the portal: only in what a signed-in client gets, never on the public share link */
+  mac: string | null; portal: string | null;
   history: { renewed_on: string; frequency: string; expires_after: string }[];
 };
 export type CustomerView = { first_name: string; owner_name: string; owner_contact: string | null; subscriptions: SubView[] };
@@ -211,6 +213,8 @@ function cleanSub(raw: unknown): SubView | null {
     frequency: typeof r.frequency === "string" ? r.frequency : "",
     date_subscribed: isDay(r.date_subscribed) ? r.date_subscribed : "",
     expire_date: r.expire_date,
+    mac: typeof r.mac === "string" && r.mac ? r.mac : null,
+    portal: typeof r.portal === "string" && /^https?:\/\//i.test(r.portal) ? r.portal : null,
     history: hist
       .filter((h): h is Record<string, unknown> => !!h && typeof h === "object" && isDay((h as Record<string, unknown>).renewed_on))
       .map((h) => ({ renewed_on: h.renewed_on as string, frequency: String(h.frequency ?? ""), expires_after: isDay(h.expires_after) ? (h.expires_after as string) : "" })),
@@ -227,4 +231,13 @@ export function cleanCustomerView(raw: unknown): CustomerView | null {
     owner_contact: typeof r.owner_contact === "string" && r.owner_contact ? r.owner_contact : null,
     subscriptions: subs.sort((a, b) => a.expire_date.localeCompare(b.expire_date)),
   };
+}
+
+/** "From Aruba TV Plus", or "From your provider" when the admin set no company name. */
+export const providerLabel = (ownerName: string) => `From ${ownerName || "your provider"}`;
+
+/** The renewal message a client sends: "Hi Aruba TV Plus, ..." or just "Hi, ..." when there is no company name. */
+export function clientRenewalMessage(ownerName: string, plan: string): string {
+  const to = !ownerName || ownerName === "your provider" ? "Hi," : `Hi ${ownerName},`;
+  return `${to} I would like to renew my ${plan} TV subscription.`;
 }
