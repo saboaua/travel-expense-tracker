@@ -6,7 +6,7 @@ import { flushHeldPushes, sendPush } from "@/lib/push";
 import { budgetAlerts, monthlyRecaps, gamblingAlerts, paymentDayAlerts, yearlyBillAlerts, utilityReminders, documentsExpiring, flightsTomorrow, tripStartingSoon, tripsEnded, checklistReminders, entryCardReminders } from "@/lib/push-reminders";
 import { SUBSCRIPTION_COLS } from "@/lib/columns";
 import { dueForReminder as dueSubs, nextDue, type Sub } from "@/lib/subscriptions";
-import { dueForReminder as dueClients } from "@/lib/iptv";
+import { dueForReminder as dueClients, dueNotices, noticeKey, NOTICE_STEPS } from "@/lib/iptv";
 import { priceDropAlerts } from "@/lib/price-watch-check";
 import { sendReminderAlerts } from "@/lib/reminder-alerts";
 import { daysBetween, todayISO } from "@/lib/utils";
@@ -61,6 +61,30 @@ export async function GET(req: Request) {
       for (const c of dueC) await db.from("iptv_clients").update({ reminded_for: c.expire_date }).eq("id", c.id);
       clients = dueC.length;
     }
+    // 5 days, 2 days and the day it ends: every admin, and the client when the subscription is linked to an account. Own query so a missing column cannot stop the 15-day reminder above.
+    let notices = 0;
+    const steps = await db.from("iptv_clients").select("id, customer_id, plan, model, expire_date, reminded_steps").limit(5000);
+    if (steps.error && !/does not exist|schema cache/i.test(steps.error.message)) console.error("[cron] iptv steps", steps.error.message);
+    const dueN = steps.error ? [] : dueNotices(((steps.data ?? []) as { id: string; customer_id: string | null; plan: string; model: string | null; expire_date: string; reminded_steps: string[] | null }[]), today);
+    if (dueN.length) {
+      const { data: admins } = await db.from("profiles").select("id").eq("role", "admin");
+      const { data: cust } = await db.from("iptv_customers").select("id, client_user_id").not("client_user_id", "is", null);
+      const userOf = new Map((cust ?? []).map((c) => [c.id as string, c.client_user_id as string]));
+      const { data: st } = await db.from("app_settings").select("iptv_company").limit(1).maybeSingle();
+      const company = typeof st?.iptv_company === "string" && st.iptv_company.trim() ? st.iptv_company.trim() : "";
+      for (const step of NOTICE_STEPS) {
+        const group = dueN.filter((n) => n.step === step);
+        if (!group.length) continue;
+        const soonest = [...group].sort((a, b) => a.item.expire_date.localeCompare(b.item.expire_date))[0];
+        for (const a of admins ?? []) await sendPush(a.id as string, "iptv", "iptv", { count: group.length, date: soonest.item.expire_date, days: Math.max(0, soonest.days) }, { today });
+        for (const n of group) {
+          const uid = n.item.customer_id ? userOf.get(n.item.customer_id) : undefined;
+          if (uid) await sendPush(uid, "iptvClient", "iptvMine", { item: [n.item.plan, n.item.model].filter(Boolean).join(" · "), by: company, days: Math.max(0, n.days), date: n.item.expire_date }, { today });
+        }
+      }
+      for (const n of dueN) await db.from("iptv_clients").update({ reminded_steps: [...(n.item.reminded_steps ?? []).filter((k) => k.startsWith(`${n.item.expire_date}:`)), noticeKey(n.item.expire_date, n.step)] }).eq("id", n.item.id);
+      notices = dueN.length;
+    }
     // Alerts held in quiet hours go out now, once the quiet time is over
     const held = await flushHeldPushes(new Date(), today);
     // Trips starting in 3 days or tomorrow, flights tomorrow, trips that just ended, documents about to expire
@@ -72,7 +96,7 @@ export async function GET(req: Request) {
     const documents = await documentsExpiring(db, today);
     // Reminder keys older than half a year are not needed any more
     await db.from("push_sent_log").delete().lt("sent_at", new Date(Date.now() - 180 * 86400_000).toISOString());
-    return NextResponse.json({ ok: true, people, clients, travellers, flights, ended, checklists, entryCards, documents, utilities, budgets, recaps, priceDrops, gambling, yearly, payments, held });
+    return NextResponse.json({ ok: true, people, clients, notices, travellers, flights, ended, checklists, entryCards, documents, utilities, budgets, recaps, priceDrops, gambling, yearly, payments, held });
   } catch (e) {
     console.error("[cron] reminders", e instanceof Error ? e.message : e);
     await notifyJobFailure(db, "Subscription and IPTV reminders");

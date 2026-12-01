@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { cleanCustomerView, type CustomerView } from "@/lib/iptv";
 import { todayISO } from "@/lib/utils";
+import { ReminderSwitch } from "@/components/iptv/ReminderSwitch";
 import { ClientSubscription } from "@/components/iptv/ClientSubscription";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
@@ -26,6 +27,7 @@ export default function MySubscriptionPage() {
       {!views && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
       {views && views.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">There is no subscription on this account right now. Contact your provider if you expected one.</p>}
       {views?.map((v, i) => <ClientSubscription key={i} view={v} today={today} />)}
+      {views && views.length > 0 && <ReminderSwitch />}
     </div>
   );
 }

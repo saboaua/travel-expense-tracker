@@ -6850,6 +6850,8 @@ try {
     const text = await page.locator("body").innerText();
     for (const secret of ["48213", "A-20418", "J17454B8498X"]) assert(!text.includes(secret), `the client page hides ${secret}`);
     assert(text.includes("00:1A:79:4C:2E:91") && text.includes("http://portal.example.com/c/"), "the signed-in client sees the MAC and portal of their box");
+    await page.getByTestId("iptv-reminders").waitFor();
+    assert(/5 days and 2 days before, and on the day it ends/.test(await page.getByTestId("iptv-reminders").innerText()) || /Home Screen|cannot show/.test(await page.getByTestId("iptv-reminders").innerText()), "the client page offers reminders");
     for (const path of ["/", "/trips", "/personal/subscriptions", "/admin/iptv", "/admin/settings"]) {
       await page.goto(`${BASE}${path}`);
       await page.waitForURL((u) => u.pathname === "/my-subscription");

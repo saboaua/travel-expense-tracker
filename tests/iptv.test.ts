@@ -1,7 +1,8 @@
 import {
   addMonths, breakdown, breakdownText, computeExpiry, renewedExpiry, urgencyOf, groupClients, dueForReminder, renewalMessage, contactUrl,
-  normalizeMac, cleanUrl, validateSubscription, validateCustomer, blankSubscription, cleanCustomerView, daysLabel, isDay, providerLabel, clientRenewalMessage,
+  normalizeMac, cleanUrl, validateSubscription, validateCustomer, blankSubscription, cleanCustomerView, daysLabel, isDay, providerLabel, clientRenewalMessage, noticeStep, noticeKey, dueNotices,
 } from "../src/lib/iptv";
+import { pushMessage } from "../src/lib/push-text";
 
 let fail = 0;
 const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
@@ -88,5 +89,27 @@ eq("label without company", providerLabel(""), "From your provider");
 eq("label default owner", providerLabel("your provider"), "From your provider");
 eq("renew message with company", clientRenewalMessage("Aruba TV Plus", "Basic"), "Hi Aruba TV Plus, I would like to renew my Basic TV subscription.");
 eq("renew message without company", clientRenewalMessage("your provider", "Basic"), "Hi, I would like to renew my Basic TV subscription.");
+eq("steps: far away", noticeStep(6), null);
+eq("steps: 5 to 3 days", [noticeStep(5), noticeStep(4), noticeStep(3)], [5, 5, 5]);
+eq("steps: 2 and 1 days", [noticeStep(2), noticeStep(1)], [2, 2]);
+eq("steps: the day, or a missed run", [noticeStep(0), noticeStep(-1)], [0, 0]);
+eq("steps: long ended is not reminded", noticeStep(-2), null);
+const nt = [
+  { id: "a", expire_date: "2026-12-06" }, // 5 days
+  { id: "b", expire_date: "2026-12-03", reminded_steps: ["2026-12-03:2"] }, // 2 days, already sent
+  { id: "c", expire_date: "2026-12-01", reminded_steps: ["2026-11-01:0"] }, // today, only an older date was sent
+  { id: "d", expire_date: "2026-12-20" },
+  { id: "e", expire_date: "2026-11-20" },
+];
+eq("notices due", dueNotices(nt, "2026-12-01").map((n) => `${n.item.id}:${n.step}:${n.days}`), ["a:5:5", "c:0:0"]);
+eq("notice key", noticeKey("2026-12-06", 5), "2026-12-06:5");
+const pm = (k: "iptv" | "iptvClient", d: Parameters<typeof pushMessage>[1], det: "details" | "private" = "details") => pushMessage(k, d, det, "2026-12-01").body;
+eq("admin text 5 days", pm("iptv", { count: 2, days: 5, date: "2026-12-06" }), "2 IPTV clients end in 5 days. First: Dec 6.");
+eq("admin text 1 client 2 days", pm("iptv", { count: 1, days: 2, date: "2026-12-03" }), "1 IPTV client ends in 2 days.");
+eq("admin text today", pm("iptv", { count: 1, days: 0, date: "2026-12-01" }), "1 IPTV client ends today.");
+eq("admin text 15 days unchanged", pm("iptv", { count: 3, date: "2026-12-10" }), "3 IPTV clients expire within 15 days. First: Dec 10.");
+eq("client text company", pm("iptvClient", { item: "Basic", by: "Aruba TV Plus", days: 5, date: "2026-12-06" }), "Your Basic TV subscription ends in 5 days (Dec 6). Message Aruba TV Plus to renew.");
+eq("client text no company, today", pm("iptvClient", { item: "Basic", by: "", days: 0, date: "2026-12-01" }), "Your Basic TV subscription ends today (Dec 1). Message your provider to renew.");
+eq("client text private", pm("iptvClient", { item: "Basic", days: 2 }, "private"), "Your TV subscription is about to end.");
 console.log(fail ? `${fail} FAILED` : "iptv: all checks passed");
 process.exit(fail ? 1 : 0);

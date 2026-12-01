@@ -100,6 +100,29 @@ export function dueForReminder<T extends ClientLike & { reminded_for?: string | 
   return list.filter((c) => daysLeft(c.expire_date, today) <= REMINDER_DAYS && c.reminded_for !== c.expire_date);
 }
 
+/** Later reminders: the admin and a linked client are told 5 days, 2 days and on the day a subscription ends. */
+export const NOTICE_STEPS = [5, 2, 0] as const;
+export type NoticeStep = (typeof NOTICE_STEPS)[number];
+/** Which step a number of days left belongs to: 3-5 days is the 5-day step, 1-2 days the 2-day step, today (or yesterday, if a run was missed) the end step. Older endings are not reminded. */
+export function noticeStep(days: number): NoticeStep | null {
+  if (days >= 3 && days <= 5) return 5;
+  if (days >= 1 && days <= 2) return 2;
+  if (days >= -1 && days <= 0) return 0;
+  return null;
+}
+export const noticeKey = (expire: string, step: NoticeStep) => `${expire}:${step}`;
+/** Subscriptions whose step has not been reminded yet for their current expiry date. */
+export function dueNotices<T extends ClientLike & { reminded_steps?: string[] | null }>(list: T[], today: string): { item: T; step: NoticeStep; days: number }[] {
+  const out: { item: T; step: NoticeStep; days: number }[] = [];
+  for (const item of list) {
+    const days = daysLeft(item.expire_date, today);
+    const step = noticeStep(days);
+    if (step === null || (item.reminded_steps ?? []).includes(noticeKey(item.expire_date, step))) continue;
+    out.push({ item, step, days });
+  }
+  return out;
+}
+
 /* ---------------- the message to a client ---------------- */
 
 export type EndingSub = { plan: string; model?: string | null; expire_date: string };

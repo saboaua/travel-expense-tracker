@@ -33,7 +33,7 @@ function testFailure(httpStatus: number | undefined, d: { reason?: string; statu
 }
 
 export function NotificationsCard() {
-  const { role } = useAccess();
+  const { role, perms } = useAccess();
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [on, setOn] = useState(false);
   const [state, setState] = useState<PushState | null>(null);
@@ -129,10 +129,13 @@ export function NotificationsCard() {
       { key: "yearlyBills", title: "Yearly bills coming up", hint: "30 days and 7 days before car insurance or the license plate is due.", example: "\u201cLicense plate is due in 7 days (Jun 30).\u201d", isNew: true },
       { key: "paymentDay", title: "Monthly payment day", hint: "The day before a mortgage, loan, insurance or card payment. Off until you turn it on.", example: "\u201cHome mortgage is due tomorrow (Dec 1).\u201d", isNew: true },
     ] },
+    ...(perms.has("iptv.mine") ? [{ title: "TV subscription", rows: [
+      { key: "iptvMine" as const, title: "My TV subscription ending", hint: "5 days and 2 days before, and on the day it ends.", example: "\u201cYour Basic TV subscription ends in 5 days (Dec 6). Message your provider to renew.\u201d", isNew: true },
+    ] }] : []),
     ...(role === "admin" ? [{ title: "Admin only", rows: [
       { key: "support" as const, title: "Support requests", hint: "A message from the contact form." },
       { key: "accountRequests" as const, title: "Account requests", hint: "Someone asks for an account on the sign-in page. Shows who recommended them.", example: "\u201cAccount request from Maria. Recommended by Carlos.\u201d", isNew: true },
-      { key: "iptv" as const, title: "IPTV clients expiring", hint: "Within 15 days.", example: "\u201c3 IPTV clients expire within 15 days. First: Nov 20.\u201d" },
+      { key: "iptv" as const, title: "IPTV clients expiring", hint: "15 days, 5 days and 2 days before, and on the day it ends.", example: "\u201c2 IPTV clients end in 5 days.\u201d" },
     ] }] : []),
   ];
   const status = !support ? "" : support === "ok" ? (state === "repair" ? "Needs repair" : state === "restore" ? "Off on this device. You had alerts on before" : state === "blocked" ? "Blocked in your phone's settings" : on ? "On for this device" : "Off") : support === "needs-install" ? "Add to Home Screen first" : "Not available here";

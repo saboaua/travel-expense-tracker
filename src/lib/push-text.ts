@@ -13,6 +13,7 @@ export const PUSH_TEXT = {
   view: { title: "Lifolio", body: "A partner opened something you shared." },
   subscription: { title: "Lifolio", body: "A subscription payment is coming up." },
   iptv: { title: "Lifolio", body: "Some IPTV clients are about to expire." },
+  iptvClient: { title: "Lifolio", body: "Your TV subscription is about to end." },
   trip: { title: "Lifolio", body: "A trip is coming up. Open the app to check your plans." },
   flight: { title: "Lifolio", body: "A flight on your trip changed. Open the app to check it." },
   flightTomorrow: { title: "Lifolio", body: "You have a flight tomorrow. Open the app to check it." },
@@ -95,7 +96,15 @@ function detailed(kind: PushKind, d: PushData, today?: string): string | null {
     case "iptv": {
       const n = d.count ?? 0;
       if (n < 1) return null;
+      if (d.days != null) return `${n} IPTV client${n === 1 ? "" : "s"} ${d.days <= 0 ? `end${n === 1 ? "s" : ""} today` : `end${n === 1 ? "s" : ""} in ${d.days} day${d.days === 1 ? "" : "s"}`}.${d.date && n > 1 ? ` First: ${shortDate(d.date, today)}.` : ""}`;
       return `${n} IPTV client${n === 1 ? "" : "s"} expire${n === 1 ? "s" : ""} within 15 days.${d.date ? ` First: ${shortDate(d.date, today)}.` : ""}`;
+    }
+    case "iptvClient": {
+      const plan = clean(d.item, 40);
+      if (!plan || d.days == null) return null;
+      const who = clean(d.by, 60) || "your provider";
+      const when = d.days <= 0 ? "ends today" : `ends in ${d.days} day${d.days === 1 ? "" : "s"}`;
+      return `Your ${plan} TV subscription ${when}${d.date ? ` (${shortDate(d.date, today)})` : ""}. Message ${who} to renew.`;
     }
     case "trip": {
       const name = clean(d.trip, 60);
