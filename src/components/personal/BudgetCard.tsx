@@ -197,6 +197,7 @@ export function BudgetCard() {
           <button type="button" onClick={() => setBack(back + 1)} aria-label={`Next ${rule?.mode === "payday" ? "period" : "month"}`} data-testid="budget-next" className="flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">No budget was set for {periodName(period)}.</p>
+        <Link href={`/personal/budget?month=${period.month}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary" data-testid="budget-set-past-link"><Settings className="h-4 w-4" aria-hidden="true" /> Set the {periodName(period)} budget</Link>
       </Card>
     );
   }
@@ -238,7 +239,7 @@ export function BudgetCard() {
       {soon && <p className="mt-1 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-snug text-amber-900 dark:bg-amber-950 dark:text-amber-100" data-testid="budget-fixed-due-note">{soon}</p>}
       {view.uncounted > 0 && <p className="mb-1 text-xs text-muted-foreground" data-testid="budget-uncounted">{view.uncounted} {view.uncounted === 1 ? "entry is" : "entries are"} in another currency and not counted here.</p>}
       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
-        <Link href="/personal/budget" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary" data-testid="budget-set-link"><Settings className="h-4 w-4" aria-hidden="true" /> Set or change budget</Link>
+        <Link href={back < 0 ? `/personal/budget?month=${period.month}` : "/personal/budget"} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary" data-testid="budget-set-link"><Settings className="h-4 w-4" aria-hidden="true" /> {back < 0 ? `Change the ${name} budget` : "Set or change budget"}</Link>
         <Link href="/personal/fixed" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary" data-testid="budget-fixed-link">Fixed costs <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
         <Link href="/personal/recap" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary" data-testid="budget-recap-link">Last month&apos;s recap <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
       </div>

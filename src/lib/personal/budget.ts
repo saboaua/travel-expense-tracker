@@ -7,7 +7,7 @@
 import { convert, round2, type BudgetCurrency } from "@/lib/personal/money";
 import { HOUSE_CATEGORY } from "@/lib/personal/quick-spend";
 import { totalsByCategory, type FixedCategory, type FixedLine } from "@/lib/personal/fixed-costs";
-import { daysBetween, type Period } from "@/lib/personal/budget-period";
+import { daysBetween, shiftMonth, type Period } from "@/lib/personal/budget-period";
 
 export const BUDGET_AREAS = [
   { key: "groceries", label: "Groceries" },
@@ -105,6 +105,20 @@ export function spentByTypeId(inp: MonthInputs, currency: BudgetCurrency): Recor
 /** Utility bills still unpaid, in the budget's currency: not part of what you spent until you pay them. */
 export function utilitiesDueAmount(inp: MonthInputs, currency: BudgetCurrency): number {
   return round2((inp.utilitiesDue ?? []).reduce((t, u) => t + (convert(Number(u.amount_usd) || 0, "USD", currency) ?? 0), 0));
+}
+
+/**
+ * When the "every month" budget is changed, the months before the current one must keep the old numbers. Their own rows are saved
+ * from the month the old budget was created up to (not including) the current month, skipping months that already have one.
+ * Without a creation date it is just the month before. At most 24 months.
+ */
+export function monthsToFreeze(createdAt: string | null | undefined, currentMonth: string, rows: BudgetSetting[]): string[] {
+  const first = /^\d{4}-\d{2}/.test(createdAt ?? "") ? `${(createdAt as string).slice(0, 7)}-01` : shiftMonth(currentMonth, -1);
+  const out: string[] = [];
+  for (let m = first < shiftMonth(currentMonth, -24) ? shiftMonth(currentMonth, -24) : first; m < currentMonth; m = shiftMonth(m, 1)) {
+    if (!rows.some((r) => r.month === m)) out.push(m);
+  }
+  return out;
 }
 
 /**

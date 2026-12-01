@@ -4269,6 +4269,7 @@ try {
       // choose payday 24, pays for the next month
       await page.goto(`${BASE}/personal/budget`);
       await page.getByTestId("period-payday").waitFor();
+      await page.locator("#bg-amount:not([disabled])").waitFor(); // the page has loaded and is ready for clicks
       assert((await page.getByTestId("period-summary").textContent()).includes("1st to the last day"), "the form starts on the calendar month");
       await page.getByTestId("period-payday").click();
       await page.getByTestId("period-day").fill("24");
@@ -6573,6 +6574,50 @@ try {
       await ctx.close();
       fake.table("quick_spend_categories").splice(0);
       const a = fake.table("personal_spends"); a.splice(0); a.push(...stash);
+    }
+  });
+
+  await test("budget history: changing the every-month budget keeps earlier months as they were, and an earlier month can be set from its card", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const stash = {};
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      for (const t of ["grocery_receipts", "personal_spends", "utility_bills", "personal_expenses", "personal_budgets", "personal_budget_period"]) { stash[t] = fake.table(t).splice(0); }
+      fake.table("personal_budgets").push({ id: "7e000000-0000-4000-8000-00000000e001", user_id: PAT, month: null, amount: 2000, currency: "AWG", limits: {}, alert_at_80: false, created_at: "2026-09-05T10:00:00Z" });
+      await ctx.clock.setFixedTime(new Date("2026-11-20T12:00:00-04:00"));
+
+      // in November the every-month budget gets a new amount
+      await page.goto(`${BASE}/personal/budget`);
+      await page.locator("#bg-amount").waitFor();
+      await page.locator("#bg-amount").fill("3000");
+      await page.getByTestId("budget-save").click();
+      await page.waitForURL((u) => u.pathname === "/");
+      const rows = fake.table("personal_budgets");
+      assert(rows.find((r) => r.month === "2026-10-01")?.amount === 2000 && rows.find((r) => r.month === "2026-09-01")?.amount === 2000 && !rows.find((r) => r.month === "2026-11-01"), "September and October keep 2,000: " + JSON.stringify(rows.map((r) => [r.month, r.amount])));
+      assert(rows.find((r) => r.month === null)?.amount === 3000, "every month is now 3,000");
+
+      await page.getByTestId("budget-card").waitFor();
+      await page.waitForFunction(() => /November budget/i.test(document.querySelector("[data-testid=budget-title]")?.textContent || ""));
+      assert(/3,000/.test(await page.getByTestId("budget-card").textContent()), "November shows the new budget");
+      await page.getByTestId("budget-prev").click();
+      await page.waitForFunction(() => /October budget/i.test(document.querySelector("[data-testid=budget-title]")?.textContent || ""));
+      assert(/2,000/.test(await page.getByTestId("budget-card").textContent()) && !/3,000/.test(await page.getByTestId("budget-card").textContent()), "October still shows its own 2,000: " + (await page.getByTestId("budget-card").textContent()).slice(0, 200));
+
+      // fix an earlier month from its card
+      await page.getByTestId("budget-set-link").click();
+      await page.getByTestId("budget-past-note").waitFor();
+      assert(/October only/.test(await page.getByTestId("budget-past-note").textContent()), "the form says it is for October only");
+      assert((await page.getByText("Applies to").count()) === 0, "no every-month choice for an earlier month");
+      await page.locator("#bg-amount").fill("2500");
+      await page.getByTestId("budget-save").click();
+      await page.waitForURL((u) => u.pathname === "/");
+      assert(fake.table("personal_budgets").find((r) => r.month === "2026-10-01")?.amount === 2500 && fake.table("personal_budgets").find((r) => r.month === null)?.amount === 3000, "only October changed");
+    } finally {
+      await ctx.close();
+      for (const t of Object.keys(stash)) { const a = fake.table(t); a.splice(0); a.push(...stash[t]); }
     }
   });
 

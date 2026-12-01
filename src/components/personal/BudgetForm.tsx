@@ -11,7 +11,7 @@ import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { BUDGET_AREAS, parseBudgetInput, pickBudget, type BudgetCurrency, type BudgetSetting } from "@/lib/personal/budget";
+import { BUDGET_AREAS, monthsToFreeze, parseBudgetInput, pickBudget, type BudgetCurrency, type BudgetSetting } from "@/lib/personal/budget";
 import { fetchBudgets, fetchPeriodRule } from "@/lib/personal/budget-data";
 import { CALENDAR, periodFor, ruleSummary, type PeriodRule } from "@/lib/personal/budget-period";
 import { AREA_STYLE } from "@/components/personal/BudgetCard";
@@ -38,6 +38,8 @@ export function BudgetForm() {
   const [pays, setPays] = useState<"same" | "next">("next");
   const [periodSaved, setPeriodSaved] = useState(false);
   const [periodMissing, setPeriodMissing] = useState(false);
+  /** opened from an earlier period's card: the budget of that month only (?month=YYYY-MM-01) */
+  const [past, setPast] = useState<string | null>(null);
   const dayNum = Math.round(Number(day));
   const dayOk = lastDay || (Number.isFinite(dayNum) && dayNum >= 1 && dayNum <= 28);
   const draftRule: PeriodRule = mode === "payday" && dayOk ? { mode: "payday", day: lastDay ? 0 : dayNum, pays } : CALENDAR;
@@ -71,14 +73,17 @@ export function BudgetForm() {
     Promise.all([fetchBudgets(sb), fetchPeriodRule(sb)]).then(([{ rows: r, missing }, pr]) => {
       if (!alive) return;
       if (missing) { setError(setupNeeded("The monthly budget", "migration_budget.sql")); setSetupMissing(true); }
-      const month = periodFor(pr.rule, today).month;
+      const current = periodFor(pr.rule, today).month;
+      const asked = new URLSearchParams(window.location.search).get("month") ?? "";
+      const month = /^\d{4}-\d{2}-01$/.test(asked) && asked < current ? asked : current;
+      if (month !== current) setPast(month);
       setThisMonth(month);
       setPeriodSaved(pr.saved);
       setPeriodMissing(pr.missing);
       if (pr.rule.mode === "payday") { setMode("payday"); setLastDay(pr.rule.day === 0); setDay(pr.rule.day === 0 ? "24" : String(pr.rule.day)); setPays(pr.rule.pays); }
       setRows(r);
       fill(pickBudget(r, month));
-      setOnlyThisMonth(!!r.find((x) => x.month === month));
+      setOnlyThisMonth(month !== current || !!r.find((x) => x.month === month));
       setLoaded(true);
     });
     return () => { alive = false; };
@@ -114,15 +119,24 @@ export function BudgetForm() {
     if (!session) { setBusy(false); return setError("Sign in again to save."); }
     // the period setting is saved with the budget (only when it changed or is not the calendar month)
     if (mode === "payday" && !dayOk) { setBusy(false); return setError("Type a payday between 1 and 28, or choose the last day of the month."); }
-    if (mode === "payday" || periodSaved) {
+    if (!past && (mode === "payday" || periodSaved)) {
       const pbody = { user_id: session.user.id, mode: draftRule.mode, start_day: draftRule.mode === "payday" ? draftRule.day : 1, pays_for: draftRule.mode === "payday" ? draftRule.pays : "next" };
       const { error: pe } = await supabase.from("personal_budget_period").upsert(pbody, { onConflict: "user_id" });
       if (pe) { setBusy(false); return setError(/relation|schema cache|does not exist/i.test(pe.message) ? setupNeeded("The budget period", "migration_budget_period.sql") : "Could not save the budget period. Check your connection."); }
     }
     // a budget "only for this month" belongs to the month the period is named after
-    const month = onlyThisMonth ? periodFor(draftRule, today).month : null;
+    const month = past ?? (onlyThisMonth ? periodFor(draftRule, today).month : null);
     const existing = rows.find((x) => (x.month ?? null) === month);
     const body = { user_id: session.user.id, month, amount: value, currency, limits: out, alert_at_80: alertOn };
+    // changing the "every month" budget must not rewrite the months already gone: they keep the old numbers
+    if (month === null && existing?.id && (existing.amount !== value || existing.currency !== currency || JSON.stringify(existing.limits) !== JSON.stringify(out))) {
+      const { data: made } = await supabase.from("personal_budgets").select("created_at").eq("id", existing.id).limit(1);
+      const keep = monthsToFreeze((made as { created_at?: string }[] | null)?.[0]?.created_at, periodFor(draftRule, today).month, rows);
+      if (keep.length) {
+        const { error: fe } = await supabase.from("personal_budgets").insert(keep.map((m) => ({ user_id: session.user.id, month: m, amount: existing.amount, currency: existing.currency, limits: existing.limits, alert_at_80: existing.alert_at_80 })));
+        if (fe) { setBusy(false); return setError("Could not keep the earlier months as they were. Check your connection."); }
+      }
+    }
     const { error: err } = existing?.id ? await supabase.from("personal_budgets").update(body).eq("id", existing.id) : await supabase.from("personal_budgets").insert(body);
     setBusy(false);
     if (err) return setError(/relation|schema cache|does not exist/i.test(err.message) ? setupNeeded("The monthly budget", "migration_budget.sql") : "Could not save the budget. Check your connection.");
@@ -159,14 +173,18 @@ export function BudgetForm() {
             </div>
             <p className="mt-1.5 text-xs text-muted-foreground">Spending in another currency is converted to this one.</p>
           </div>
+          {past ? (
+            <p className="rounded-lg bg-primary/5 px-3 py-2 text-[13px] leading-snug" data-testid="budget-past-note">This is the budget for {monthName} only. Other months are not changed.</p>
+          ) : (
           <div>
             <span className={label} id="bg-applies">Applies to</span>
             <div className="flex flex-wrap gap-2" role="group" aria-labelledby="bg-applies">
               <button type="button" aria-pressed={!onlyThisMonth} onClick={() => choose(false)} className={chip(!onlyThisMonth)}>Every month</button>
               <button type="button" aria-pressed={onlyThisMonth} onClick={() => choose(true)} className={chip(onlyThisMonth)}>Only {monthName}</button>
             </div>
-            <p className="mt-1.5 text-xs text-muted-foreground">Change it for one month without touching the others.</p>
+            <p className="mt-1.5 text-xs text-muted-foreground">Change it for one month without touching the others. Earlier months keep the budget they had.</p>
           </div>
+          )}
         </div>
 
         <div className="space-y-3 rounded-2xl border bg-card p-4" data-testid="budget-period">

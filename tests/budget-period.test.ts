@@ -1,5 +1,5 @@
 import { CALENDAR, addDays, isLastDayOfPeriod, nextPaydayWords, periodDates, periodFor, periodName, periodOf, previousPeriod, readPeriodRule, ruleSummary, type PeriodRule } from "../src/lib/personal/budget-period";
-import { alertState, billsDueBy, budgetView, type BudgetSetting, type ByArea } from "../src/lib/personal/budget";
+import { alertState, billsDueBy, monthsToFreeze, budgetView, type BudgetSetting, type ByArea } from "../src/lib/personal/budget";
 import { monthLines, type FixedEntry } from "../src/lib/personal/fixed-costs";
 import { pushMessage } from "../src/lib/push-text";
 
@@ -88,5 +88,13 @@ const entries: FixedEntry[] = [
 eq(monthLines([], entries, "2026-12-01", { start: "2026-11-24", end: "2026-12-23" }).map((l) => l.amount), [50], "gambling entries between 24 Nov and 23 Dec count in December");
 eq(monthLines([], entries, "2026-12-01").map((l) => l.amount), [30], "without a range the calendar month is used");
 
+
+// changing the every-month budget keeps the months already gone as they were
+const everyMonth: BudgetSetting = { id: "a", month: null, amount: 2000, currency: "AWG", limits: {}, alert_at_80: false };
+eq(monthsToFreeze("2026-10-05T10:00:00Z", "2026-12-01", [everyMonth]), ["2026-10-01", "2026-11-01"], "October and November keep the old budget when December is changed");
+eq(monthsToFreeze("2026-10-05T10:00:00Z", "2026-12-01", [everyMonth, { ...everyMonth, id: "b", month: "2026-11-01", amount: 900 }]), ["2026-10-01"], "a month with its own budget is left alone");
+eq(monthsToFreeze("2026-12-02T10:00:00Z", "2026-12-01", [everyMonth]), [], "a budget made this month has no earlier months");
+eq(monthsToFreeze(null, "2026-12-01", [everyMonth]), ["2026-11-01"], "no creation date: just the month before");
+eq(monthsToFreeze("2019-01-01T00:00:00Z", "2026-12-01", [everyMonth]).length, 24, "never more than 24 months");
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("budget-period: all checks passed");
