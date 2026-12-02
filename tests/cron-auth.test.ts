@@ -17,4 +17,11 @@ eq(cronAuthorized(req("Bearer short")), false, "a wrong length is refused");
 eq(cronAuthorized(req()), false, "no header is refused");
 eq(cronAuthorized(req("s3cret-value")), false, "the Bearer word is required");
 
+delete process.env.REMINDER_PING_SECRET;
+eq(cronAuthorized(req("Bearer ping-value"), "REMINDER_PING_SECRET"), false, "ping secret not set: refused");
+process.env.REMINDER_PING_SECRET = "ping-value";
+eq(cronAuthorized(req("Bearer ping-value"), "REMINDER_PING_SECRET"), true, "the ping secret is accepted for the ping");
+eq(cronAuthorized(req("Bearer ping-value")), false, "the ping secret does not open the other jobs");
+eq(cronAuthorized(req("Bearer s3cret-value"), "REMINDER_PING_SECRET"), false, "the cron secret is not the ping secret");
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
