@@ -5,6 +5,7 @@ import { Lock } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { useBrand } from "@/lib/use-brand";
 import {
   AFTER_CHOICES, LOCK_EVENT, clearLock, isAfter, isPin, makeLock, pinMatches, readLock, saveLock,
   type LockAfter, type LockSetting, type PinLength,
@@ -15,6 +16,7 @@ type Mode = "idle" | "setup" | "change" | "off";
 
 /** Profile: turn the PIN lock on or off for this device, change the PIN, and choose when it locks. */
 export function AppLockCard() {
+  const { appName } = useBrand();
   const [setting, setSetting] = useState<LockSetting | null>(null);
   const [mode, setMode] = useState<Mode>("idle");
   const [len, setLen] = useState<PinLength>(4);
@@ -69,7 +71,7 @@ export function AppLockCard() {
         <Lock className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <b className="block text-base">App lock</b>
-          <span className="block text-[13px] text-muted-foreground">Ask for a PIN when you open Lifolio on this device.</span>
+          <span className="block text-[13px] text-muted-foreground">Ask for a PIN when you open {appName} on this device.</span>
         </span>
         <Switch checked={!!setting || mode === "setup"} label="App lock" onChange={start} disabled={busy} />
       </div>

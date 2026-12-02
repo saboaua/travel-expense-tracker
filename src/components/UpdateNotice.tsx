@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useBrand } from "@/lib/use-brand";
 
 const MY_VERSION = process.env.NEXT_PUBLIC_BUILD_ID;
 const CHECK_EVERY_MS = 5 * 60 * 1000;
@@ -25,6 +26,7 @@ function snoozedFor(version: string): boolean {
  * Checks when the tab becomes visible again and every few minutes while it stays open.
  */
 export function UpdateNotice() {
+  const { appName } = useBrand();
   const [latest, setLatest] = useState<string | null>(null);
 
   const check = useCallback(async () => {
@@ -74,7 +76,7 @@ export function UpdateNotice() {
           <RefreshCw className="h-4 w-4 text-primary" />
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-medium">A new version of this page is available</p>
+          <p className="text-sm font-medium">A new version of {appName} is available</p>
           <p className="mt-0.5 text-sm text-muted-foreground">Refresh to see the latest changes.</p>
         </div>
       </div>
