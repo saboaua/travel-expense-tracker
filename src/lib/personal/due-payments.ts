@@ -3,7 +3,7 @@
  * (mortgage, loans, insurance, plates, card) and subscriptions about to renew. Pure functions, so they are unit-tested.
  * Reminders are not payments and are not here.
  */
-import { costName, inRange, nextYearly, type FixedCost } from "@/lib/personal/fixed-costs";
+import { costName, inRange, monthlyAmount, nextYearly, type FixedCost } from "@/lib/personal/fixed-costs";
 import { convert, dominantCurrency, round2, type BudgetCurrency } from "@/lib/personal/money";
 import { dueBills, kindLabel, shiftMonth, type BillRow } from "@/lib/personal/utilities";
 import { myShare, nextDue, type Sub } from "@/lib/subscriptions";
@@ -59,7 +59,7 @@ export function duePayments(input: { bills: BillRow[]; costs: FixedCost[]; subs:
 
   for (const c of input.costs) {
     if (!c.active || c.amount <= 0) continue;
-    let date: string | null = null; let amount = c.amount; let note = "";
+    let date: string | null = null; let amount = c.schedule === "monthly" ? monthlyAmount(c) : c.amount; let note = "";
     if (c.schedule === "monthly") { date = nextMonthly(c, today); note = "Every month"; }
     else if (c.schedule === "yearly" || c.schedule === "twice_yearly") { const n = nextYearly(c, today); date = n?.date ?? null; amount = n?.amount ?? c.amount; note = c.schedule === "yearly" ? "Yearly" : "Twice a year"; }
     if (!date) continue;

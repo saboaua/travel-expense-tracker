@@ -9,17 +9,19 @@
  */
 import { convert, round2, type BudgetCurrency } from "@/lib/personal/money";
 
-export const FIXED_KINDS = ["mortgage", "home_insurance", "car_loan", "car_insurance", "car_insurance_2", "car_insurance_3", "license_plate", "license_plate_2", "license_plate_3", "credit_card", "gambling"] as const;
+export const FIXED_KINDS = ["mortgage", "home_insurance", "home_insurance_2", "home_insurance_3", "car_loan", "car_insurance", "car_insurance_2", "car_insurance_3", "license_plate", "license_plate_2", "license_plate_3", "credit_card", "gambling"] as const;
 /** A person can keep up to three car insurances and three license plates (one of each per car) */
 export const INSURANCE_KINDS = ["car_insurance", "car_insurance_2", "car_insurance_3"] as const satisfies readonly (typeof FIXED_KINDS)[number][];
+/** A person can keep up to three home insurances (for example fire and life with the mortgage), each paid monthly */
+export const HOME_INSURANCE_KINDS = ["home_insurance", "home_insurance_2", "home_insurance_3"] as const satisfies readonly (typeof FIXED_KINDS)[number][];
 export const PLATE_KINDS = ["license_plate", "license_plate_2", "license_plate_3"] as const satisfies readonly (typeof FIXED_KINDS)[number][];
 export type FixedKind = (typeof FIXED_KINDS)[number];
 export type FixedSchedule = "monthly" | "yearly" | "twice_yearly" | "statement" | "limit";
 export type FixedCategory = "loans" | "insurances" | "cards" | "gambling";
 
-export const KIND_LABEL: Record<FixedKind, string> = { mortgage: "Home mortgage", home_insurance: "Home insurance", car_loan: "Car loan", car_insurance: "Car insurance", car_insurance_2: "Car insurance 2", car_insurance_3: "Car insurance 3", license_plate: "License plate", license_plate_2: "License plate 2", license_plate_3: "License plate 3", credit_card: "Credit card", gambling: "Gambling limit" };
+export const KIND_LABEL: Record<FixedKind, string> = { mortgage: "Home mortgage", home_insurance: "Home insurance", home_insurance_2: "Home insurance 2", home_insurance_3: "Home insurance 3", car_loan: "Car loan", car_insurance: "Car insurance", car_insurance_2: "Car insurance 2", car_insurance_3: "Car insurance 3", license_plate: "License plate", license_plate_2: "License plate 2", license_plate_3: "License plate 3", credit_card: "Credit card", gambling: "Gambling limit" };
 export const CATEGORY_LABEL: Record<FixedCategory, string> = { loans: "Loans", insurances: "Insurances", cards: "Credit card", gambling: "Gambling" };
-export const KIND_CATEGORY: Record<FixedKind, FixedCategory> = { mortgage: "loans", car_loan: "loans", home_insurance: "insurances", car_insurance: "insurances", car_insurance_2: "insurances", car_insurance_3: "insurances", license_plate: "insurances", license_plate_2: "insurances", license_plate_3: "insurances", credit_card: "cards", gambling: "gambling" };
+export const KIND_CATEGORY: Record<FixedKind, FixedCategory> = { mortgage: "loans", car_loan: "loans", home_insurance: "insurances", home_insurance_2: "insurances", home_insurance_3: "insurances", car_insurance: "insurances", car_insurance_2: "insurances", car_insurance_3: "insurances", license_plate: "insurances", license_plate_2: "insurances", license_plate_3: "insurances", credit_card: "cards", gambling: "gambling" };
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export type FixedCost = {
@@ -34,9 +36,15 @@ export function cleanPlate(v: unknown): string | null {
   const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim().toUpperCase().slice(0, 16).trim() : "";
   return t || null;
 }
+/** A name for a home insurance as typed (for example Fire or Life): spaces tidied, capitals kept, at most 24 characters. Empty becomes null. */
+export function cleanName(v: unknown): string | null {
+  const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 24).trim() : "";
+  return t || null;
+}
+export const isHomeInsurance = (k: FixedKind) => (HOME_INSURANCE_KINDS as readonly string[]).includes(k);
 export const isPlate = (k: FixedKind) => (PLATE_KINDS as readonly string[]).includes(k);
 /** Plates and car insurances can carry a name or plate number */
-export const hasLabel = (k: FixedKind) => isPlate(k) || (INSURANCE_KINDS as readonly string[]).includes(k);
+export const hasLabel = (k: FixedKind) => isPlate(k) || (INSURANCE_KINDS as readonly string[]).includes(k) || (HOME_INSURANCE_KINDS as readonly string[]).includes(k);
 
 /** What to call a cost: a plate with a number is "License plate P-1234", otherwise its plain name. lower: for use inside a sentence. */
 export function costName(c: Pick<FixedCost, "kind" | "label"> | undefined, kind?: FixedKind, lower = false): string {
@@ -58,7 +66,7 @@ export function readCost(r: Record<string, unknown>): FixedCost | null {
   return {
     id: typeof r.id === "string" ? r.id : undefined, kind: r.kind, schedule: r.schedule as FixedSchedule,
     amount: round2(num(r.amount)), amount2: r.amount2 == null ? null : round2(num(r.amount2)), currency: r.currency === "USD" ? "USD" : "AWG",
-    label: hasLabel(r.kind) ? cleanPlate(r.label) : null,
+    label: isHomeInsurance(r.kind) ? cleanName(r.label) : hasLabel(r.kind) ? cleanPlate(r.label) : null,
     day: r.day == null ? null : Math.min(28, Math.max(1, Math.round(num(r.day)))), due_month: monthOrNull(r.due_month), due_month2: monthOrNull(r.due_month2),
     start_month: firstOfMonth(r.start_month), end_month: firstOfMonth(r.end_month), active: r.active !== false,
   };
@@ -79,11 +87,16 @@ export function inRange(c: Pick<FixedCost, "start_month" | "end_month">, month: 
   return true;
 }
 
+/** A monthly payment: the mortgage is the loan payment plus the interest the bank takes each month (kept in amount2). */
+export function monthlyAmount(c: Pick<FixedCost, "kind" | "schedule" | "amount" | "amount2">): number {
+  return c.kind === "mortgage" && c.schedule === "monthly" ? round2(c.amount + (c.amount2 ?? 0)) : c.amount;
+}
+
 /** What falls due in a month (month = YYYY-MM-01). Statement and gambling amounts come from entries, not from here. */
 export function dueAmount(c: FixedCost, month: string): number {
   if (!c.active || !inRange(c, month)) return 0;
   const m = Number(month.slice(5, 7));
-  if (c.schedule === "monthly") return c.amount;
+  if (c.schedule === "monthly") return monthlyAmount(c);
   if (c.schedule === "yearly") return m === c.due_month ? c.amount : 0;
   if (c.schedule === "twice_yearly") return (m === c.due_month ? c.amount : 0) + (m === c.due_month2 ? c.amount2 ?? c.amount : 0);
   return 0;

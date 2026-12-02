@@ -16,7 +16,7 @@ import { Select } from "@/components/ui/select";
 import { setupNeeded } from "@/lib/setup-message";
 import { FIXED_COST_COLS, FIXED_ENTRY_COLS } from "@/lib/columns";
 import {
-  CATEGORY_LABEL, KIND_LABEL, MONTHS, INSURANCE_KINDS, PLATE_KINDS, cleanPlate, costName, hasLabel, gamblingState, monthLabel, monthLines, nextYearly, paymentsLeft, readCost, readEntry,
+  CATEGORY_LABEL, KIND_LABEL, MONTHS, INSURANCE_KINDS, HOME_INSURANCE_KINDS, PLATE_KINDS, cleanPlate, cleanName, monthlyAmount, costName, hasLabel, gamblingState, monthLabel, monthLines, nextYearly, paymentsLeft, readCost, readEntry,
   type FixedCategory, type FixedCost, type FixedEntry, type FixedKind, type FixedSchedule,
 } from "@/lib/personal/fixed-costs";
 import { convert, round2, type BudgetCurrency } from "@/lib/personal/money";
@@ -111,7 +111,7 @@ function status(c: FixedCost | undefined, today: string): string {
   const f = (n: number) => formatCurrency(n, c.currency);
   if (c.kind === "gambling") return `${f(c.amount)} a month`;
   if (c.schedule === "statement") return "I enter what I spent";
-  if (c.schedule === "monthly") return `${f(c.amount)} a month${c.end_month ? ` until ${monthLabel(c.end_month)}` : ""}`;
+  if (c.schedule === "monthly") return `${f(monthlyAmount(c))} a month${c.end_month ? ` until ${monthLabel(c.end_month)}` : ""}`;
   const n = nextYearly(c, today);
   if (c.schedule === "twice_yearly") return `2 payments, ${[c.due_month, c.due_month2].filter(Boolean).map((m) => MONTHS[(m as number) - 1]).join(" and ")}`;
   return `${f(c.amount)} a year${n ? `, due ${Number(n.date.slice(8, 10))} ${MONTHS[Number(n.date.slice(5, 7)) - 1]}` : ""}`;
@@ -171,7 +171,7 @@ export function FixedCostsHub() {
             <section key={s.cat}>
               <h2 className="mb-1 mt-3 text-sm font-bold text-slate-700 dark:text-slate-200">{s.title}</h2>
               <Card className="rounded-2xl px-4">
-                {s.rows.flatMap((r) => { const set = r.kind === "license_plate" ? PLATE_KINDS : r.kind === "car_insurance" ? INSURANCE_KINDS : null; return set ? set.filter((k) => k === r.kind || by.get(k)?.active).map((k) => ({ ...r, kind: k as FixedKind })) : [r]; }).map((r) => (
+                {s.rows.flatMap((r) => { const set = r.kind === "license_plate" ? PLATE_KINDS : r.kind === "car_insurance" ? INSURANCE_KINDS : r.kind === "home_insurance" ? HOME_INSURANCE_KINDS : null; return set ? set.filter((k) => k === r.kind || by.get(k)?.active).map((k) => ({ ...r, kind: k as FixedKind })) : [r]; }).map((r) => (
                   <Link key={r.kind} href={r.href} className="flex min-h-14 items-center gap-3 border-t py-2.5 first:border-0 hover:bg-accent/40" data-testid={`fixed-row-${r.kind}`}>
                     <span className="min-w-0 flex-1"><b className="block text-[15px]">{costName(by.get(r.kind), r.kind)}</b><span className="block text-[13px] text-muted-foreground">{status(by.get(r.kind), today)}</span></span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -194,25 +194,26 @@ export function MonthlyCostForm({ kind }: { kind: "mortgage" | "home_insurance" 
   const router = useRouter();
   const { costs, missing, ready, uid } = useFixed();
   const mine = costs.find((c) => c.kind === kind);
-  const [amount, setAmount] = useState(""), [cur, setCur] = useState<BudgetCurrency>("AWG"), [day, setDay] = useState(1);
+  const [amount, setAmount] = useState(""), [interest, setInterest] = useState(""), [cur, setCur] = useState<BudgetCurrency>("AWG"), [day, setDay] = useState(1);
   const [start, setStart] = useState(""), [end, setEnd] = useState("");
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [filled, setFilled] = useState(false);
   useEffect(() => {
     if (!ready || filled) return;
     setFilled(true);
-    if (mine) { setAmount(String(mine.amount)); setCur(mine.currency); setDay(mine.day ?? 1); setStart(mine.start_month?.slice(0, 7) ?? ""); setEnd(mine.end_month?.slice(0, 7) ?? ""); }
+    if (mine) { setAmount(String(mine.amount)); if (kind === "mortgage" && mine.amount2) setInterest(String(mine.amount2)); setCur(mine.currency); setDay(mine.day ?? 1); setStart(mine.start_month?.slice(0, 7) ?? ""); setEnd(mine.end_month?.slice(0, 7) ?? ""); }
   }, [ready, filled, mine]);
 
   const n = toNum(amount);
-  const draft: FixedCost = { kind, label: null, schedule: "monthly", amount: n > 0 ? n : 0, amount2: null, currency: cur, day, due_month: null, due_month2: null, start_month: start ? `${start}-01` : null, end_month: end ? `${end}-01` : null, active: true };
+  const intr = kind === "mortgage" && toNum(interest) > 0 ? round2(toNum(interest)) : 0;
+  const draft: FixedCost = { kind, label: null, schedule: "monthly", amount: n > 0 ? n : 0, amount2: kind === "mortgage" ? intr || null : null, currency: cur, day, due_month: null, due_month2: null, start_month: start ? `${start}-01` : null, end_month: end ? `${end}-01` : null, active: true };
   const left = paymentsLeft(draft, todayISO());
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(null);
-    if (!(n > 0)) return setErr("Type how much you pay each month.");
+    if (!(n > 0)) return setErr(kind === "mortgage" ? "Type the loan payment the bank takes each month." : "Type how much you pay each month.");
     if (start && end && end < start) return setErr("The last payment cannot be before the start.");
     if (!uid) return setErr("Sign in again to save.");
     setBusy(true);
-    const { error } = await saveCost(uid, { kind, schedule: "monthly", amount: round2(n), amount2: null, label: null, currency: cur, day, due_month: null, due_month2: null, start_month: draft.start_month, end_month: draft.end_month });
+    const { error } = await saveCost(uid, { kind, schedule: "monthly", amount: round2(n), amount2: kind === "mortgage" && intr > 0 ? intr : null, label: null, currency: cur, day, due_month: null, due_month2: null, start_month: draft.start_month, end_month: draft.end_month });
     setBusy(false);
     if (error) return setErr(isMissing(error.message) ? SETUP : "Could not save. Check your connection.");
     router.push("/personal/fixed");
@@ -226,14 +227,100 @@ export function MonthlyCostForm({ kind }: { kind: "mortgage" | "home_insurance" 
       {(err || missing) && <Alert>{missing ? SETUP : err}</Alert>}
       <form onSubmit={save} className="space-y-3" data-testid="fixed-form">
         <div className="space-y-4 rounded-2xl border bg-card p-4">
-          <div><label htmlFor="fx-amount" className={label}>Monthly payment</label><Money id="fx-amount" value={amount} onChange={setAmount} currency={cur} onCurrency={setCur} /></div>
+          <div><label htmlFor="fx-amount" className={label}>{kind === "mortgage" ? "Loan payment" : "Monthly payment"}</label><Money id="fx-amount" value={amount} onChange={setAmount} currency={cur} onCurrency={setCur} />{kind === "mortgage" && <p className="mt-1 text-xs text-muted-foreground">What the bank takes off the loan each month.</p>}</div>
+          {kind === "mortgage" && <div><label htmlFor="fx-interest" className={label}>Interest</label><Money id="fx-interest" value={interest} onChange={setInterest} currency={cur} onCurrency={setCur} /><p className="mt-1 text-xs text-muted-foreground">The interest the bank charges each month. Change it when the bank&apos;s charge changes. Leave empty if there is none.</p></div>}
           <div><label htmlFor="fx-day" className={label}>Paid on day of the month</label><DaySelect id="fx-day" value={day} onChange={setDay} /></div>
           <div><label htmlFor="fx-start" className={label}>Started</label><input id="fx-start" type="month" value={start} onChange={(e) => setStart(e.target.value)} className={field} /></div>
           <div><label htmlFor="fx-end" className={label}>Last payment</label><input id="fx-end" type="month" value={end} onChange={(e) => setEnd(e.target.value)} className={field} /><p className="mt-1 text-xs text-muted-foreground">Leave empty if you do not know.</p></div>
         </div>
-        {n > 0 && <Note tone="good"><span data-testid="fixed-preview">Adds <b><AmountText amount={n} currency={cur} /></b> to your spending every month{draft.end_month ? <> until <b>{monthLabel(draft.end_month)}</b>{left ? <>. {left.count} payment{left.count === 1 ? "" : "s"} left, {formatCurrency(left.total, cur)} in total</> : null}</> : null}.</span></Note>}
+        {n > 0 && <Note tone="good"><span data-testid="fixed-preview">Adds <b><AmountText amount={round2(n + intr)} currency={cur} /></b>{intr > 0 ? <> (loan <AmountText amount={n} currency={cur} /> and interest <AmountText amount={intr} currency={cur} />)</> : null} to your spending every month{draft.end_month ? <> until <b>{monthLabel(draft.end_month)}</b>{left ? <>. {left.count} payment{left.count === 1 ? "" : "s"} left, {formatCurrency(left.total, cur)} in total</> : null}</> : null}.</span></Note>}
         <Button type="submit" className="h-12 w-full text-base" disabled={busy || !ready || missing} data-testid="fixed-save">Save</Button>
         {mine && <Button type="button" variant="outline" className="h-12 w-full" disabled={busy} onClick={stop} data-testid="fixed-stop">Stop this payment</Button>}
+      </form>
+    </div>
+  );
+}
+
+/* ---------------- home insurance: up to three, paid each month ---------------- */
+
+type HomeInsDraft = { kind: FixedKind; name: string; amount: string; cur: BudgetCurrency; day: number; start: string; end: string };
+const newHomeIns = (kind: FixedKind): HomeInsDraft => ({ kind, name: "", amount: "", cur: "AWG", day: 1, start: "", end: "" });
+
+export function HomeInsuranceForm() {
+  const router = useRouter();
+  const { costs, missing, ready, uid } = useFixed();
+  const [items, setItems] = useState<HomeInsDraft[]>([newHomeIns("home_insurance")]);
+  const [removing, setRemoving] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [filled, setFilled] = useState(false);
+  const set = (i: number, patch: Partial<HomeInsDraft>) => setItems((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  useEffect(() => {
+    if (!ready || filled) return;
+    setFilled(true);
+    const mine = HOME_INSURANCE_KINDS.map((k) => costs.find((c) => c.kind === k && c.active)).filter((x): x is FixedCost => !!x);
+    if (mine.length) setItems(mine.map((c) => ({ kind: c.kind, name: c.label ?? "", amount: String(c.amount), cur: c.currency, day: c.day ?? 1, start: c.start_month?.slice(0, 7) ?? "", end: c.end_month?.slice(0, 7) ?? "" })));
+  }, [ready, filled, costs]);
+
+  const nextKind = HOME_INSURANCE_KINDS.find((k) => !items.some((x) => x.kind === k));
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(null);
+    if (!uid) return setErr("Sign in again to save.");
+    const jobs: PromiseLike<{ error: { message: string } | null }>[] = [];
+    for (let n = 0; n < HOME_INSURANCE_KINDS.length; n++) {
+      const d = items.find((x) => x.kind === HOME_INSURANCE_KINDS[n]);
+      const title = n === 0 ? "home insurance" : `home insurance ${n + 1}`;
+      if (d && d.amount.trim() !== "") {
+        const a = toNum(d.amount);
+        if (!(a > 0)) return setErr(`Type how much the ${title} costs each month.`);
+        if (d.start && d.end && d.end < d.start) return setErr(`The last payment of the ${title} cannot be before the start.`);
+        jobs.push(saveCost(uid, { kind: d.kind, label: cleanName(d.name), schedule: "monthly", amount: round2(a), amount2: null, currency: d.cur, day: d.day, due_month: null, due_month2: null, start_month: d.start ? `${d.start}-01` : null, end_month: d.end ? `${d.end}-01` : null }));
+      } else if (d && n > 0) return setErr(`Type the ${title} amount, or remove it.`);
+      else jobs.push(removeCost(uid, HOME_INSURANCE_KINDS[n]));
+    }
+    setBusy(true);
+    const res = await Promise.all(jobs);
+    setBusy(false);
+    const bad = res.find((r) => r.error);
+    if (bad) return setErr(isMissing(bad.error?.message) ? SETUP : "Could not save. Check your connection.");
+    router.push("/personal/fixed");
+  };
+
+  return (
+    <div className={`${PAGE_WIDTH.formColumn} space-y-3 p-4 pb-28 md:p-8`}>
+      <Back href="/personal/fixed" text="Fixed costs" />
+      <Title title="Home insurance" sub="What you pay each month" />
+      {(err || missing) && <Alert>{missing ? SETUP : err}</Alert>}
+      <form onSubmit={save} className="space-y-3" data-testid="home-ins-form">
+        {items.map((d, i) => {
+          const id = (b: string) => `${b}-${i + 1}`;
+          const title = i === 0 ? "Home insurance" : `Home insurance ${i + 1}`;
+          return (
+            <div key={d.kind} className="space-y-4 rounded-2xl border bg-card p-4" data-testid={`home-ins-card-${i + 1}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div><b className="block text-base">{title}</b><span className="text-[13px] text-muted-foreground">{i === 0 ? "Leave empty if you have none." : "Name it so you know which one it is."}</span></div>
+                {i > 0 && <button type="button" onClick={() => setRemoving(i)} className="min-h-11 px-1 text-[13px] font-bold text-red-700 dark:text-red-300" data-testid={`home-ins-remove-${i + 1}`}>Remove</button>}
+              </div>
+              {removing === i && (
+                <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950" role="alertdialog" aria-label={`Remove ${title}`}>
+                  <b className="block text-[15px]">Remove {costName({ kind: d.kind, label: cleanName(d.name) })}?</b>
+                  <p className="text-[13px] text-muted-foreground">Its payments stop counting in your spending once you save. Months already counted stay as they are.</p>
+                  <div className="flex gap-2"><button type="button" onClick={() => setRemoving(null)} className="min-h-11 flex-1 rounded-xl border bg-background text-sm font-bold">Keep it</button><button type="button" onClick={() => { setItems((all) => all.filter((_, j) => j !== i)); setRemoving(null); }} className="min-h-11 flex-1 rounded-xl bg-red-600 text-sm font-bold text-white" data-testid={`home-ins-remove-confirm-${i + 1}`}>Remove insurance</button></div>
+                </div>
+              )}
+              <div><label htmlFor={id("hi-name")} className={label}>Name</label><input id={id("hi-name")} value={d.name} maxLength={24} placeholder="Fire" onChange={(e) => set(i, { name: e.target.value })} className={field} data-testid={id("home-ins-name")} /></div>
+              <div><label htmlFor={id("hi-amount")} className={label}>Monthly payment</label><Money id={id("hi-amount")} value={d.amount} onChange={(v) => set(i, { amount: v })} currency={d.cur} onCurrency={(c) => set(i, { cur: c })} /></div>
+              <div><label htmlFor={id("hi-day")} className={label}>Paid on day of the month</label><DaySelect id={id("hi-day")} value={d.day} onChange={(v) => set(i, { day: v })} /></div>
+              <div><label htmlFor={id("hi-end")} className={label}>Last payment</label><input id={id("hi-end")} type="month" value={d.end} onChange={(e) => set(i, { end: e.target.value })} className={field} /><p className="mt-1 text-xs text-muted-foreground">Leave empty if you do not know.</p></div>
+            </div>
+          );
+        })}
+        {nextKind ? (
+          <>
+            <button type="button" onClick={() => setItems((all) => [...all, newHomeIns(nextKind)])} className="min-h-12 w-full rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50 text-[15px] font-extrabold text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200" data-testid="home-ins-add">+ Add another home insurance</button>
+            <p className="text-center text-[12.5px] text-muted-foreground">You can add up to 3.</p>
+          </>
+        ) : <p className="rounded-xl bg-slate-100 px-3 py-3 text-center text-[13.5px] text-slate-700 dark:bg-slate-800 dark:text-slate-200">You have 3 home insurances, the most you can add. Remove one to add another.</p>}
+        <Note>Home insurances show under <b>Insurances</b> and count in your monthly budget.</Note>
+        <Button type="submit" className="h-12 w-full text-base" disabled={busy || !ready || missing} data-testid="home-ins-save">Save</Button>
       </form>
     </div>
   );

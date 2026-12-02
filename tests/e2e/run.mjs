@@ -2958,6 +2958,49 @@ try {
     }
   });
 
+  await test("fixed costs: the mortgage has a loan payment and interest, and up to three home insurances can be added", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const kept = fake.table("fixed_costs").splice(0);
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      const rows = () => fake.table("fixed_costs").filter((r) => r.user_id === PAT);
+      await page.goto(`${BASE}/personal/fixed/mortgage`);
+      await page.locator("#fx-amount").fill("1150");
+      await page.locator("#fx-interest").fill("1420");
+      assert(/2,570/.test(await page.getByTestId("fixed-preview").innerText()), "the form adds the loan payment and the interest: " + (await page.getByTestId("fixed-preview").innerText()));
+      await page.getByTestId("fixed-save").click();
+      await page.waitForURL((u) => u.pathname === "/personal/fixed");
+      const m = rows().find((r) => r.kind === "mortgage");
+      assert(m && m.amount === 1150 && m.amount2 === 1420, "loan payment and interest are saved: " + JSON.stringify(m));
+      assert(/2,570/.test(await page.getByTestId("fixed-row-mortgage").innerText()), "the list shows the total each month");
+      // two home insurances
+      await page.goto(`${BASE}/personal/fixed/home-insurance`);
+      await page.getByTestId("home-ins-name-1").fill("Fire");
+      await page.locator("#hi-amount-1").fill("85");
+      await page.getByTestId("home-ins-add").click();
+      await page.getByTestId("home-ins-name-2").fill("Life");
+      await page.locator("#hi-amount-2").fill("60");
+      await page.getByTestId("home-ins-save").click();
+      await page.waitForURL((u) => u.pathname === "/personal/fixed");
+      const h1 = rows().find((r) => r.kind === "home_insurance"), h2 = rows().find((r) => r.kind === "home_insurance_2");
+      assert(h1 && h1.amount === 85 && h1.label === "Fire" && h2 && h2.amount === 60 && h2.label === "Life" && h2.schedule === "monthly", "both are saved: " + JSON.stringify([h1, h2]));
+      assert(/Home insurance Fire/.test(await page.getByTestId("fixed-row-home_insurance").innerText()) && /Home insurance Life/.test(await page.getByTestId("fixed-row-home_insurance_2").innerText()), "both are listed by name");
+      // a second one needs an amount, and can be removed
+      await page.goto(`${BASE}/personal/fixed/home-insurance`);
+      await page.getByTestId("home-ins-remove-2").click();
+      await page.getByTestId("home-ins-remove-confirm-2").click();
+      await page.getByTestId("home-ins-save").click();
+      await page.waitForURL((u) => u.pathname === "/personal/fixed");
+      assert(!rows().some((r) => r.kind === "home_insurance_2") && rows().some((r) => r.kind === "home_insurance"), "the second is removed, the first stays");
+    } finally {
+      fake.table("fixed_costs").splice(0, fake.table("fixed_costs").length, ...kept);
+      await ctx.close();
+    }
+  });
+
   await test("fixed costs: mortgage, car, credit card and a gambling limit are set up and counted in the budget", async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     ctx.setDefaultTimeout(60_000);

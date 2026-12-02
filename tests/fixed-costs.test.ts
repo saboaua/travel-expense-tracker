@@ -1,4 +1,4 @@
-import { paymentFallsOn, yearlyAlert, dueAmount, gamblingState, monthLines, nextYearly, paymentsLeft, readCost, readEntry, totalsByCategory, configuredCategories, cleanPlate, costName, PLATE_KINDS, INSURANCE_KINDS, type FixedCost } from "../src/lib/personal/fixed-costs";
+import { paymentFallsOn, yearlyAlert, dueAmount, gamblingState, monthLines, nextYearly, paymentsLeft, readCost, readEntry, totalsByCategory, configuredCategories, cleanPlate, costName, PLATE_KINDS, INSURANCE_KINDS, HOME_INSURANCE_KINDS, cleanName, type FixedCost } from "../src/lib/personal/fixed-costs";
 import { budgetView, spentByArea, type BudgetSetting } from "../src/lib/personal/budget";
 
 let fail = 0;
@@ -90,4 +90,15 @@ eq("insurance 2 counts in its month, as an insurance", [monthLines([in2], [], "2
 eq("insurance 2 gets a yearly reminder", yearlyAlert(in2, "2026-07-02")?.days, 30);
 
 if (fail) process.exit(1);
+const mi = c({ kind: "mortgage", schedule: "monthly", amount: 1150, amount2: 1420 });
+eq("mortgage: loan payment plus interest", dueAmount(mi, "2026-12-01"), 2570);
+eq("mortgage: no interest", dueAmount(c({ kind: "mortgage", schedule: "monthly", amount: 1150 }), "2026-12-01"), 1150);
+eq("interest is only for the mortgage", dueAmount(c({ kind: "car_loan", schedule: "monthly", amount: 400, amount2: 50 }), "2026-12-01"), 400);
+eq("mortgage line is the total", monthLines([mi], [], "2026-12-01").map((l) => [l.kind, l.category, l.amount]), [["mortgage", "loans", 2570]]);
+const hi = [c({ kind: "home_insurance", schedule: "monthly", amount: 85, label: "Fire" }), c({ kind: "home_insurance_2", schedule: "monthly", amount: 60, label: "Life" })];
+eq("two home insurances count as insurances", monthLines(hi, [], "2026-12-01").map((l) => [l.kind, l.category, l.amount]), [["home_insurance", "insurances", 85], ["home_insurance_2", "insurances", 60]]);
+eq("three home insurance kinds", [...HOME_INSURANCE_KINDS], ["home_insurance", "home_insurance_2", "home_insurance_3"]);
+eq("home insurance names", [costName({ kind: "home_insurance", label: "Fire" }), costName({ kind: "home_insurance_2", label: "Life" }), costName({ kind: "home_insurance_3", label: null })], ["Home insurance Fire", "Home insurance Life", "Home insurance 3"]);
+eq("home insurance name keeps its capitals", readCost({ kind: "home_insurance_2", schedule: "monthly", amount: 60, label: "  Life   cover " })?.label, "Life cover");
+eq("cleanName", [cleanName("  Fire "), cleanName(""), cleanName(5)], ["Fire", null, null]);
 console.log("ok fixed-costs");
