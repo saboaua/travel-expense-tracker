@@ -18,6 +18,7 @@ import { TelegramCard } from "@/components/profile/TelegramCard";
 import { HomePlaceCard } from "@/components/profile/HomePlaceCard";
 import { SharingCard } from "@/components/profile/SharingCard";
 import { NotificationsCard } from "@/components/profile/NotificationsCard";
+import { AppLockCard } from "@/components/profile/AppLockCard";
 import { YourDataCard } from "@/components/profile/YourDataCard";
 import { CommunityCard } from "@/components/profile/CommunityCard";
 import { EntryCardLink } from "@/components/profile/EntryCardLink";
@@ -268,6 +269,8 @@ export default function ProfilePage() {
       <HomePlaceCard />
 
       <NotificationsCard />
+
+      <AppLockCard />
 
       <div className="lg:break-after-column"><PasswordCard /></div>
 

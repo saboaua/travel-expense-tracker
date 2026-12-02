@@ -5434,6 +5434,75 @@ try {
     } finally { await ctx.close(); }
   });
 
+  await test("app lock: turn it on with a PIN, the app asks for it when opened again and after being away, wrong PINs wait, and it turns off with the PIN", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const typePin = async (p, pin) => { for (const d of pin) await p.getByTestId(`lock-key-${d}`).click(); };
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.goto(`${BASE}/profile`);
+      await page.getByTestId("app-lock-card").waitFor();
+      await page.waitForSelector('[data-testid="app-lock-card"] button[role="switch"]:not([disabled])');
+      await page.getByRole("switch", { name: "App lock" }).click();
+      await page.getByTestId("lock-pin").fill("1234");
+      await page.getByTestId("lock-pin2").fill("1235");
+      await page.getByTestId("lock-save").click();
+      assert(/not the same/.test(await page.getByTestId("lock-setup").innerText()), "two different PINs are refused");
+      await page.getByTestId("lock-pin2").fill("1234");
+      await page.getByTestId("lock-save").click();
+      await page.getByTestId("lock-options").waitFor();
+      const stored = await page.evaluate(() => window.localStorage.getItem("app-lock") || "");
+      assert(stored && !stored.includes("1234"), "the digits are not stored: " + stored.slice(0, 60));
+      assert((await page.getByTestId("lock-screen").count()) === 0, "this session stays open after turning it on");
+      // opened again (a new tab has a new session): the lock screen
+      const b = await ctx.newPage();
+      await b.goto(`${BASE}/`);
+      await b.getByTestId("lock-screen").waitFor();
+      assert((await b.getByTestId("lock-key-5").isVisible()), "the keypad is shown");
+      await typePin(b, "9999");
+      await b.getByText("That PIN is not right.").waitFor();
+      await typePin(b, "1234");
+      await b.getByTestId("lock-screen").waitFor({ state: "detached" });
+      // away for two minutes with "After 1 minute": locks again
+      await b.evaluate(() => { window.sessionStorage.setItem("app-lock-away", String(Date.now() - 120000)); document.dispatchEvent(new Event("visibilitychange")); });
+      await b.getByTestId("lock-screen").waitFor();
+      await typePin(b, "1234");
+      await b.getByTestId("lock-screen").waitFor({ state: "detached" });
+      // away for a few seconds: stays open
+      await b.evaluate(() => { window.sessionStorage.setItem("app-lock-away", String(Date.now() - 5000)); document.dispatchEvent(new Event("visibilitychange")); });
+      await b.waitForTimeout(600);
+      assert((await b.getByTestId("lock-screen").count()) === 0, "a short time away does not lock");
+      // five wrong PINs: a wait
+      await b.evaluate(() => { window.sessionStorage.removeItem("app-lock-open"); });
+      await b.reload();
+      await b.getByTestId("lock-screen").waitFor();
+      for (let i = 0; i < 5; i++) { await typePin(b, "0000"); await b.waitForTimeout(250); }
+      await b.getByText(/Try again in \d+ seconds?/).waitFor();
+      assert(await b.getByTestId("lock-key-1").isDisabled(), "the keypad waits");
+      await b.evaluate(() => window.localStorage.removeItem("app-lock-fails"));
+      await b.waitForTimeout(700);
+      await typePin(b, "1234");
+      await b.getByTestId("lock-screen").waitFor({ state: "detached" });
+      await b.close();
+      // change how it locks, then turn it off with the PIN
+      await page.getByTestId("lock-after").selectOption("5");
+      assert(JSON.parse(await page.evaluate(() => window.localStorage.getItem("app-lock"))).after === 5, "the lock time is saved");
+      await page.getByRole("switch", { name: "App lock" }).click();
+      await page.getByTestId("lock-current").fill("1111");
+      await page.getByTestId("lock-off").click();
+      await page.getByTestId("lock-off-form").getByText("That PIN is not right.").waitFor();
+      await page.getByTestId("lock-current").fill("1234");
+      await page.getByTestId("lock-off").click();
+      await page.waitForFunction(() => !window.localStorage.getItem("app-lock"));
+      const c = await ctx.newPage();
+      await c.goto(`${BASE}/`);
+      await c.getByRole("link", { name: /Personal|Dashboard/ }).first().waitFor();
+      assert((await c.getByTestId("lock-screen").count()) === 0, "no lock screen once it is off");
+    } finally { await ctx.close(); }
+  });
+
   await test("Global Settings on a desktop: three columns, the Pro parts listed on the left, a live Branding preview; a phone is unchanged", async () => {
     const dctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const pctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
