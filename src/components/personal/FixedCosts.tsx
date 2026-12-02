@@ -14,10 +14,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { setupNeeded } from "@/lib/setup-message";
-import { FIXED_COST_COLS, FIXED_ENTRY_COLS } from "@/lib/columns";
+import { FIXED_COST_COLS, FIXED_COST_COLS_SHARE, FIXED_ENTRY_COLS } from "@/lib/columns";
 import {
-  CATEGORY_LABEL, KIND_LABEL, MONTHS, INSURANCE_KINDS, HOME_INSURANCE_KINDS, PLATE_KINDS, cleanPlate, cleanName, monthlyAmount, costName, hasLabel, gamblingState, monthLabel, monthLines, nextYearly, paymentsLeft, readCost, readEntry,
-  type FixedCategory, type FixedCost, type FixedEntry, type FixedKind, type FixedSchedule,
+  CATEGORY_LABEL, KIND_LABEL, MONTHS, INSURANCE_KINDS, HOME_INSURANCE_KINDS, PLATE_KINDS, cleanPlate, cleanName, monthlyAmount, ownShare, shareLines, costName, hasLabel, gamblingState, monthLabel, monthLines, nextYearly, paymentsLeft, readCost, readEntry,
+  type FixedCategory, type FixedCost, type FixedEntry, type FixedKind, type FixedLine, type FixedSchedule,
 } from "@/lib/personal/fixed-costs";
 import { convert, round2, type BudgetCurrency } from "@/lib/personal/money";
 import { formatCurrency, todayISO } from "@/lib/utils";
@@ -32,26 +32,30 @@ const monthStartOf = (iso: string) => `${iso.slice(0, 7)}-01`;
 
 /* ---------------- loading ---------------- */
 
-type Loaded = { costs: FixedCost[]; entries: FixedEntry[]; missing: boolean; ready: boolean; uid: string | null };
+type Loaded = { costs: FixedCost[]; entries: FixedEntry[]; share: FixedLine[]; missing: boolean; ready: boolean; uid: string | null };
 
 /** Your fixed costs and the card and gambling entries of the last 12 months */
 function useFixed(): Loaded & { reload: () => Promise<void> } {
-  const [state, setState] = useState<Loaded>({ costs: [], entries: [], missing: false, ready: false, uid: null });
+  const [state, setState] = useState<Loaded>({ costs: [], entries: [], share: [], missing: false, ready: false, uid: null });
   const reload = useCallback(async () => {
     const sb = createClient();
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return setState((s) => ({ ...s, ready: true }));
     const since = `${Number(todayISO().slice(0, 4)) - 1}-${todayISO().slice(5, 7)}-01`;
-    const [c0, e] = await Promise.all([
-      sb.from("fixed_costs").select(FIXED_COST_COLS).limit(50),
+    const [c00, e, sh] = await Promise.all([
+      sb.from("fixed_costs").select(FIXED_COST_COLS_SHARE).limit(50),
       sb.from("fixed_entries").select(FIXED_ENTRY_COLS).gte("on_date", since).order("on_date", { ascending: false }).limit(500),
+      sb.rpc("household_mortgage_share", { p_month: monthStartOf(todayISO()) }), // your part of a partner's mortgage (nothing until it is set up)
     ]);
+    // until migration_mortgage_partner.sql is run there is no partner column: read without it
+    const c0 = c00.error && /partner_pct/i.test(c00.error.message) ? await sb.from("fixed_costs").select(FIXED_COST_COLS).limit(50) : c00;
     // until migration_license_plates.sql is run there is no label column: read without it
     const c = c0.error && /label/i.test(c0.error.message) ? await sb.from("fixed_costs").select(FIXED_COST_COLS.replace(" label,", "")).limit(50) : c0;
-    if (c.error || e.error) return setState({ costs: [], entries: [], missing: isMissing(c.error?.message ?? e.error?.message), ready: true, uid: session.user.id });
+    if (c.error || e.error) return setState({ costs: [], entries: [], share: [], missing: isMissing(c.error?.message ?? e.error?.message), ready: true, uid: session.user.id });
     setState({
       costs: ((c.data ?? []) as unknown as Record<string, unknown>[]).map(readCost).filter((x): x is FixedCost => !!x),
       entries: ((e.data ?? []) as unknown as Record<string, unknown>[]).map(readEntry).filter((x): x is FixedEntry => !!x),
+      share: sh.error ? [] : shareLines(sh.data),
       missing: false, ready: true, uid: session.user.id,
     });
   }, []);
@@ -118,10 +122,10 @@ function status(c: FixedCost | undefined, today: string): string {
 }
 
 export function FixedCostsHub() {
-  const { costs, entries, missing, ready } = useFixed();
+  const { costs, entries, share, missing, ready } = useFixed();
   const today = todayISO(), month = monthStartOf(today);
   const by = useMemo(() => new Map(costs.map((c) => [c.kind, c])), [costs]);
-  const lines = useMemo(() => monthLines(costs, entries, month), [costs, entries, month]);
+  const lines = useMemo(() => [...monthLines(costs, entries, month), ...share], [costs, entries, month, share]);
   const cur: BudgetCurrency = costs.filter((c) => c.currency === "USD").length > costs.filter((c) => c.currency === "AWG").length ? "USD" : "AWG";
   const of = (l: { amount: number; currency: string }) => convert(l.amount, l.currency, cur) ?? 0;
   const fixedLines = lines.filter((l) => l.category !== "gambling");
@@ -194,26 +198,31 @@ export function MonthlyCostForm({ kind }: { kind: "mortgage" | "home_insurance" 
   const router = useRouter();
   const { costs, missing, ready, uid } = useFixed();
   const mine = costs.find((c) => c.kind === kind);
-  const [amount, setAmount] = useState(""), [interest, setInterest] = useState(""), [cur, setCur] = useState<BudgetCurrency>("AWG"), [day, setDay] = useState(1);
+  const [amount, setAmount] = useState(""), [interest, setInterest] = useState(""), [partnerOn, setPartnerOn] = useState(false), [pct, setPct] = useState(""), [cur, setCur] = useState<BudgetCurrency>("AWG"), [day, setDay] = useState(1);
   const [start, setStart] = useState(""), [end, setEnd] = useState("");
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [filled, setFilled] = useState(false);
   useEffect(() => {
     if (!ready || filled) return;
     setFilled(true);
-    if (mine) { setAmount(String(mine.amount)); if (kind === "mortgage" && mine.amount2) setInterest(String(mine.amount2)); setCur(mine.currency); setDay(mine.day ?? 1); setStart(mine.start_month?.slice(0, 7) ?? ""); setEnd(mine.end_month?.slice(0, 7) ?? ""); }
+    if (mine) { setAmount(String(mine.amount)); if (kind === "mortgage" && mine.amount2) setInterest(String(mine.amount2)); if (kind === "mortgage" && mine.partner_pct) { setPartnerOn(true); setPct(String(mine.partner_pct)); } setCur(mine.currency); setDay(mine.day ?? 1); setStart(mine.start_month?.slice(0, 7) ?? ""); setEnd(mine.end_month?.slice(0, 7) ?? ""); }
   }, [ready, filled, mine]);
 
   const n = toNum(amount);
   const intr = kind === "mortgage" && toNum(interest) > 0 ? round2(toNum(interest)) : 0;
-  const draft: FixedCost = { kind, label: null, schedule: "monthly", amount: n > 0 ? n : 0, amount2: kind === "mortgage" ? intr || null : null, currency: cur, day, due_month: null, due_month2: null, start_month: start ? `${start}-01` : null, end_month: end ? `${end}-01` : null, active: true };
+  const pctN = kind === "mortgage" && partnerOn ? Math.round(toNum(pct)) : 0;
+  const partnerPct = pctN >= 1 && pctN <= 100 ? pctN : null;
+  const draft: FixedCost = { kind, label: null, schedule: "monthly", amount: n > 0 ? n : 0, amount2: kind === "mortgage" ? intr || null : null, partner_pct: partnerPct, currency: cur, day, due_month: null, due_month2: null, start_month: start ? `${start}-01` : null, end_month: end ? `${end}-01` : null, active: true };
   const left = paymentsLeft(draft, todayISO());
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(null);
     if (!(n > 0)) return setErr(kind === "mortgage" ? "Type the loan payment the bank takes each month." : "Type how much you pay each month.");
     if (start && end && end < start) return setErr("The last payment cannot be before the start.");
+    if (kind === "mortgage" && partnerOn && !partnerPct) return setErr("Type the percent your partner pays, from 1 to 100.");
     if (!uid) return setErr("Sign in again to save.");
     setBusy(true);
-    const { error } = await saveCost(uid, { kind, schedule: "monthly", amount: round2(n), amount2: kind === "mortgage" && intr > 0 ? intr : null, label: null, currency: cur, day, due_month: null, due_month2: null, start_month: draft.start_month, end_month: draft.end_month });
+    // the partner column only exists after migration_mortgage_partner.sql: send it only when it is used, or to clear one that was set
+    const sendPct = kind === "mortgage" && (partnerPct !== null || !!mine?.partner_pct);
+    const { error } = await saveCost(uid, { kind, schedule: "monthly", ...(sendPct ? { partner_pct: partnerPct } : {}), amount: round2(n), amount2: kind === "mortgage" && intr > 0 ? intr : null, label: null, currency: cur, day, due_month: null, due_month2: null, start_month: draft.start_month, end_month: draft.end_month });
     setBusy(false);
     if (error) return setErr(isMissing(error.message) ? SETUP : "Could not save. Check your connection.");
     router.push("/personal/fixed");
@@ -229,11 +238,23 @@ export function MonthlyCostForm({ kind }: { kind: "mortgage" | "home_insurance" 
         <div className="space-y-4 rounded-2xl border bg-card p-4">
           <div><label htmlFor="fx-amount" className={label}>{kind === "mortgage" ? "Loan payment" : "Monthly payment"}</label><Money id="fx-amount" value={amount} onChange={setAmount} currency={cur} onCurrency={setCur} />{kind === "mortgage" && <p className="mt-1 text-xs text-muted-foreground">What the bank takes off the loan each month.</p>}</div>
           {kind === "mortgage" && <div><label htmlFor="fx-interest" className={label}>Interest</label><Money id="fx-interest" value={interest} onChange={setInterest} currency={cur} onCurrency={setCur} /><p className="mt-1 text-xs text-muted-foreground">The interest the bank charges each month. Change it when the bank&apos;s charge changes. Leave empty if there is none.</p></div>}
+          {kind === "mortgage" && (
+            <div className="space-y-3 border-t pt-4" data-testid="partner-share">
+              <div className="flex items-center gap-3"><span className="min-w-0 flex-1"><b className="block text-[15px]">My partner pays part of it</b><span className="text-[13px] text-muted-foreground">Your budget counts only your share.</span></span><Switch checked={partnerOn} onChange={(v) => { setPartnerOn(v); if (v && !pct) setPct("50"); }} label="My partner pays part of it" /></div>
+              {partnerOn && (
+                <div>
+                  <label htmlFor="fx-pct" className={label}>Partner pays</label>
+                  <div className="flex items-center gap-2"><input id="fx-pct" inputMode="numeric" value={pct} onChange={(e) => setPct(e.target.value.replace(/\D/g, "").slice(0, 3))} className={`${field} w-28`} data-testid="partner-pct" /><span className="text-base font-semibold">%</span></div>
+                  <p className="mt-1 text-xs text-muted-foreground">If your partner is in your <Link href="/personal/household" className="font-semibold text-primary underline">Household</Link>, their budget counts their part too.</p>
+                </div>
+              )}
+            </div>
+          )}
           <div><label htmlFor="fx-day" className={label}>Paid on day of the month</label><DaySelect id="fx-day" value={day} onChange={setDay} /></div>
           <div><label htmlFor="fx-start" className={label}>Started</label><input id="fx-start" type="month" value={start} onChange={(e) => setStart(e.target.value)} className={field} /></div>
           <div><label htmlFor="fx-end" className={label}>Last payment</label><input id="fx-end" type="month" value={end} onChange={(e) => setEnd(e.target.value)} className={field} /><p className="mt-1 text-xs text-muted-foreground">Leave empty if you do not know.</p></div>
         </div>
-        {n > 0 && <Note tone="good"><span data-testid="fixed-preview">Adds <b><AmountText amount={round2(n + intr)} currency={cur} /></b>{intr > 0 ? <> (loan <AmountText amount={n} currency={cur} /> and interest <AmountText amount={intr} currency={cur} />)</> : null} to your spending every month{draft.end_month ? <> until <b>{monthLabel(draft.end_month)}</b>{left ? <>. {left.count} payment{left.count === 1 ? "" : "s"} left, {formatCurrency(left.total, cur)} in total</> : null}</> : null}.</span></Note>}
+        {n > 0 && <Note tone="good"><span data-testid="fixed-preview">Adds <b><AmountText amount={ownShare(draft, round2(n + intr))} currency={cur} /></b>{partnerPct ? <> (your {100 - partnerPct}%)</> : null}{intr > 0 ? <> (loan <AmountText amount={n} currency={cur} /> and interest <AmountText amount={intr} currency={cur} />)</> : null} to your spending every month{draft.end_month ? <> until <b>{monthLabel(draft.end_month)}</b>{left ? <>. {left.count} payment{left.count === 1 ? "" : "s"} left, {formatCurrency(left.total, cur)} in total</> : null}</> : null}.</span>{partnerPct ? <span className="mt-1 block" data-testid="partner-preview">Your partner&apos;s budget counts <b><AmountText amount={round2(round2(n + intr) - ownShare(draft, round2(n + intr)))} currency={cur} /></b> ({partnerPct}%).</span> : null}</Note>}
         <Button type="submit" className="h-12 w-full text-base" disabled={busy || !ready || missing} data-testid="fixed-save">Save</Button>
         {mine && <Button type="button" variant="outline" className="h-12 w-full" disabled={busy} onClick={stop} data-testid="fixed-stop">Stop this payment</Button>}
       </form>

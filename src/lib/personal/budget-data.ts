@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { BUDGET_COLS, SAVINGS_EVENT_COLS, SAVINGS_PLAN_COLS, SAVINGS_PLAN_COLS_BASE, withColumnFallback, withColumnFallback3 } from "@/lib/columns";
 import { onlySpending } from "@/lib/personal/price-notes";
 import { monthSavings, readEvent, readPlan } from "@/lib/personal/savings";
-import { FIXED_COST_COLS, FIXED_ENTRY_COLS } from "@/lib/columns";
-import { monthLines, readCost, readEntry, type FixedCost } from "@/lib/personal/fixed-costs";
+import { FIXED_COST_COLS, FIXED_COST_COLS_SHARE, FIXED_ENTRY_COLS } from "@/lib/columns";
+import { monthLines, readCost, readEntry, shareLines, type FixedCost } from "@/lib/personal/fixed-costs";
 import { fetchShoppingList } from "@/lib/personal/item-rules";
 import { readBudget, type BudgetSetting, type MonthInputs } from "@/lib/personal/budget";
 import { CALENDAR, periodFor, readPeriodRule, type Period, type PeriodRule } from "@/lib/personal/budget-period";
@@ -39,7 +39,9 @@ export async function fetchCurrentPeriod(supabase: SupabaseClient, today: string
 
 /** Your fixed costs (loans, insurances, credit card, gambling limit). `missing` is true when migration_fixed_costs.sql has not been run. */
 export async function fetchFixedCosts(supabase: SupabaseClient): Promise<{ costs: FixedCost[]; missing: boolean }> {
-  const { data, error } = await supabase.from("fixed_costs").select(FIXED_COST_COLS).limit(50);
+  const first = await supabase.from("fixed_costs").select(FIXED_COST_COLS_SHARE).limit(50);
+  // until migration_mortgage_partner.sql is run there is no partner column: read without it
+  const { data, error } = first.error && /partner_pct/i.test(first.error.message) ? await supabase.from("fixed_costs").select(FIXED_COST_COLS).limit(50) : first;
   if (error) return { costs: [], missing: /relation|schema cache|does not exist/i.test(error.message ?? "") };
   return { costs: ((data ?? []) as unknown as Record<string, unknown>[]).map(readCost).filter((c): c is FixedCost => !!c), missing: false };
 }
@@ -81,10 +83,13 @@ export async function fetchMonthInputs(supabase: SupabaseClient, monthStart: str
   ]);
   const savings = pl.error || ev.error ? [] : monthSavings(((pl.data ?? []) as unknown as Parameters<typeof readPlan>[0][]).map(readPlan), ((ev.data ?? []) as unknown as Parameters<typeof readEvent>[0][]).map(readEvent), monthStart);
   // fixed costs: loans, insurances, credit card and gambling that fall in this month (nothing when the table is missing)
-  const [fc, fe] = await Promise.all([
-    mine(supabase.from("fixed_costs").select(FIXED_COST_COLS).limit(50)),
+  const [fc0, fe, share] = await Promise.all([
+    mine(supabase.from("fixed_costs").select(FIXED_COST_COLS_SHARE).limit(50)),
     mine(supabase.from("fixed_entries").select(FIXED_ENTRY_COLS).gte("on_date", from).lte("on_date", end).limit(2000)),
+    // what a partner's mortgage share adds to your month (nothing when it is not set up)
+    userId ? supabase.rpc("household_mortgage_share_for", { p_user: userId, p_month: monthStart }) : supabase.rpc("household_mortgage_share", { p_month: monthStart }),
   ]);
+  const fc = fc0.error && /partner_pct/i.test(fc0.error.message) ? await mine(supabase.from("fixed_costs").select(FIXED_COST_COLS).limit(50)) : fc0;
   const costs = fc.error ? [] : ((fc.data ?? []) as unknown as Record<string, unknown>[]).map(readCost).filter((c): c is FixedCost => !!c);
   const entries = fe.error ? [] : ((fe.data ?? []) as unknown as Record<string, unknown>[]).map(readEntry).filter((e): e is NonNullable<ReturnType<typeof readEntry>> => !!e);
   // a household that shares the cost: your share of its receipts instead of what you paid (nothing when it is off or not set up)
@@ -93,7 +98,7 @@ export async function fetchMonthInputs(supabase: SupabaseClient, monthStart: str
     : (userId ? await supabase.rpc("household_split_adjust_for", { p_user: userId, p_month: monthStart }) : await supabase.rpc("household_split_adjust", { p_month: monthStart }));
   const splitRows = split.error || !Array.isArray(split.data) ? [] : (split.data as { currency: string; amount: number | string }[]).filter((x) => Number.isFinite(Number(x.amount)) && Number(x.amount) !== 0).map((x) => ({ total: Number(x.amount), currency: x.currency }));
   return {
-    fixed: monthLines(costs, entries, monthStart, range),
+    fixed: [...monthLines(costs, entries, monthStart, range), ...(share.error ? [] : shareLines(share.data))],
     shopping,
     savings,
     groceries: [...(g.error ? [] : (g.data ?? [])), ...splitRows],

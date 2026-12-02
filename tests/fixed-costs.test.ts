@@ -1,4 +1,4 @@
-import { paymentFallsOn, yearlyAlert, dueAmount, gamblingState, monthLines, nextYearly, paymentsLeft, readCost, readEntry, totalsByCategory, configuredCategories, cleanPlate, costName, PLATE_KINDS, INSURANCE_KINDS, HOME_INSURANCE_KINDS, cleanName, type FixedCost } from "../src/lib/personal/fixed-costs";
+import { paymentFallsOn, yearlyAlert, dueAmount, gamblingState, monthLines, nextYearly, paymentsLeft, readCost, readEntry, totalsByCategory, configuredCategories, cleanPlate, costName, PLATE_KINDS, INSURANCE_KINDS, HOME_INSURANCE_KINDS, cleanName, ownShare, shareLines, type FixedCost } from "../src/lib/personal/fixed-costs";
 import { budgetView, spentByArea, type BudgetSetting } from "../src/lib/personal/budget";
 
 let fail = 0;
@@ -101,4 +101,13 @@ eq("three home insurance kinds", [...HOME_INSURANCE_KINDS], ["home_insurance", "
 eq("home insurance names", [costName({ kind: "home_insurance", label: "Fire" }), costName({ kind: "home_insurance_2", label: "Life" }), costName({ kind: "home_insurance_3", label: null })], ["Home insurance Fire", "Home insurance Life", "Home insurance 3"]);
 eq("home insurance name keeps its capitals", readCost({ kind: "home_insurance_2", schedule: "monthly", amount: 60, label: "  Life   cover " })?.label, "Life cover");
 eq("cleanName", [cleanName("  Fire "), cleanName(""), cleanName(5)], ["Fire", null, null]);
+const split = c({ kind: "mortgage", schedule: "monthly", amount: 1150, amount2: 1420, partner_pct: 40 });
+eq("partner pays 40%: you count 60%", monthLines([split], [], "2026-12-01").map((l) => [l.kind, l.category, l.amount]), [["mortgage", "loans", 1542]]);
+eq("a payment is still the full amount", dueAmount(split, "2026-12-01"), 2570);
+eq("ownShare only for the mortgage", [ownShare({ kind: "mortgage", partner_pct: 25 }, 1000), ownShare({ kind: "car_loan", partner_pct: 25 }, 1000), ownShare({ kind: "mortgage", partner_pct: null }, 1000)], [750, 1000, 1000]);
+eq("partner pays all: nothing for you", monthLines([c({ kind: "mortgage", schedule: "monthly", amount: 1000, partner_pct: 100 })], [], "2026-12-01"), []);
+eq("percent read from a row", [readCost({ kind: "mortgage", schedule: "monthly", amount: 1, partner_pct: 40 })?.partner_pct, readCost({ kind: "mortgage", schedule: "monthly", amount: 1, partner_pct: 0 })?.partner_pct, readCost({ kind: "mortgage", schedule: "monthly", amount: 1, partner_pct: 101 })?.partner_pct, readCost({ kind: "car_loan", schedule: "monthly", amount: 1, partner_pct: 40 })?.partner_pct], [40, null, null, null]);
+eq("share lines", shareLines([{ currency: "AWG", amount: "1028.00" }, { currency: "EUR", amount: 5 }, { currency: "USD", amount: 0 }]), [{ kind: "mortgage", category: "loans", amount: 1028, currency: "AWG" }]);
+eq("share lines of nothing", [shareLines(null), shareLines([])], [[], []]);
+eq("partner's share counts under loans", totalsByCategory(shareLines([{ currency: "AWG", amount: 1028 }]), "AWG").loans, 1028);
 console.log("ok fixed-costs");

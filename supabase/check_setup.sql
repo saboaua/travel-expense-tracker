@@ -98,6 +98,7 @@ need_cols(tbl, col, fix) as (values
   ('fixed_costs','schedule','migration_fixed_costs.sql'),
   ('fixed_costs','end_month','migration_fixed_costs.sql'),
   ('fixed_costs','label','migration_license_plates.sql'),
+  ('fixed_costs','partner_pct','migration_mortgage_partner.sql'),
   ('grocery_categories','area','migration_shopping_categories.sql'),
   ('fixed_entries','on_date','migration_fixed_costs.sql'),
   ('profiles','push_prefs','migration_sharing_safety.sql'),

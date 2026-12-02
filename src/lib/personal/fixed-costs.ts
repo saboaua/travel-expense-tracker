@@ -26,7 +26,7 @@ export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "
 
 export type FixedCost = {
   id?: string; kind: FixedKind; schedule: FixedSchedule; amount: number; amount2: number | null; currency: BudgetCurrency;
-  label?: string | null; day: number | null; due_month: number | null; due_month2: number | null; start_month: string | null; end_month: string | null; active: boolean;
+  label?: string | null; /** the part of the mortgage your partner pays, 1 to 100 (mortgage only) */ partner_pct?: number | null; day: number | null; due_month: number | null; due_month2: number | null; start_month: string | null; end_month: string | null; active: boolean;
 };
 export type FixedEntry = { id?: string; kind: "card" | "gambling"; on_date: string; amount: number; currency: BudgetCurrency };
 export type FixedLine = { kind: FixedKind; category: FixedCategory; amount: number; currency: BudgetCurrency };
@@ -57,6 +57,7 @@ export function costName(c: Pick<FixedCost, "kind" | "label"> | undefined, kind?
 const isKind = (k: unknown): k is FixedKind => (FIXED_KINDS as readonly string[]).includes(k as string);
 const SCHEDULES: FixedSchedule[] = ["monthly", "yearly", "twice_yearly", "statement", "limit"];
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const pctOrNull = (v: unknown) => { const n = Number(v); return v != null && Number.isInteger(n) && n >= 1 && n <= 100 ? n : null; };
 const monthOrNull = (v: unknown) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 12 ? n : null; };
 const firstOfMonth = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}/.test(v) ? `${v.slice(0, 7)}-01` : null);
 
@@ -66,6 +67,7 @@ export function readCost(r: Record<string, unknown>): FixedCost | null {
   return {
     id: typeof r.id === "string" ? r.id : undefined, kind: r.kind, schedule: r.schedule as FixedSchedule,
     amount: round2(num(r.amount)), amount2: r.amount2 == null ? null : round2(num(r.amount2)), currency: r.currency === "USD" ? "USD" : "AWG",
+    partner_pct: r.kind === "mortgage" ? pctOrNull(r.partner_pct) : null,
     label: isHomeInsurance(r.kind) ? cleanName(r.label) : hasLabel(r.kind) ? cleanPlate(r.label) : null,
     day: r.day == null ? null : Math.min(28, Math.max(1, Math.round(num(r.day)))), due_month: monthOrNull(r.due_month), due_month2: monthOrNull(r.due_month2),
     start_month: firstOfMonth(r.start_month), end_month: firstOfMonth(r.end_month), active: r.active !== false,
@@ -92,6 +94,18 @@ export function monthlyAmount(c: Pick<FixedCost, "kind" | "schedule" | "amount" 
   return c.kind === "mortgage" && c.schedule === "monthly" ? round2(c.amount + (c.amount2 ?? 0)) : c.amount;
 }
 
+/** Your part of a payment: the mortgage minus the percent your partner pays. */
+export function ownShare(c: Pick<FixedCost, "kind" | "partner_pct">, amount: number): number {
+  return c.kind === "mortgage" && c.partner_pct ? round2(amount * (100 - c.partner_pct) / 100) : amount;
+}
+/** The lines a partner's share adds to this person's month (from household_mortgage_share): their part of the other mortgage, under Loans. */
+export function shareLines(rows: unknown): FixedLine[] {
+  if (!Array.isArray(rows)) return [];
+  return (rows as { currency?: unknown; amount?: unknown }[])
+    .filter((x) => (x.currency === "AWG" || x.currency === "USD") && Number.isFinite(Number(x.amount)) && Number(x.amount) > 0)
+    .map((x) => ({ kind: "mortgage" as const, category: "loans" as const, amount: round2(Number(x.amount)), currency: x.currency as BudgetCurrency }));
+}
+
 /** What falls due in a month (month = YYYY-MM-01). Statement and gambling amounts come from entries, not from here. */
 export function dueAmount(c: FixedCost, month: string): number {
   if (!c.active || !inRange(c, month)) return 0;
@@ -116,7 +130,7 @@ export function monthLines(costs: FixedCost[], entries: FixedEntry[], month: str
       for (const cur of ["AWG", "USD"] as const) { const a = sum(kind, cur); if (a > 0) out.push({ kind: c.kind, category: KIND_CATEGORY[c.kind], amount: a, currency: cur }); }
       continue;
     }
-    const a = dueAmount(c, month);
+    const a = ownShare(c, dueAmount(c, month));
     if (a > 0) out.push({ kind: c.kind, category: KIND_CATEGORY[c.kind], amount: a, currency: c.currency });
   }
   // gambling spent without a limit set still counts

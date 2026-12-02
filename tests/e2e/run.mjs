@@ -2976,6 +2976,22 @@ try {
       const m = rows().find((r) => r.kind === "mortgage");
       assert(m && m.amount === 1150 && m.amount2 === 1420, "loan payment and interest are saved: " + JSON.stringify(m));
       assert(/2,570/.test(await page.getByTestId("fixed-row-mortgage").innerText()), "the list shows the total each month");
+      // the partner pays 40%: only your 60% counts, and the form says what the partner's budget counts
+      await page.goto(`${BASE}/personal/fixed/mortgage`);
+      await page.getByRole("switch", { name: "My partner pays part of it" }).click();
+      await page.getByTestId("partner-pct").fill("40");
+      assert(/1,542/.test(await page.getByTestId("fixed-preview").innerText()) && /1,028/.test(await page.getByTestId("partner-preview").innerText()), "the form shows both shares: " + (await page.getByTestId("fixed-preview").innerText()) + " / " + (await page.getByTestId("partner-preview").innerText()));
+      await page.getByTestId("fixed-save").click();
+      await page.waitForURL((u) => u.pathname === "/personal/fixed");
+      assert(rows().find((r) => r.kind === "mortgage")?.partner_pct === 40, "the percent is saved");
+      assert(/1,542/.test(await page.getByTestId("fixed-month").innerText()), "this month counts your 60%: " + (await page.getByTestId("fixed-month").innerText()).replace(/\s+/g, " ").slice(0, 120));
+      // turned off again (once the saved percent has loaded into the form)
+      await page.goto(`${BASE}/personal/fixed/mortgage`);
+      await page.locator('[role="switch"][aria-label="My partner pays part of it"][aria-checked="true"]').waitFor();
+      await page.getByRole("switch", { name: "My partner pays part of it" }).click();
+      await page.getByTestId("fixed-save").click();
+      await page.waitForURL((u) => u.pathname === "/personal/fixed");
+      assert(!rows().find((r) => r.kind === "mortgage")?.partner_pct, "turning it off clears the percent: " + JSON.stringify(rows().find((r) => r.kind === "mortgage")));
       // two home insurances
       await page.goto(`${BASE}/personal/fixed/home-insurance`);
       await page.getByTestId("home-ins-name-1").fill("Fire");
