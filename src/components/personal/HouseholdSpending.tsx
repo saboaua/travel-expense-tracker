@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
 import { PageHeader } from "@/components/ui/page-header";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/personal/HouseholdMark";
 import { createClient } from "@/lib/supabase/client";
 import { useCachedQuery } from "@/lib/use-cached-query";
@@ -17,7 +16,7 @@ const shift = (month: string, by: number) => { const d = new Date(`${month}T00:0
 const label = (month: string) => new Date(`${month}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { day: "numeric", month: "short", timeZone: "UTC" });
 
-/** What each person in the household paid in a month, and with cost sharing on, who owes whom. */
+/** What each person in the household paid in a month, and with cost sharing on, the balance. */
 export function HouseholdSpending() {
   const hhQ = useHousehold();
   const thisMonth = `${todayISO().slice(0, 7)}-01`;
@@ -85,7 +84,7 @@ export function HouseholdSpending() {
                       <p className="text-xs">Each share is {fmt(sp.people[0]?.share ?? 0)}.</p>
                     </div>
                   ) : <p className="rounded-xl bg-muted p-3 text-sm" data-testid="spending-even">Nothing to settle.</p>}
-                {!settled && bal && <Button variant="outline" className="h-11 w-full" disabled={busy || !h.active} onClick={() => call("household_settle", { p_month: month })} data-testid="spending-settle">Settle up</Button>}
+                <Link href="/personal/household/shared" className="flex min-h-11 items-center justify-center rounded-xl border text-sm font-semibold text-primary hover:bg-accent" data-testid="spending-shared-link">Open shared costs</Link>
               </div>
             )}
           </div>

@@ -7,6 +7,7 @@ import { budgetAlerts, monthlyRecaps, gamblingAlerts, paymentDayAlerts, yearlyBi
 import { SUBSCRIPTION_COLS } from "@/lib/columns";
 import { dueForReminder as dueSubs, nextDue, type Sub } from "@/lib/subscriptions";
 import { dueForReminder as dueClients, dueNotices, noticeKey, NOTICE_STEPS } from "@/lib/iptv";
+import { sharedCostJob } from "@/lib/shared-cost-job";
 import { payScheduledBills } from "@/lib/bill-autopay";
 import { priceDropAlerts } from "@/lib/price-watch-check";
 import { sendReminderAlerts } from "@/lib/reminder-alerts";
@@ -28,6 +29,8 @@ export async function GET(req: Request) {
   try {
     // bills your bank pays by itself are marked paid on their day, before the reminders look at what is still open
     await payScheduledBills(db, today).catch((e) => { console.error("[cron] bill autopay", e instanceof Error ? e.message : e); });
+    // shared household costs: a reminder for whoever has a share to send, friendly follow-ups, and checked off when received
+    await sharedCostJob(db, today).catch((e) => { console.error("[cron] shared costs", e instanceof Error ? e.message : e); });
     // These two run on their own: they run first and on their own: a failure in the older reminders below must not lose them, and a failure here must not lose those
     const utilities = await utilityReminders(db, today).catch((e) => { console.error("[cron] utility reminders", e instanceof Error ? e.message : e); return -1; });
     const budgets = await budgetAlerts(db, today).catch((e) => { console.error("[cron] budget alerts", e instanceof Error ? e.message : e); return -1; });

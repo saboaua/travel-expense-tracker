@@ -1,3 +1,4 @@
+import { sharedCostText, type SharedCostNote } from "@/lib/personal/shared-costs";
 /**
  * The words of every phone alert. Two styles: "details" names the trip, flight, subscription or person with a date or
  * time; "private" is the old generic wording. Neither ever carries an amount, a card or document number or a confirmation code.
@@ -13,6 +14,7 @@ export const PUSH_TEXT = {
   view: { title: "Lifolio", body: "A partner opened something you shared." },
   subscription: { title: "Lifolio", body: "A subscription payment is coming up." },
   iptv: { title: "Lifolio", body: "Some IPTV clients are about to expire." },
+  sharedCost: { title: "Lifolio", body: "You have an update about your shared costs." },
   iptvClient: { title: "Lifolio", body: "Your TV subscription is about to end." },
   trip: { title: "Lifolio", body: "A trip is coming up. Open the app to check your plans." },
   flight: { title: "Lifolio", body: "A flight on your trip changed. Open the app to check it." },
@@ -52,6 +54,7 @@ export type PushData = {
   flight?: { number: string; from: string | null; to: string | null; time: string | null };
   label?: string;
   subject?: string;
+  sharedCost?: SharedCostNote;
 };
 
 const clean = (s: unknown, max: number) => (typeof s === "string" ? s.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -93,6 +96,7 @@ function detailed(kind: PushKind, d: PushData, today?: string): string | null {
       const when = d.days != null ? `${inDays(d.days)}${first.due ? ` (${shortDate(first.due, today)})` : ""}` : first.due ? `on ${shortDate(first.due, today)}` : "soon";
       return list.length === 1 ? `${clean(first.name, 40)} is due ${when}.` : `${clean(first.name, 40)} is due ${when}, and ${list.length - 1} more soon.`;
     }
+    case "sharedCost": return d.sharedCost ? sharedCostText({ ...d.sharedCost, name: clean(d.sharedCost.name, 40) || "Your partner" }) : null;
     case "iptv": {
       const n = d.count ?? 0;
       if (n < 1) return null;

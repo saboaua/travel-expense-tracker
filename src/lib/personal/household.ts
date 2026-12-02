@@ -83,12 +83,12 @@ export function balanceLine(s: Spending, me: string, fmt: (n: number) => string)
   if (!mine || Math.abs(mine.net) < 0.005) return null;
   if (mine.net > 0) {
     const debtors = s.people.filter((p) => p.user_id !== me && p.net < -0.005);
-    const who = debtors.length === 1 ? debtors[0].name : "The others";
-    return { text: `${who} ${debtors.length === 1 ? "owes" : "owe"} you ${fmt(mine.net)}`, tone: "owed" };
+    const who = debtors.length === 1 ? debtors[0].name : "the others";
+    return { text: `To receive from ${who}: ${fmt(mine.net)}`, tone: "owed" };
   }
   const creditors = s.people.filter((p) => p.user_id !== me && p.net > 0.005);
   const to = creditors.length === 1 ? creditors[0].name : "the others";
-  return { text: `You owe ${to} ${fmt(-mine.net)}`, tone: "owe" };
+  return { text: `Your share to send to ${to}: ${fmt(-mine.net)}`, tone: "owe" };
 }
 
 /** The budget line when the cost is split: your share of the household's receipts instead of what you paid. */

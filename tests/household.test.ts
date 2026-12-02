@@ -46,8 +46,8 @@ eq("paid", sp.people.map((p) => p.paid), [340, 240]);
 eq("share", sp.people[0].share, 290);
 eq("nets", sp.people.map((p) => p.net), [50, -50]);
 eq("other currency left out", sp.left.length, 1);
-eq("balance for the one owed", balanceLine(sp, "u1", fmt), { text: "Maria owes you AWG 50", tone: "owed" });
-eq("balance for the one who owes", balanceLine(sp, "u2", fmt), { text: "You owe Patrick AWG 50", tone: "owe" });
+eq("balance for the one owed", balanceLine(sp, "u1", fmt), { text: "To receive from Maria: AWG 50", tone: "owed" });
+eq("balance for the one with a share to send", balanceLine(sp, "u2", fmt), { text: "Your share to send to Patrick: AWG 50", tone: "owe" });
 eq("budget share", budgetShare(sp, "u1"), 290);
 const even = spending([rc("1", "u1", 100), rc("2", "u2", 100)], members, "AWG");
 eq("even means nothing owed", balanceLine(even, "u1", fmt), null);
@@ -55,7 +55,7 @@ eq("no receipts", spending([], members, "AWG").total, 0);
 const three: Member[] = [...members, { user_id: "u3", role: "member", name: "Eli" }];
 const t3 = spending([rc("1", "u1", 90)], three, "AWG");
 eq("three people share 30 each", t3.people.map((p) => p.share), [30, 30, 30]);
-eq("owed by the others", balanceLine(t3, "u1", fmt), { text: "The others owe you AWG 60", tone: "owed" });
+eq("owed by the others", balanceLine(t3, "u1", fmt), { text: "To receive from the others: AWG 60", tone: "owed" });
 eq("odd cents", spending([rc("1", "u1", 10)], three, "AWG").people[0].share, 3.33);
 
 // the message: who added, never what

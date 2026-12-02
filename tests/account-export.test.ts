@@ -32,6 +32,8 @@ const NOT_EXPORTED = new Set([
   "user_plans", // the plan an admin switched on for you, not data you entered
   "telegram_ask_usage", // a daily question counter, resets by itself and holds no questions
   "receipt_uploads", // receipts waiting for review: temporary, photos are deleted within days and only prices already shared remain
+  "household_sent", // "I sent my share" marks inside a household; the amounts are the household's, not one person's
+  "household_cost_reminders", // bookkeeping of which reminder the daily job made
   "household_members", // who is in your household, shown on the Household page; the lists and receipts are exported as your own
   "trip_places", // map suggestions saved for a trip, deleted the day after it ends
 ]);

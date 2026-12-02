@@ -79,6 +79,11 @@ export function HouseholdPage() {
                   <Link href="/personal/pro" className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground" data-testid="household-get-pro"><Crown className="h-4 w-4" aria-hidden="true" />Get Pro</Link>
                 </div>
               )}
+              <Link href="/personal/household/shared" className="flex min-h-14 items-center gap-3 rounded-2xl border p-4 hover:bg-accent" data-testid="household-shared-link">
+                <Receipt className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="min-w-0 flex-1"><b className="block text-sm">Shared costs</b><span className="block text-xs text-muted-foreground">Payments received, open months and reminders for your share</span></span>
+              </Link>
+
               {uid && <HouseholdList state={st} uid={uid} />}
             </>
           ) : (
@@ -113,7 +118,7 @@ export function HouseholdPage() {
 
               <Link href="/personal/household/spending" className="flex min-h-14 items-center gap-3 rounded-2xl border p-4 hover:bg-accent" data-testid="household-spending-link">
                 <Receipt className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="min-w-0 flex-1"><b className="block text-sm">Household spending</b><span className="block text-xs text-muted-foreground">What each of you paid this month{st.household.split_on ? ", and who owes whom" : ""}</span></span>
+                <span className="min-w-0 flex-1"><b className="block text-sm">Household spending</b><span className="block text-xs text-muted-foreground">What each of you paid this month{st.household.split_on ? ", and the balance" : ""}</span></span>
               </Link>
 
               {uid && <HouseholdList state={st} uid={uid} />}

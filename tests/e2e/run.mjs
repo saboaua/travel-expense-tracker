@@ -52,7 +52,7 @@ fake.seed("currencies", [
   { code: "AWG", name: "Aruban Florin", usd_rate: 0.558659, enabled: true, sort_order: 2 },
   { code: "EUR", name: "Euro", usd_rate: 1.1, enabled: true, sort_order: 3 },
 ]);
-for (const t of ["store_categories", "accounting_settings", "accounting_exports", "profiles", "trips", "expenses", "personal_projects", "personal_expenses", "personal_spends", "house_areas", "quick_spend_categories", "utility_bills", "utility_autopay", "utility_prefs", "personal_budgets", "fixed_costs", "fixed_entries", "savings_plans", "savings_events", "price_checks", "grocery_receipts", "grocery_items", "travel_documents", "loyalty_cards", "security_events", "audit_logs", "support_requests", "subscriptions", "iptv_customers", "iptv_clients", "iptv_renewals", "trip_flights", "trip_papers", "entry_card_details", "trip_entry_cards", "price_imports", "shared_prices", "fuel_fillups", "grocery_price_matches", "grocery_online_matches", "grocery_online_prefs", "online_order_prefs", "price_watches", "store_catalog", "shopping_list_items", "grocery_item_rules", "store_locations", "bill_email_addresses", "bill_email_senders", "bill_email_log", "user_plans", "payment_settings", "plan_payments", "btc_addresses", "btc_wallet", "pro_limits", "business_projects", "business_project_receipts", "ai_scan_usage", "bill_email_held", "supermarket_places", "supermarket_places_removed", "logo_library", "receipt_types", "telegram_notify_prefs"]) fake.table(t);
+for (const t of ["store_categories", "accounting_settings", "accounting_exports", "profiles", "trips", "expenses", "personal_projects", "personal_expenses", "personal_spends", "house_areas", "quick_spend_categories", "utility_bills", "household_cost_prefs", "utility_autopay", "utility_prefs", "personal_budgets", "fixed_costs", "fixed_entries", "savings_plans", "savings_events", "price_checks", "grocery_receipts", "grocery_items", "travel_documents", "loyalty_cards", "security_events", "audit_logs", "support_requests", "subscriptions", "iptv_customers", "iptv_clients", "iptv_renewals", "trip_flights", "trip_papers", "entry_card_details", "trip_entry_cards", "price_imports", "shared_prices", "fuel_fillups", "grocery_price_matches", "grocery_online_matches", "grocery_online_prefs", "online_order_prefs", "price_watches", "store_catalog", "shopping_list_items", "grocery_item_rules", "store_locations", "bill_email_addresses", "bill_email_senders", "bill_email_log", "user_plans", "payment_settings", "plan_payments", "btc_addresses", "btc_wallet", "pro_limits", "business_projects", "business_project_receipts", "ai_scan_usage", "bill_email_held", "supermarket_places", "supermarket_places_removed", "logo_library", "receipt_types", "telegram_notify_prefs"]) fake.table(t);
 
 const PAT = fake.addUser({ email: "pat@example.com", password: "Correct-Horse-1", role: "user", full_name: "Pat Tester" });
 fake.addUser({ email: "newbie@example.com", password: "Temp-Pass-1", role: "user", full_name: "New Person" });
@@ -89,7 +89,7 @@ const travelerCountries = new Set();
 let travelerSeen = false;
 const shelf = { rows: [], check: false, calls: [] };
 // Household: a small stand-in for the database functions of migration_household.sql
-const hh = { household: null, members: [], invites: [], settled: [], canHost: false, receipts: [], calls: [] };
+const hh = { household: null, members: [], invites: [], settled: [], canHost: false, receipts: [], calls: [], payments: [], sent: [] };
 const hhState = (uid) => {
   const mine = hh.household && hh.members.some((m) => m.user_id === uid);
   if (!mine) return { household: null, my_invites: [], can_host: hh.canHost };
@@ -105,6 +105,19 @@ const hhRpc = (name, body, uid) => {
   if (name === "household_set_split") { hh.household.split_on = body.p_on === true; hh.household.split_from = body.p_on ? "2026-11-01" : null; return { status: 200, body: null }; }
   if (name === "household_settle") { hh.settled.push(String(body.p_month).slice(0, 7) + "-01"); return { status: 200, body: null }; }
   if (name === "household_month") return { status: 200, body: hh.receipts.filter((r) => String(r.purchase_date).slice(0, 7) === String(body.p_month).slice(0, 7)).map((r) => ({ ...r, mine: r.paid_by === uid })) };
+  if (name === "household_ledger") {
+    // the grocery split per month, as household_cost_nets does it
+    const nets = [];
+    if (hh.household?.split_on) for (const mo of [...new Set(hh.receipts.map((r) => String(r.purchase_date).slice(0, 7)))]) {
+      const rs = hh.receipts.filter((r) => String(r.purchase_date).slice(0, 7) === mo && r.currency === "AWG");
+      const total = rs.reduce((a, r) => a + r.total, 0);
+      for (const m of hh.members) nets.push({ month: `${mo}-01`, user_id: m.user_id, currency: "AWG", net: rs.filter((r) => r.paid_by === m.user_id).reduce((a, r) => a + r.total, 0) - total / hh.members.length });
+    }
+    return { status: 200, body: { household_id: hh.household.id, nets, payments: hh.payments, sent: hh.sent, settled: hh.settled } };
+  }
+  if (name === "household_record_payment") { hh.payments.push({ id: `p000000${hh.payments.length + 1}-0000-4000-8000-000000000001`, month: String(body.p_month).slice(0, 7) + "-01", currency: body.p_currency, from_user: body.p_from, to_user: uid, amount: body.p_amount, paid_on: body.p_paid_on, note: body.p_note }); return { status: 200, body: null }; }
+  if (name === "household_void_payment") { hh.payments = hh.payments.filter((p) => p.id !== body.p_id); return { status: 200, body: null }; }
+  if (name === "household_mark_sent") { hh.sent = hh.sent.filter((x) => x.user_id !== uid); if (body.p_on) hh.sent.push({ month: String(body.p_month).slice(0, 7) + "-01", currency: body.p_currency, user_id: uid }); return { status: 200, body: null }; }
   if (name === "household_split_adjust" || name === "household_split_adjust_range") return { status: 200, body: [] };
   if (name === "household_others") return { status: 200, body: hh.members.filter((m) => m.user_id !== uid).map((m) => m.user_id) };
   return null;
@@ -4565,12 +4578,16 @@ try {
       assert((await page.getByTestId("list-tick").first().boundingBox()).height >= 44, "the tick is a full tap target");
 
       // spending: Pat paid 340, Maria 240
-      const rc = (id, paid_by, total, currency = "AWG") => ({ id: `c000000${id}-0000-4000-8000-000000000001`, paid_by, store: `Store ${id}`, purchase_date: "2026-11-05", total, currency });
+      // last month's receipts, so the month is closed for the shared costs ledger
+      const prevMonth = (() => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); })();
+      const rc = (id, paid_by, total, currency = "AWG") => ({ id: `c000000${id}-0000-4000-8000-000000000001`, paid_by, store: `Store ${id}`, purchase_date: `${prevMonth}-05`, total, currency });
       const meId = hh.members[0].user_id;
       hh.receipts = [rc(1, meId, 200), rc(2, meId, 140), rc(3, MARIA, 240), rc(4, MARIA, 50, "USD")];
       await page.getByTestId("household-spending-link").click();
       await page.waitForURL((u) => u.pathname === "/personal/household/spending");
+      await page.getByTestId("spending-prev").click();
       await page.getByTestId("spending-person").first().waitFor();
+      await page.waitForFunction(() => /340/.test(document.querySelector('[data-testid="spending-people"]')?.textContent ?? ""));
       const ppl = await page.getByTestId("spending-people").textContent();
       assert(/340/.test(ppl) && /240/.test(ppl), "what each paid: " + ppl);
       assert(/580/.test(await page.getByTestId("spending-total").textContent()), "the household total");
@@ -4579,9 +4596,26 @@ try {
       await page.getByTestId("spending-split-switch").click();
       await page.getByTestId("spending-balance").waitFor();
       const bal = await page.getByTestId("spending-balance").textContent();
-      assert(/Maria owes you/.test(bal) && /50/.test(bal), "the balance: " + bal);
-      await page.getByTestId("spending-settle").click();
-      await page.getByTestId("spending-settled").waitFor();
+      assert(/To receive from Maria/.test(bal) && /50/.test(bal) && !/owe/i.test(bal), "the balance, in neutral words: " + bal);
+      // shared costs: the closed month waits, a partial payment is recorded, then the rest closes it
+      await page.getByTestId("spending-shared-link").click();
+      await page.waitForURL((u) => u.pathname === "/personal/household/shared");
+      await page.getByTestId("shared-month").first().waitFor();
+      assert(/50/.test(await page.getByTestId("shared-receive").textContent()) && !/owe/i.test(await page.getByTestId("shared-summary").textContent()), "the summary says what is to be received, with no debt wording");
+      assert(/Waiting/.test(await page.getByTestId("shared-status").first().textContent()), "the closed month is waiting");
+      await page.getByTestId("shared-receive-btn").click();
+      await page.locator("#sc-amount").fill("20");
+      await page.getByTestId("shared-save").click();
+      await page.getByTestId("shared-payment").first().waitFor();
+      assert(/Partly received/.test(await page.getByTestId("shared-status").first().textContent()) && /30/.test(await page.getByTestId("shared-receive").textContent()), "a partial payment shows partly received and what is left");
+      await page.getByTestId("shared-receive-btn").click();
+      await page.getByTestId("shared-save").click();
+      await page.waitForFunction(() => /Received/.test(document.querySelector('[data-testid="shared-status"]')?.textContent ?? ""));
+      assert(hh.payments.length === 2 && hh.payments.reduce((a, p) => a + p.amount, 0) === 50, "two payments of 20 and 30 are saved");
+      assert(await page.getByTestId("shared-even").isVisible(), "all received: nothing is waiting");
+      await page.getByTestId("shared-undo").first().click();
+      await page.waitForFunction(() => /Partly received/.test(document.querySelector('[data-testid="shared-status"]')?.textContent ?? ""));
+      assert(!!(await page.locator("#sc-follow").inputValue()), "the reminder settings are there");
       assert((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), "no sideways scroll");
 
       // the owner's Pro ended: the household is paused and the shared list is read-only
