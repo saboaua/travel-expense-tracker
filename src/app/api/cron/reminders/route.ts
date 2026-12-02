@@ -7,6 +7,7 @@ import { budgetAlerts, monthlyRecaps, gamblingAlerts, paymentDayAlerts, yearlyBi
 import { SUBSCRIPTION_COLS } from "@/lib/columns";
 import { dueForReminder as dueSubs, nextDue, type Sub } from "@/lib/subscriptions";
 import { dueForReminder as dueClients, dueNotices, noticeKey, NOTICE_STEPS } from "@/lib/iptv";
+import { payScheduledBills } from "@/lib/bill-autopay";
 import { priceDropAlerts } from "@/lib/price-watch-check";
 import { sendReminderAlerts } from "@/lib/reminder-alerts";
 import { daysBetween, todayISO } from "@/lib/utils";
@@ -25,6 +26,8 @@ export async function GET(req: Request) {
   const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const today = todayISO();
   try {
+    // bills your bank pays by itself are marked paid on their day, before the reminders look at what is still open
+    await payScheduledBills(db, today).catch((e) => { console.error("[cron] bill autopay", e instanceof Error ? e.message : e); });
     // These two run on their own: they run first and on their own: a failure in the older reminders below must not lose them, and a failure here must not lose those
     const utilities = await utilityReminders(db, today).catch((e) => { console.error("[cron] utility reminders", e instanceof Error ? e.message : e); return -1; });
     const budgets = await budgetAlerts(db, today).catch((e) => { console.error("[cron] budget alerts", e instanceof Error ? e.message : e); return -1; });

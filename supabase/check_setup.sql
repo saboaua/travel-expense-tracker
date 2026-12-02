@@ -64,6 +64,7 @@ need_cols(tbl, col, fix) as (values
   ('profiles','welcome_tracks','migration_welcome_tour.sql'),
   ('bill_email_log','account','migration_bill_email_accounts.sql'),
   ('utility_prefs','remind_day','migration_utilities.sql'),
+  ('utility_bills','auto_pay_on','migration_bill_autopay.sql'),
   -- Groceries
   ('grocery_receipts','prices_only','migration_price_notes.sql'),
   -- Budget
@@ -187,6 +188,7 @@ need_tables(tbl, fix) as (values
   ('bill_email_senders','migration_bill_emails.sql'),
   ('bill_email_log','migration_bill_emails.sql'),
   ('utility_prefs','migration_utilities.sql'),
+  ('utility_autopay','migration_bill_autopay.sql'),
   ('personal_budgets','migration_budget.sql'),
   ('personal_budget_period','migration_budget_period.sql'),
   ('savings_plans','migration_savings.sql'),

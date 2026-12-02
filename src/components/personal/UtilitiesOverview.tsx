@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Select } from "@/components/ui/select";
 import { useUtilityBills } from "@/lib/personal/use-utility-bills";
-import { dueBills, dueLabel, kindLabel, monthChange, monthLabel, monthStart, paidIn, percentChange, shiftMonth, splitByKind, trend, type BillRow } from "@/lib/personal/utilities";
+import { dueBills, scheduledBills, autoPayText, dueLabel, kindLabel, monthChange, monthLabel, monthStart, paidIn, percentChange, shiftMonth, splitByKind, trend, type BillRow } from "@/lib/personal/utilities";
 import { EmailChip, LateChip, MissingChip, Money, PaidChip, addAmountBtn, payBtn, reviewBtn, RefChip, SoonChip, SplitBar, TrendBars, UtilityIcon } from "@/components/personal/utility-ui";
 import { MarkPaidSheet } from "@/components/personal/MarkPaidSheet";
 import { formatCurrency, formatDate, todayISO } from "@/lib/utils";
@@ -35,6 +35,7 @@ export function UtilitiesOverview() {
   const all = rows ?? [];
   const paid = useMemo(() => paidIn(all, month), [all, month]);
   const due = useMemo(() => dueBills(all), [all]);
+  const scheduled = useMemo(() => scheduledBills(all), [all]);
   const { total } = useMemo(() => monthChange(all, month), [all, month]);
   const isNow = month === monthStart(today);
   const months = useMemo(() => trend(all, month, 4), [all, month]);
@@ -138,6 +139,27 @@ export function UtilitiesOverview() {
             </section>
           )}
 
+          {scheduled.length > 0 && (
+            <section aria-labelledby="util-auto-h">
+              <div className="mt-2"><h2 id="util-auto-h" className={secLabel}>Your bank pays these</h2><p className="mt-0.5 text-xs text-muted-foreground">Marked paid by itself on the day. Nothing to do.</p></div>
+              <ul className={`mt-2 divide-y px-4 ${card}`} data-testid="util-auto-list">
+                {scheduled.map((b) => (
+                  <li key={b.id} data-testid="util-auto">
+                    <Link href={`/personal/utilities/add?id=${b.id}`} className="flex min-h-14 items-center gap-3 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                      <UtilityIcon kind={b.kind} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-bold">{kindLabel(b.kind)}{b.provider ? <span className="font-medium text-muted-foreground"> · {b.provider}</span> : null}</span>
+                        <span className="block text-[12.5px] text-muted-foreground">{forMonth(b)}</span>
+                        <span className="mt-1 flex flex-wrap gap-1.5"><SoonChip text={autoPayText(b, formatDate) ?? ""} />{b.source === "email" && <EmailChip />}</span>
+                      </span>
+                      <Money amount={Number(b.amount)} currency={b.currency} className="text-[17px]" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <section aria-labelledby="util-paid-h">
             <div className="mt-2 flex items-baseline justify-between"><h2 id="util-paid-h" className={secLabel}>Paid in {mName}</h2>{paid.length > 0 && <Money amount={toAwg(total)} currency="AWG" className="text-[15px]" />}</div>
             <div className={`mt-2 px-4 ${card}`} data-testid="util-list">
@@ -151,7 +173,7 @@ export function UtilitiesOverview() {
                         <UtilityIcon kind={b.kind} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[15px] font-bold">{kindLabel(b.kind)}{b.provider ? <span className="font-medium text-muted-foreground"> · {b.provider}</span> : null}</span>
-                          <span className="block text-[12.5px] text-muted-foreground">{forMonth(b)} · paid {b.paid_on ? formatDate(b.paid_on) : ""}{b.waiting ? " · waiting to send" : ""}</span>
+                          <span className="block text-[12.5px] text-muted-foreground">{forMonth(b)} · {b.auto_pay_on ? autoPayText(b, formatDate) : `paid ${b.paid_on ? formatDate(b.paid_on) : ""}`}{b.waiting ? " · waiting to send" : ""}</span>
                           <span className="mt-1 flex flex-wrap gap-1.5"><PaidChip />{b.payment_ref && <RefChip value={b.payment_ref} />}</span>
                         </span>
                         <Money amount={Number(b.amount)} currency={b.currency} className="text-[17px]" />

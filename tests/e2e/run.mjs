@@ -52,7 +52,7 @@ fake.seed("currencies", [
   { code: "AWG", name: "Aruban Florin", usd_rate: 0.558659, enabled: true, sort_order: 2 },
   { code: "EUR", name: "Euro", usd_rate: 1.1, enabled: true, sort_order: 3 },
 ]);
-for (const t of ["store_categories", "accounting_settings", "accounting_exports", "profiles", "trips", "expenses", "personal_projects", "personal_expenses", "personal_spends", "house_areas", "quick_spend_categories", "utility_bills", "utility_prefs", "personal_budgets", "fixed_costs", "fixed_entries", "savings_plans", "savings_events", "price_checks", "grocery_receipts", "grocery_items", "travel_documents", "loyalty_cards", "security_events", "audit_logs", "support_requests", "subscriptions", "iptv_customers", "iptv_clients", "iptv_renewals", "trip_flights", "trip_papers", "entry_card_details", "trip_entry_cards", "price_imports", "shared_prices", "fuel_fillups", "grocery_price_matches", "grocery_online_matches", "grocery_online_prefs", "online_order_prefs", "price_watches", "store_catalog", "shopping_list_items", "grocery_item_rules", "store_locations", "bill_email_addresses", "bill_email_senders", "bill_email_log", "user_plans", "payment_settings", "plan_payments", "btc_addresses", "btc_wallet", "pro_limits", "business_projects", "business_project_receipts", "ai_scan_usage", "bill_email_held", "supermarket_places", "supermarket_places_removed", "logo_library", "receipt_types", "telegram_notify_prefs"]) fake.table(t);
+for (const t of ["store_categories", "accounting_settings", "accounting_exports", "profiles", "trips", "expenses", "personal_projects", "personal_expenses", "personal_spends", "house_areas", "quick_spend_categories", "utility_bills", "utility_autopay", "utility_prefs", "personal_budgets", "fixed_costs", "fixed_entries", "savings_plans", "savings_events", "price_checks", "grocery_receipts", "grocery_items", "travel_documents", "loyalty_cards", "security_events", "audit_logs", "support_requests", "subscriptions", "iptv_customers", "iptv_clients", "iptv_renewals", "trip_flights", "trip_papers", "entry_card_details", "trip_entry_cards", "price_imports", "shared_prices", "fuel_fillups", "grocery_price_matches", "grocery_online_matches", "grocery_online_prefs", "online_order_prefs", "price_watches", "store_catalog", "shopping_list_items", "grocery_item_rules", "store_locations", "bill_email_addresses", "bill_email_senders", "bill_email_log", "user_plans", "payment_settings", "plan_payments", "btc_addresses", "btc_wallet", "pro_limits", "business_projects", "business_project_receipts", "ai_scan_usage", "bill_email_held", "supermarket_places", "supermarket_places_removed", "logo_library", "receipt_types", "telegram_notify_prefs"]) fake.table(t);
 
 const PAT = fake.addUser({ email: "pat@example.com", password: "Correct-Horse-1", role: "user", full_name: "Pat Tester" });
 fake.addUser({ email: "newbie@example.com", password: "Temp-Pass-1", role: "user", full_name: "New Person" });
@@ -4724,6 +4724,42 @@ try {
     } finally {
       await ctx.close();
       for (const t of ["utility_bills", "utility_prefs"]) fake.table(t).splice(0);
+    }
+  });
+
+  await test("utilities: a bill the bank pays by itself shows when it will be paid, is not late, and is remembered for every month", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      const pay = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+      await page.goto(`${BASE}/personal/utilities/add`);
+      await page.getByRole("button", { name: "Trash", exact: true }).click();
+      await page.locator("#ub-amount").fill("25");
+      await page.getByRole("button", { name: "Not paid yet" }).click();
+      await page.getByTestId("ub-auto-switch").click();
+      await page.locator("#ub-auto-day").selectOption(String(Number(pay.slice(8, 10))));
+      assert(await page.getByTestId("ub-auto-every").isChecked(), "every month is on by default");
+      await page.getByTestId("util-save").click();
+      await page.waitForURL((u) => u.pathname === "/personal/utilities");
+      await page.getByTestId("util-auto").first().waitFor();
+      const row = fake.table("utility_bills").find((r) => r.kind === "trash");
+      assert(row && row.paid_on == null && row.auto_pay_on === pay, "the bill is saved unpaid with the date the bank pays it");
+      assert(/Pays/.test(await page.getByTestId("util-auto-list").textContent()), "the list says when it will be paid");
+      assert(!(await page.getByTestId("util-due").count()), "it is not in the due or late list");
+      assert(fake.table("utility_autopay").some((r) => r.user_id === PAT && r.kind === "trash" && Number(r.day) === Number(pay.slice(8, 10))), "the day is remembered for every trash bill");
+      // the daily job pays it on its day
+      row.paid_on = row.auto_pay_on;
+      await page.reload();
+      await page.getByTestId("util-row").first().waitFor().catch(() => {});
+      await page.getByText(/automatically/).first().waitFor({ state: "attached" }).catch(() => {});
+      assert(!(await page.getByTestId("util-auto").count()), "once paid it leaves the bank list");
+      assert((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), "no sideways scroll");
+    } finally {
+      await ctx.close();
+      for (const t of ["utility_bills", "utility_autopay"]) fake.table(t).splice(0);
     }
   });
 

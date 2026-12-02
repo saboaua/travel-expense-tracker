@@ -16,6 +16,7 @@ import { AmountField } from "@/components/personal/AmountField";
 import { useUsdRate } from "@/lib/personal/use-rate";
 import { parseAmount, QUICK_DEFAULT_CURRENCY } from "@/lib/personal/quick-spend";
 import { useUtilityBills } from "@/lib/personal/use-utility-bills";
+import { savedAutoPayDay, scheduleForNewBill } from "@/lib/bill-autopay";
 import { cleanRef, isKind, kindLabel, lastProvider, defaultBillMonth, usualLag, monthLabel, monthStart, shiftMonth, UTILITY_KINDS } from "@/lib/personal/utilities";
 import { todayISO } from "@/lib/utils";
 import { browserOutbox } from "@/lib/outbox";
@@ -58,6 +59,14 @@ export function UtilityBillForm() {
   // The rate a saved bill was entered with: editing it must not quietly swap in today's rate
   const [rateTouched, setRateTouched] = useState(false);
   const [savedRate, setSavedRate] = useState<{ currency: string; rate: number } | null>(null);
+  // the bank pays this bill by itself on a day of the month
+  const [autoOn, setAutoOn] = useState(false);
+  const [autoDay, setAutoDay] = useState("30");
+  const [autoEvery, setAutoEvery] = useState(true);
+  const [autoTouched, setAutoTouched] = useState(false);
+  const [hadAuto, setHadAuto] = useState(false);
+  const [savedDay, setSavedDay] = useState<number | null>(null);
+  const [stopEvery, setStopEvery] = useState(false);
 
   // ?kind= presets the utility, ?id= opens an existing bill
   useEffect(() => {
@@ -74,12 +83,29 @@ export function UtilityBillForm() {
     setKind(b.kind); setProvider(b.provider ?? ""); setProviderTouched(true); setMonth(b.bill_month); setMonthTouched(true);
     setAmount(Number(b.amount) > 0 ? String(b.amount) : ""); setCurrency(b.currency);
     // a bill that came by email and is still unpaid is opened to be paid: Paid, today, ready to confirm
-    const emailDue = b.source === "email" && !b.paid_on;
+    const emailDue = b.source === "email" && !b.paid_on && !b.auto_pay_on;
+    // a bill the bank already paid opens as paid; "Not paid yet" then undoes the automatic payment
+    setHadAuto(!!b.auto_pay_on); setAutoTouched(true);
+    if (b.auto_pay_on && !b.paid_on) { setAutoOn(true); setAutoDay(String(Number(b.auto_pay_on.slice(8, 10)))); }
     if (b.source === "email") setFromEmail({ check: !!b.needs_check });
     setPaid(emailDue ? true : !!b.paid_on); setPaidOn(b.paid_on ?? todayISO());
     setDueDate(b.due_date ?? ""); setNotes(b.notes ?? ""); setPayRef(b.payment_ref ?? ""); setHadRef(!!b.payment_ref); setCurrentPath(b.receipt_path ?? null);
     if (Number(b.exchange_rate) > 0) setSavedRate({ currency: b.currency, rate: Number(b.exchange_rate) });
   }, [editId, rows, loadedEdit]);
+  // the day saved for "every month" for this kind of bill
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session || !live) return;
+      const d = await savedAutoPayDay(supabase, session.user.id, kind);
+      if (!live) return;
+      setSavedDay(d); setStopEvery(false);
+      if (d && !editId && !autoTouched) { setAutoOn(true); setAutoDay(String(d)); }
+    })().catch(() => {});
+    return () => { live = false; };
+  }, [kind, editId, autoTouched]);
   // The company you used last for this utility is filled in until you type your own
   useEffect(() => {
     if (!rows || editId || providerTouched) return;
@@ -119,6 +145,12 @@ export function UtilityBillForm() {
         ...(paid && cleanRef(payRef) ? { payment_ref: cleanRef(payRef) } : hadRef ? { payment_ref: paid ? cleanRef(payRef) : null } : {}),
         ...(fromEmail ? { needs_check: false } : {}),
       };
+      const day = Number(autoDay);
+      const scheduled = !paid && autoOn && amt > 0 && day >= 1 && day <= 31;
+      const autoDate = scheduled ? scheduleForNewBill(day, { due_date: dueDate || null, bill_month: month }, todayISO()) : null;
+      // only sent when there is a date (or one is being cleared), so a database without the new column keeps working
+      if (autoDate) Object.assign(row, { auto_pay_on: autoDate });
+      else if (hadAuto) Object.assign(row, { auto_pay_on: null });
       const waiting = (await browserOutbox.list().catch(() => [])).find((i) => i.id === editId) ?? null;
       await saveRow({
         api: makeRowApi(supabase), store: browserOutbox, userId: uid, table: "utility_bills", id: editId ?? undefined, row,
@@ -126,6 +158,19 @@ export function UtilityBillForm() {
         keep: (path, blob) => browserBlobs.put(`receipts/${path}`, blob), waiting,
         label: `${kindLabel(kind)} bill`, summary: `Utility bill · ${editId ? "change" : "new"}`,
       });
+      // "every month": remember the day, and give it to the unpaid bills of this kind that are already here
+      try {
+        if (scheduled && autoEvery) {
+          await supabase.from("utility_autopay").upsert({ user_id: uid, kind, day, updated_at: new Date().toISOString() });
+          const open = await supabase.from("utility_bills").select("id, amount, due_date").eq("kind", kind).is("paid_on", null).is("auto_pay_on", null).limit(100);
+          for (const o of (open.data ?? []) as { id: string; amount: number | string; due_date: string | null }[]) {
+            if (o.id === editId || !(Number(o.amount) > 0)) continue;
+            await supabase.from("utility_bills").update({ auto_pay_on: scheduleForNewBill(day, { due_date: o.due_date, bill_month: month }, todayISO()) }).eq("id", o.id);
+          }
+        } else if (stopEvery && savedDay) {
+          await supabase.from("utility_autopay").delete().eq("kind", kind);
+        }
+      } catch { /* the bill itself is saved; the every-month setting needs the new database setup */ }
       router.push("/personal/utilities");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save.");
@@ -190,7 +235,24 @@ export function UtilityBillForm() {
               <label htmlFor="ub-ref" className="mb-1 mt-3 block text-xs text-muted-foreground">Payment reference <span>(optional, from your online payment)</span></label><Input id="ub-ref" value={payRef} onChange={(e) => setPayRef(e.target.value)} maxLength={80} autoComplete="off" className="h-12" /></div>
           ) : (
             <div className="mt-2"><label htmlFor="ub-due" className="mb-1 block text-xs text-muted-foreground">Due date <span>(optional)</span></label><Input id="ub-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="h-12" /></div>
-          )}
+                    )}
+          {!paid && (
+            <div className="mt-3 rounded-xl border bg-muted/40 p-3" data-testid="ub-auto">
+              <div className="flex items-center justify-between gap-3">
+                <span id="ub-auto-l" className="text-sm font-semibold">My bank pays it automatically</span>
+                <button type="button" role="switch" aria-checked={autoOn} aria-labelledby="ub-auto-l" data-testid="ub-auto-switch" onClick={() => { setAutoTouched(true); setAutoOn((v) => !v); }} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${autoOn ? "bg-primary" : "bg-muted-foreground/40"}`}><span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition-all ${autoOn ? "left-[22px]" : "left-0.5"}`} /></button>
+              </div>
+              {autoOn ? (
+                <div className="mt-3 space-y-2">
+                  <label htmlFor="ub-auto-day" className="block text-xs text-muted-foreground">Payment day of the month <span>(short months use the last day)</span></label>
+                  <Select id="ub-auto-day" value={autoDay} onChange={(e) => setAutoDay(e.target.value)}>{Array.from({ length: 31 }, (_, i) => <option key={i + 1} value={String(i + 1)}>{i + 1}</option>)}</Select>
+                  <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={autoEvery} onChange={(e) => setAutoEvery(e.target.checked)} className="h-5 w-5" data-testid="ub-auto-every" />Every month for {kindLabel(kind)}</label>
+                  <p className="text-xs text-muted-foreground">On that day the bill is marked paid by itself and counts in that month.</p>
+                </div>
+              ) : savedDay ? (
+                <label className="mt-2 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={stopEvery} onChange={(e) => setStopEvery(e.target.checked)} className="h-5 w-5" />Stop automatic payment for every {kindLabel(kind)} bill</label>
+              ) : null}
+            </div>)}
         </div>
 
         <div>

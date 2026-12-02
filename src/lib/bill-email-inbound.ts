@@ -3,6 +3,7 @@ import { htmlToText, MONTH_NAMES, originalSender, parseBillEmail, senderEmail, t
 import { AWG_PER_USD } from "@/lib/personal/dashboard";
 import { isMissingColumn } from "@/lib/columns";
 import { todayISO } from "@/lib/utils";
+import { savedAutoPayDay, scheduleForNewBill } from "@/lib/bill-autopay";
 import { UTILITY_KINDS } from "@/lib/personal/utilities";
 import { orderMailWanted, orderSiteInForward, orderSiteOfSender, parseOrderEmail } from "@/lib/personal/order-email";
 import { onlinePaid, siteLabel } from "@/lib/personal/online-orders";
@@ -200,8 +201,12 @@ export async function handleInbound(db: SupabaseClient, p: InboundPayload, notif
   const kind = pv && UTILITY_KINDS.some((k) => k.id === pv.kind) ? pv.kind : parsed.kind;
   const company = pv?.provider?.trim() || parsed.company;
 
-  const row = billRow(userId, bill, kind, company, p.MessageID);
-  const ins = await db.from("utility_bills").insert(row).select("id").single();
+  const row: ReturnType<typeof billRow> & { auto_pay_on?: string } = billRow(userId, bill, kind, company, p.MessageID);
+  // the bank pays this kind of bill by itself: give it the saved date (skipped when the setup has not been run)
+  const autoOn = row.amount > 0 ? scheduleForNewBill(await savedAutoPayDay(db, userId, kind), { due_date: row.due_date, bill_month: row.bill_month }, todayISO()) : null;
+  if (autoOn) row.auto_pay_on = autoOn;
+  let ins = await db.from("utility_bills").insert(row).select("id").single();
+  if (ins.error && autoOn && /auto_pay_on|schema cache/i.test(ins.error.message)) { delete row.auto_pay_on; ins = await db.from("utility_bills").insert(row).select("id").single(); }
   if (ins.error || !ins.data) return { ok: false, error: ins.error?.message ?? "could not save the bill" };
   const billId = (ins.data as { id: string }).id;
 

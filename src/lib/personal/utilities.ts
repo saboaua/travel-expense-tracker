@@ -22,7 +22,26 @@ export type BillRow = {
   source?: string | null; needs_check?: boolean | null;
   /** The number from your online payment confirmation, when you typed one */
   payment_ref?: string | null;
+  /** The day your bank pays this bill by itself; the daily job marks it paid then */
+  auto_pay_on?: string | null;
 };
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const lastDayOf = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+
+/** The first date on or after `from` that falls on day N of a month (day 30 in February = the 28th/29th). */
+export function autoPayDate(from: string, day: number): string {
+  const d = Math.min(Math.max(Math.round(day), 1), 31);
+  for (let i = 0; i < 3; i++) {
+    const m = shiftMonth(monthStart(from), i);
+    const date = `${m.slice(0, 7)}-${pad2(Math.min(d, lastDayOf(m)))}`;
+    if (date >= from) return date;
+  }
+  return from;
+}
+
+/** A bill your bank will pay by itself and that has not been paid yet: not late, nothing to do. */
+export const isScheduled = (b: { paid_on?: string | null; auto_pay_on?: string | null; amount?: number | string }) => !b.paid_on && !!b.auto_pay_on && num(b.amount) > 0;
 
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -53,7 +72,7 @@ export function paidIn(rows: BillRow[], month: string): BillRow[] {
 
 /** Bills not paid yet, soonest due first (no due date last). */
 export function dueBills(rows: BillRow[]): BillRow[] {
-  return rows.filter((r) => !r.paid_on).sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.bill_month.localeCompare(b.bill_month));
+  return rows.filter((r) => !r.paid_on && !isScheduled(r)).sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.bill_month.localeCompare(b.bill_month));
 }
 
 /** Whole months from the month a bill is for to the month it was paid ("September" bill paid in November = 2). */
@@ -152,6 +171,22 @@ export function dueLabel(bill: { due_date?: string | null }, today: string): { t
   if (d === 0) return { text: "Due today", state: "soon" };
   if (d === 1) return { text: "Due tomorrow", state: "soon" };
   return { text: `Due in ${d} days`, state: d <= 7 ? "soon" : "later" };
+}
+
+/** Scheduled bills whose payment day has come: they are paid on that day. */
+export function autoPayDueNow(rows: BillRow[], today: string): BillRow[] {
+  return rows.filter((r) => isScheduled(r) && (r.auto_pay_on as string) <= today);
+}
+
+/** "Pays Dec 30" / "Paid Dec 30 automatically" wording for a bill with a bank schedule. */
+export function autoPayText(b: { paid_on?: string | null; auto_pay_on?: string | null }, fmt: (d: string) => string): string | null {
+  if (!b.auto_pay_on) return null;
+  return b.paid_on ? `Paid ${fmt(b.paid_on)} automatically` : `Pays ${fmt(b.auto_pay_on)}`;
+}
+
+/** Bills waiting for their automatic payment day, soonest first. */
+export function scheduledBills(rows: BillRow[]): BillRow[] {
+  return rows.filter(isScheduled).sort((a, b) => (a.auto_pay_on ?? "").localeCompare(b.auto_pay_on ?? ""));
 }
 
 /** This month against last month as a whole percent; null when nothing was paid last month. */
