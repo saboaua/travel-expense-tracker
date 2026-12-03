@@ -10,6 +10,8 @@ export const EXPORT_TABLES: { table: string; owner: string; bucket?: string; col
   { table: "personal_projects", owner: "user_id", cols: PERSONAL_PROJECT_COLS_TYPED, base: PERSONAL_PROJECT_COLS },
   { table: "personal_expenses", owner: "user_id", bucket: "receipts", cols: PERSONAL_EXPENSE_COLS_PAY, base: PERSONAL_EXPENSE_COLS },
   { table: "utility_bills", owner: "user_id", bucket: "receipts", cols: UTILITY_BILL_COLS_REF, base: UTILITY_BILL_COLS },
+  { table: "credit_card_settings", owner: "user_id", cols: "tracking_from, include_iptv, auto_amount, auto_currency, auto_day, updated_at" },
+  { table: "credit_card_payments", owner: "user_id", cols: "paid_on, amount, currency, note, source, created_at" },
   { table: "household_cost_prefs", owner: "user_id", cols: "add_to_reminders, follow_up, updated_at" },
   { table: "utility_autopay", owner: "user_id", cols: "kind, day, updated_at" },
   { table: "personal_budgets", owner: "user_id", cols: BUDGET_COLS },

@@ -125,6 +125,8 @@ export function monthLines(costs: FixedCost[], entries: FixedEntry[], month: str
   const sum = (kind: FixedEntry["kind"], cur: BudgetCurrency) => round2(entries.filter((e) => e.kind === kind && inside(e.on_date) && e.currency === cur).reduce((t, e) => t + e.amount, 0));
   for (const c of costs) {
     if (!c.active) continue;
+    // the credit card is not spending here: each purchase counts when it is charged to the card, and paying the card is a transfer
+    if (c.kind === "credit_card") continue;
     if (c.schedule === "statement" || c.schedule === "limit") {
       const kind = c.schedule === "statement" ? "card" : "gambling";
       for (const cur of ["AWG", "USD"] as const) { const a = sum(kind, cur); if (a > 0) out.push({ kind: c.kind, category: KIND_CATEGORY[c.kind], amount: a, currency: cur }); }

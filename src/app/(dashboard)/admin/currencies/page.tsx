@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { AccordionGroup, AccordionSection } from "@/components/ui/accordion";
 import { Coins, Plus } from "lucide-react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
+import { getUsdAwgRate, validRate } from "@/lib/usd-rate";
 
 type CurrencyRow = {
   code: string;
@@ -26,6 +27,8 @@ export default function AdminCurrenciesPage() {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [rate, setRate] = useState("");
+  const [awgRate, setAwgRate] = useState("1.79");
+  const [rateNote, setRateNote] = useState<string | null>(null);
 
   const load = async () => {
     const { data, error } = await supabase
@@ -38,6 +41,7 @@ export default function AdminCurrenciesPage() {
   };
 
   useEffect(() => {
+    getUsdAwgRate(supabase).then((r) => setAwgRate(String(r)));
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- loads once on mount
   }, []);
@@ -53,6 +57,16 @@ export default function AdminCurrenciesPage() {
     });
     if (error) setError(error.message);
     else await load();
+  };
+
+  const saveAwgRate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null); setRateNote(null);
+    const n = Number(awgRate.replace(",", "."));
+    if (!Number.isFinite(n) || n <= 0 || n >= 1000) return setError("The rate must be a number above 0, for example 1.79.");
+    const { error } = await supabase.from("app_settings").update({ usd_awg_rate: validRate(n) }).eq("id", 1);
+    if (error) return setError(/column|schema cache/i.test(error.message) ? "Run supabase/migration_credit_card.sql in the Supabase SQL Editor first." : "Could not save the rate. Try again.");
+    setRateNote("Rate saved.");
   };
 
   const add = async (e: React.FormEvent) => {
@@ -81,6 +95,16 @@ export default function AdminCurrenciesPage() {
       <PageHeader title="Currencies" description={<>Turn currencies on or off. Only enabled ones appear when adding a trip or expense.</>} />
 
       {error && <Alert>{error}</Alert>}
+
+      <form onSubmit={saveAwgRate} className="space-y-3 rounded-2xl border bg-card p-4" data-testid="usd-awg-form">
+        <h2 className="text-base font-bold">USD to AWG rate</h2>
+        <p className="text-sm text-muted-foreground">One rate for the credit card, subscriptions on the card and new IPTV payments. The florin is pegged at 1.79. Rates already saved on past IPTV payments do not change.</p>
+        <div className="flex items-end gap-3">
+          <label className="flex-1 text-sm font-medium">AWG for 1 USD<Input inputMode="decimal" value={awgRate} onChange={(e) => setAwgRate(e.target.value)} data-testid="usd-awg-input" className="mt-1.5" /></label>
+          <Button type="submit" data-testid="usd-awg-save">Save rate</Button>
+        </div>
+        {rateNote && <p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-300" data-testid="usd-awg-note">{rateNote}</p>}
+      </form>
 
       <AccordionGroup className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
       <AccordionSection id="available" title="Available currencies" icon={<Coins />} tone="money" summary={loading ? "Loading…" : `${rows.filter((r) => r.enabled).length} of ${rows.length} turned on`} description="Rate is USD per 1 unit. Leave it empty to use the live market rate.">

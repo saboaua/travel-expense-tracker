@@ -34,8 +34,8 @@ const entries = [
 ];
 const gamb = c({ kind: "gambling", schedule: "limit", amount: 200 });
 const lines = monthLines([mortgage, ins, card, gamb], entries, "2026-11-01");
-eq("lines: mortgage, card statement of the month, gambling", lines.map((l) => `${l.kind}:${l.amount}`), ["mortgage:1250", "credit_card:312.4", "gambling:100"]);
-eq("totals by category", totalsByCategory(lines, "AWG"), { loans: 1250, insurances: 0, cards: 312.4, gambling: 100 });
+eq("lines: mortgage and gambling; the card is not spending (each purchase counts when charged, paying the card is a transfer)", lines.map((l) => `${l.kind}:${l.amount}`), ["mortgage:1250", "gambling:100"]);
+eq("totals by category", totalsByCategory(lines, "AWG"), { loans: 1250, insurances: 0, cards: 0, gambling: 100 });
 eq("gambling counts without a limit", monthLines([], entries, "2026-11-01").map((l) => l.kind), ["gambling"]);
 eq("configured categories", configuredCategories([mortgage, ins, gamb]), ["loans", "insurances", "gambling"]);
 eq("dollars are converted", totalsByCategory([{ kind: "mortgage", category: "loans", amount: 179, currency: "USD" }], "AWG").loans, 320.41);
@@ -48,9 +48,9 @@ eq("day is kept in 1..28", readCost({ kind: "mortgage", schedule: "monthly", amo
 // They add to the budget
 const setting: BudgetSetting = { month: null, amount: 4000, currency: "AWG", limits: {}, alert_at_80: false };
 const by = spentByArea({ groceries: [{ total: 506, currency: "AWG" }], utilities: [], spends: [], projects: [], fixed: lines }, "AWG");
-eq("fixed areas are added by area", [by.loans, by.cards, by.gambling, by.insurances], [1250, 312.4, 100, 0]);
+eq("fixed areas are added by area", [by.loans, by.cards, by.gambling, by.insurances], [1250, 0, 100, 0]);
 const v = budgetView(setting, by, "2026-11-14");
-eq("spent includes the fixed costs", v.spent, 2168.4);
+eq("spent includes the fixed costs", v.spent, 1856);
 eq("old callers without fixed costs still work", budgetView(setting, spentByArea({ groceries: [], utilities: [], spends: [], projects: [] }, "AWG"), "2026-11-14").spent, 0);
 
 // alert timing

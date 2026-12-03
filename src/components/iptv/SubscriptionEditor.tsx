@@ -10,6 +10,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { createClient } from "@/lib/supabase/client";
 import { IPTV_CLIENT_COLS, IPTV_CUSTOMER_COLS, IPTV_PAYMENT_COLS, IPTV_RENEWAL_COLS } from "@/lib/columns";
 import { PaymentSection, blankPayment } from "@/components/iptv/PaymentSection";
+import { getUsdAwgRate } from "@/lib/usd-rate";
 import { num, validatePayment, type IptvPayment, type PaymentInput } from "@/lib/iptv-money";
 import { cn, todayISO } from "@/lib/utils";
 import {
@@ -71,6 +72,7 @@ export function SubscriptionEditor({ customerId, subId }: { customerId: string |
     const list = pay.error ? [] : ((pay.data ?? []) as unknown as Record<string, unknown>[]).map((x) => ({ ...x, price_awg: num(x.price_awg), fee_usd: num(x.fee_usd), rate: num(x.rate), paid_amount_awg: num(x.paid_amount_awg) }) as unknown as IptvPayment);
     setPayments(list);
     const cur = list[0];
+    if (!cur) { const rt = await getUsdAwgRate(supabase); setPayment((p) => ({ ...p, rate: String(rt) })); }
     if (cur) setPayment({ price: cur.price_awg == null ? "" : String(cur.price_awg), fee: cur.fee_usd == null ? "" : String(cur.fee_usd), rate: cur.rate == null ? blankPayment(today).rate : String(cur.rate), status: cur.status, paidAmount: cur.paid_amount_awg == null ? "" : String(cur.paid_amount_awg), paidOn: cur.paid_on ?? today });
     setLoaded(true);
   }, [supabase, subId, isNew, customerId, pick]);

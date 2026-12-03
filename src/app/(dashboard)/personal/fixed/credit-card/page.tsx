@@ -1,5 +1,5 @@
-import { CreditCardForm } from "@/components/personal/FixedCosts";
+import { CreditCardPage } from "@/components/personal/CreditCardPage";
 
 export default function Page() {
-  return <CreditCardForm />;
+  return <CreditCardPage />;
 }

@@ -193,6 +193,8 @@ need_tables(tbl, fix) as (values
   ('household_sent','migration_shared_costs.sql'),
   ('household_cost_prefs','migration_shared_costs.sql'),
   ('iptv_payments','migration_iptv_payments.sql'),
+  ('credit_card_settings','migration_credit_card.sql'),
+  ('credit_card_payments','migration_credit_card.sql'),
   ('personal_budgets','migration_budget.sql'),
   ('personal_budget_period','migration_budget_period.sql'),
   ('savings_plans','migration_savings.sql'),

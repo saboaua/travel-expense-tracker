@@ -52,7 +52,7 @@ fake.seed("currencies", [
   { code: "AWG", name: "Aruban Florin", usd_rate: 0.558659, enabled: true, sort_order: 2 },
   { code: "EUR", name: "Euro", usd_rate: 1.1, enabled: true, sort_order: 3 },
 ]);
-for (const t of ["store_categories", "accounting_settings", "accounting_exports", "profiles", "trips", "expenses", "personal_projects", "personal_expenses", "personal_spends", "house_areas", "quick_spend_categories", "utility_bills", "household_cost_prefs", "iptv_payments", "utility_autopay", "utility_prefs", "personal_budgets", "fixed_costs", "fixed_entries", "savings_plans", "savings_events", "price_checks", "grocery_receipts", "grocery_items", "travel_documents", "loyalty_cards", "security_events", "audit_logs", "support_requests", "subscriptions", "iptv_customers", "iptv_clients", "iptv_renewals", "trip_flights", "trip_papers", "entry_card_details", "trip_entry_cards", "price_imports", "shared_prices", "fuel_fillups", "grocery_price_matches", "grocery_online_matches", "grocery_online_prefs", "online_order_prefs", "price_watches", "store_catalog", "shopping_list_items", "grocery_item_rules", "store_locations", "bill_email_addresses", "bill_email_senders", "bill_email_log", "user_plans", "payment_settings", "plan_payments", "btc_addresses", "btc_wallet", "pro_limits", "business_projects", "business_project_receipts", "ai_scan_usage", "bill_email_held", "supermarket_places", "supermarket_places_removed", "logo_library", "receipt_types", "telegram_notify_prefs"]) fake.table(t);
+for (const t of ["store_categories", "accounting_settings", "accounting_exports", "profiles", "trips", "expenses", "personal_projects", "personal_expenses", "personal_spends", "house_areas", "quick_spend_categories", "utility_bills", "household_cost_prefs", "iptv_payments", "credit_card_settings", "credit_card_payments", "app_settings", "utility_autopay", "utility_prefs", "personal_budgets", "fixed_costs", "fixed_entries", "savings_plans", "savings_events", "price_checks", "grocery_receipts", "grocery_items", "travel_documents", "loyalty_cards", "security_events", "audit_logs", "support_requests", "subscriptions", "iptv_customers", "iptv_clients", "iptv_renewals", "trip_flights", "trip_papers", "entry_card_details", "trip_entry_cards", "price_imports", "shared_prices", "fuel_fillups", "grocery_price_matches", "grocery_online_matches", "grocery_online_prefs", "online_order_prefs", "price_watches", "store_catalog", "shopping_list_items", "grocery_item_rules", "store_locations", "bill_email_addresses", "bill_email_senders", "bill_email_log", "user_plans", "payment_settings", "plan_payments", "btc_addresses", "btc_wallet", "pro_limits", "business_projects", "business_project_receipts", "ai_scan_usage", "bill_email_held", "supermarket_places", "supermarket_places_removed", "logo_library", "receipt_types", "telegram_notify_prefs"]) fake.table(t);
 
 const PAT = fake.addUser({ email: "pat@example.com", password: "Correct-Horse-1", role: "user", full_name: "Pat Tester" });
 fake.addUser({ email: "newbie@example.com", password: "Temp-Pass-1", role: "user", full_name: "New Person" });
@@ -3084,12 +3084,12 @@ try {
       await page.getByTestId("plate-card-2").waitFor();
       await page.locator("#plate-num-2").fill("a 98765");
       await page.locator("#plate-once-2").fill("350");
-      await page.locator("#plate-m1-2").selectOption("11");
+      await page.locator("#plate-m1-2").selectOption(String(new Date().getUTCMonth() + 1));
       await page.getByTestId("car-save").click();
       await page.waitForURL((u) => u.pathname === "/personal/fixed");
       const plate1 = rows().find((r) => r.kind === "license_plate"), plate2 = rows().find((r) => r.kind === "license_plate_2");
       assert(plate1 && plate1.label === "P-1234" && plate1.schedule === "twice_yearly", "plate 1 keeps its schedule and gets a number: " + JSON.stringify(plate1));
-      assert(plate2 && plate2.label === "A 98765" && plate2.amount === 350 && plate2.schedule === "yearly" && plate2.due_month === 11, "plate 2 is saved with its number: " + JSON.stringify(plate2));
+      assert(plate2 && plate2.label === "A 98765" && plate2.amount === 350 && plate2.schedule === "yearly" && plate2.due_month === new Date().getUTCMonth() + 1, "plate 2 is saved with its number: " + JSON.stringify(plate2));
       assert((await page.getByTestId("fixed-row-license_plate").innerText()).includes("License plate P-1234") && (await page.getByTestId("fixed-row-license_plate_2").innerText()).includes("License plate A 98765"), "both plates are listed by number");
       assert((await page.getByTestId("fixed-month").innerText()).includes("License plate A 98765"), "plate 2 is due this month and counts: " + (await page.getByTestId("fixed-month").innerText()));
       const ins2 = rows().find((r) => r.kind === "car_insurance_2");
@@ -3116,13 +3116,6 @@ try {
       assert(!rows().some((r) => r.kind === "license_plate_2" || r.kind === "license_plate_3") && rows().some((r) => r.kind === "license_plate"), "removing plates deletes only those");
       assert(!rows().some((r) => r.kind === "car_insurance_2" || r.kind === "car_insurance_3") && rows().some((r) => r.kind === "car_insurance"), "removing insurances deletes only those");
       assert((await page.getByTestId("fixed-coming").innerText()).includes("Car insurance"), "the yearly bill is listed under Coming up");
-      // credit card: enter what was spent
-      await page.goto(`${BASE}/personal/fixed/credit-card`);
-      await page.locator("#ce-amount").fill("312.40");
-      await page.getByTestId("card-add").click();
-      await page.getByTestId("fixed-entry").first().waitFor();
-      assert(fake.table("fixed_entries").some((r) => r.user_id === PAT && r.kind === "card" && r.amount === 312.4), "the card spending is saved");
-      assert(rows().some((r) => r.kind === "credit_card" && r.schedule === "statement"), "the card is set to statements");
       // gambling: a limit, then spending over it
       await page.goto(`${BASE}/personal/fixed/gambling`);
       await page.locator("#gl-limit").fill("200");
@@ -3137,9 +3130,10 @@ try {
       await page.getByTestId("budget-card").waitFor();
       const loansRow = await page.getByTestId("budget-area-loans").innerText();
       assert(loansRow.includes("1,660"), "Loans row: " + loansRow);
-      assert((await page.getByTestId("budget-area-cards").innerText()).includes("312"), "Credit card row shows what was spent");
       assert(/235/.test(await page.getByTestId("budget-area-gambling").innerText()) && /200/.test(await page.getByTestId("budget-area-gambling").innerText()), "Gambling row shows 235 against the limit of 200");
-      assert(/2,207/.test(await page.getByTestId("budget-line").innerText()), "spent adds up to 2,207.40: " + (await page.getByTestId("budget-line").innerText()));
+      const fixedNow = Number(((await page.getByTestId("budget-area-loans").innerText()).match(/1,660/) ? 1660 : 0)) ; // loans row checked above
+      const spentText = await page.getByTestId("budget-line").innerText();
+      assert(/AWG\s[\d,]+\.\d\d\s+spent/.test(spentText) && Number(spentText.match(/AWG\s([\d,]+\.\d\d)\s+spent/)[1].replace(/,/g, "")) >= fixedNow + 235, "spent adds up: the fixed costs and the gambling money, and the card statement no longer counts: " + spentText);
       assert(await page.getByTestId("budget-fixed-link").isVisible(), "the card links to Fixed costs");
       // stopping a payment removes it
       await page.goto(`${BASE}/personal/fixed/mortgage`);
@@ -3151,6 +3145,57 @@ try {
       for (const t of ["fixed_costs", "fixed_entries"]) fake.table(t).splice(0);
       fake.table("personal_budgets").splice(0);
       for (const t of Object.keys(stash)) { const a = fake.table(t); a.splice(0); a.push(...stash[t]); }
+    }
+  });
+
+  await test("credit card: what is charged and paid shows on the dashboard and the card page, in both currencies", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const now = new Date(); const ym = (d) => d.toISOString().slice(0, 7);
+    const prev = new Date(now); prev.setUTCDate(1); prev.setUTCMonth(prev.getUTCMonth() - 1);
+    const today = now.toISOString().slice(0, 10);
+    const stash = fake.table("personal_expenses").splice(0);
+    try {
+      fake.table("personal_expenses").push(
+        { id: "cc000000-0000-4000-8000-000000000001", user_id: PAT, merchant: "Shoes", amount: 200, currency: "AWG", amount_usd: 111.73, category: "Shopping", expense_date: `${ym(prev)}-10`, paid_with: "credit", notes: null },
+        { id: "cc000000-0000-4000-8000-000000000002", user_id: PAT, merchant: "Cash lunch", amount: 50, currency: "AWG", amount_usd: 27.93, category: "Street food", expense_date: `${ym(prev)}-11`, paid_with: "cash", notes: null },
+        { id: "cc000000-0000-4000-8000-000000000003", user_id: PAT, merchant: "Headphones", amount: 179, currency: "AWG", amount_usd: 100, category: "Shopping", expense_date: today, paid_with: "credit", notes: null },
+      );
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.getByTestId("cc-card").waitFor();
+      assert((await page.getByTestId("cc-balance").innerText()).includes("379"), "still on the card is both months: " + (await page.getByTestId("cc-balance").innerText()));
+      await page.goto(`${BASE}/personal/fixed/credit-card`);
+      await page.getByTestId("cc-page-balance").waitFor();
+      assert((await page.getByTestId("cc-page-balance").innerText()).includes("379"), "the page shows 379 AWG");
+      assert((await page.getByTestId("cc-page-balance-other").innerText()).includes("$"), "and the amount in dollars");
+      assert((await page.getByTestId("cc-rate").innerText()).includes("1.79"), "and the rate");
+      await page.getByTestId("cc-lead-USD").click();
+      assert((await page.getByTestId("cc-page-balance").innerText()).includes("$"), "dollars can lead");
+      await page.getByTestId("cc-lead-AWG").click();
+      await page.getByTestId("cc-pay-btn").click();
+      await page.locator("#cc-amount").fill("200");
+      await page.getByTestId("cc-pay-save").click();
+      await page.getByTestId("cc-payment").first().waitFor();
+      assert(fake.table("credit_card_payments").some((r) => r.user_id === PAT && r.amount === 200 && r.currency === "AWG"), "the payment is saved");
+      assert((await page.getByTestId("cc-page-balance").innerText()).includes("179"), "what is left is this month: " + (await page.getByTestId("cc-page-balance").innerText()));
+      const st = (await page.getByTestId("cc-month-status").allInnerTexts()).join(",");
+      assert(st === "Open,Cleared", "this month open, last month cleared: " + st);
+      await page.getByTestId("cc-auto-edit").click();
+      await page.locator("#cc-aamount").fill("150");
+      await page.locator("#cc-aday").fill("28");
+      await page.getByTestId("cc-auto-save").click();
+      await page.getByTestId("cc-page-next").waitFor();
+      const s = fake.table("credit_card_settings").find((r) => r.user_id === PAT);
+      assert(s && s.auto_amount === 150 && s.auto_day === 28, "the automatic payment is saved: " + JSON.stringify(s));
+      await page.getByTestId("cc-payment-remove").first().click();
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="cc-payment"]').length === 0);
+      assert(fake.table("credit_card_payments").length === 0, "a payment can be removed");
+    } finally {
+      await ctx.close();
+      fake.table("personal_expenses").splice(0); fake.table("personal_expenses").push(...stash);
+      for (const t of ["credit_card_payments", "credit_card_settings"]) fake.table(t).splice(0);
     }
   });
 

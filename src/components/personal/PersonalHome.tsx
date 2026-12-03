@@ -23,6 +23,7 @@ const DocumentTiles = dynamic(() => import("@/components/documents/DocumentTiles
 import type { DashboardProject, DashboardRow } from "@/lib/personal/dashboard";
 
 import { BudgetCard } from "@/components/personal/BudgetCard";
+import { CreditCardCard } from "@/components/personal/CreditCardCard";
 import { DuePaymentsCard } from "@/components/personal/DuePaymentsCard";
 import { RecapCard } from "@/components/personal/RecapCard";
 import { PricesGlance } from "@/components/personal/PricesGlance";
@@ -192,6 +193,7 @@ export default function PersonalHome({ rows, projects, today, docs, docTotal, ca
         <div className="min-w-0 space-y-4">
           <RecapCard />
           <BudgetCard />
+          <CreditCardCard />
           <DuePaymentsCard subs={subs} />
           <PricesGlance />
           <ActiveTrips rows={rows} projects={projects} today={today} />

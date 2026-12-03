@@ -7,6 +7,7 @@ import { budgetAlerts, monthlyRecaps, gamblingAlerts, paymentDayAlerts, yearlyBi
 import { SUBSCRIPTION_COLS } from "@/lib/columns";
 import { dueForReminder as dueSubs, nextDue, type Sub } from "@/lib/subscriptions";
 import { dueForReminder as dueClients, dueNotices, noticeKey, NOTICE_STEPS } from "@/lib/iptv";
+import { recordAutoCardPayments } from "@/lib/credit-card-job";
 import { pendingToNudge } from "@/lib/iptv-money";
 import { sharedCostJob } from "@/lib/shared-cost-job";
 import { payScheduledBills } from "@/lib/bill-autopay";
@@ -30,6 +31,8 @@ export async function GET(req: Request) {
   try {
     // bills your bank pays by itself are marked paid on their day, before the reminders look at what is still open
     await payScheduledBills(db, today).catch((e) => { console.error("[cron] bill autopay", e instanceof Error ? e.message : e); });
+    // the credit card payment the bank takes on its day is recorded
+    await recordAutoCardPayments(db, today).catch((e) => { console.error("[cron] card autopay", e instanceof Error ? e.message : e); });
     // shared household costs: a reminder for whoever has a share to send, friendly follow-ups, and checked off when received
     await sharedCostJob(db, today).catch((e) => { console.error("[cron] shared costs", e instanceof Error ? e.message : e); });
     // These two run on their own: they run first and on their own: a failure in the older reminders below must not lose them, and a failure here must not lose those
