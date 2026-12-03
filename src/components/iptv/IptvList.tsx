@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { IPTV_CLIENT_COLS, IPTV_CUSTOMER_COLS } from "@/lib/columns";
 import { cn, todayISO } from "@/lib/utils";
+import { ProviderCard } from "@/components/iptv/ProviderCard";
+import { earnings, latestByClient, num, type IptvPayment } from "@/lib/iptv-money";
 import { REMINDER_DAYS, contactUrl, daysLabel, daysLeft, frequencyLabel, groupClients, renewalMessage, summary, urgencyOf } from "@/lib/iptv";
 
 type Sub = { id: string; customer_id: string; plan: string; model: string | null; order_no: string | null; mac: string | null; device_id: string | null; location: string | null; frequency: string; expire_date: string };
@@ -35,6 +37,7 @@ export function IptvList() {
   const [contact, setContact] = useState("");
   const [company, setCompany] = useState("");
   const [owner, setOwner] = useState("");
+  const [pays, setPays] = useState<IptvPayment[]>([]);
 
   const load = useCallback(async () => {
     const [cs, ss] = await Promise.all([
@@ -49,6 +52,8 @@ export function IptvList() {
       const mine = subs.filter((x) => x.customer_id === c.id);
       return mine.length ? [{ id: c.id, client_name: c.name, contact: c.contact, subs: mine, expire_date: mine[0].expire_date, location: mine.find((x) => x.location)?.location ?? null, frequency: mine[0].frequency }] : [];
     }));
+    const pay = await supabase.from("iptv_payments").select("id, client_id, period_start, period_end, price_awg, fee_usd, rate, status, paid_amount_awg, paid_on").limit(5000);
+    setPays(pay.error ? [] : ((pay.data ?? []) as unknown as Record<string, unknown>[]).map((x) => ({ ...x, price_awg: num(x.price_awg), fee_usd: num(x.fee_usd), rate: num(x.rate), paid_amount_awg: num(x.paid_amount_awg) }) as unknown as IptvPayment));
     const { data: s } = await supabase.from("app_settings").select("client_links_disabled, iptv_contact, iptv_company").eq("id", 1).single();
     if (s) { setKilled(!!s.client_links_disabled); setContact((s.iptv_contact as string) ?? ""); setCompany((s.iptv_company as string) ?? ""); }
     const { data: u } = await supabase.auth.getUser();
@@ -65,6 +70,9 @@ export function IptvList() {
     return list;
   }, [rows, q, sort]);
   const sum = useMemo(() => summary(rows ?? [], today), [rows, today]);
+  const latest = useMemo(() => latestByClient(pays), [pays]);
+  const month = useMemo(() => earnings(pays, "month"), [pays]);
+  const thisMonth = month.rows.find((m) => m.key === today.slice(0, 7));
   const subCount = (rows ?? []).reduce((n, r) => n + r.subs.length, 0);
   const groups = useMemo(() => groupClients(filtered, today), [filtered, today]);
 
@@ -95,6 +103,7 @@ export function IptvList() {
                 <span className="truncate">{many ? r.location : [r.subs[0].plan, r.subs[0].model, frequencyLabel(r.subs[0].frequency), r.location].filter(Boolean).join(" · ")}</span>
               </span>
             </span>
+            {r.subs.some((x) => latest.get(x.id)?.status === "pending") && <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200" data-testid="iptv-pending-chip">Payment pending</span>}
             <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-bold", pill[u])}>{daysLabel(d)}</span>
           </span>
           {many && (
@@ -126,6 +135,14 @@ export function IptvList() {
       <h1 className="text-2xl font-bold tracking-tight md:text-3xl">IPTV clients</h1>
       <p className="text-sm text-muted-foreground">Only admins see this page. You add and renew clients here; clients never see each other.</p>
       {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">{error}</p>}
+
+      <ProviderCard canEdit={role === "admin"} />
+      {pays.length > 0 && (
+        <Link href="/admin/iptv/earnings" className="flex min-h-14 items-center gap-3 rounded-xl border bg-card p-3 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="iptv-earnings-link">
+          <span className="min-w-0 flex-1"><span className="block text-xs text-muted-foreground">Profit this month</span><span className="block text-xl font-bold" data-testid="iptv-month-profit">AWG {(thisMonth?.profit ?? 0).toFixed(2)}</span><span className="block text-xs text-muted-foreground">{month.pendingCount} payment{month.pendingCount === 1 ? "" : "s"} pending</span></span>
+          <span className="text-sm font-semibold text-primary">Earnings</span>
+        </Link>
+      )}
 
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/40"><p className="text-2xl font-bold">{sum.contactNow}</p><p className="text-xs text-muted-foreground">Expired or this week</p></div>

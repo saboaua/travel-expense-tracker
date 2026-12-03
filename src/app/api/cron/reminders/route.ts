@@ -7,6 +7,7 @@ import { budgetAlerts, monthlyRecaps, gamblingAlerts, paymentDayAlerts, yearlyBi
 import { SUBSCRIPTION_COLS } from "@/lib/columns";
 import { dueForReminder as dueSubs, nextDue, type Sub } from "@/lib/subscriptions";
 import { dueForReminder as dueClients, dueNotices, noticeKey, NOTICE_STEPS } from "@/lib/iptv";
+import { pendingToNudge } from "@/lib/iptv-money";
 import { sharedCostJob } from "@/lib/shared-cost-job";
 import { payScheduledBills } from "@/lib/bill-autopay";
 import { priceDropAlerts } from "@/lib/price-watch-check";
@@ -91,6 +92,18 @@ export async function GET(req: Request) {
       for (const n of dueN) await db.from("iptv_clients").update({ reminded_steps: [...(n.item.reminded_steps ?? []).filter((k) => k.startsWith(`${n.item.expire_date}:`)), noticeKey(n.item.expire_date, n.step)] }).eq("id", n.item.id);
       notices = dueN.length;
     }
+    // IPTV payments still pending: one friendly summary to the admins, at most once a week per payment (skipped until the payments table exists)
+    let pendingPay = 0;
+    const pend = await db.from("iptv_payments").select("id, status, nudged_on").eq("status", "pending").limit(2000);
+    if (!pend.error) {
+      const ids = pendingToNudge((pend.data ?? []) as { id: string; status: "paid" | "pending"; nudged_on: string | null }[], today);
+      if (ids.length) {
+        const { data: admins } = await db.from("profiles").select("id").eq("role", "admin");
+        for (const a of admins ?? []) await sendPush(a.id as string, "iptvPending", "iptv", { count: ids.length }, { today });
+        await db.from("iptv_payments").update({ nudged_on: today }).in("id", ids);
+        pendingPay = ids.length;
+      }
+    }
     // Alerts held in quiet hours go out now, once the quiet time is over
     const held = await flushHeldPushes(new Date(), today);
     // Trips starting in 3 days or tomorrow, flights tomorrow, trips that just ended, documents about to expire
@@ -102,7 +115,7 @@ export async function GET(req: Request) {
     const documents = await documentsExpiring(db, today);
     // Reminder keys older than half a year are not needed any more
     await db.from("push_sent_log").delete().lt("sent_at", new Date(Date.now() - 180 * 86400_000).toISOString());
-    return NextResponse.json({ ok: true, people, clients, notices, travellers, flights, ended, checklists, entryCards, documents, utilities, budgets, recaps, priceDrops, gambling, yearly, payments, held });
+    return NextResponse.json({ ok: true, people, clients, notices, pendingPay, travellers, flights, ended, checklists, entryCards, documents, utilities, budgets, recaps, priceDrops, gambling, yearly, payments, held });
   } catch (e) {
     console.error("[cron] reminders", e instanceof Error ? e.message : e);
     await notifyJobFailure(db, "Subscription and IPTV reminders");

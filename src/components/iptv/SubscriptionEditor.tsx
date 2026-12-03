@@ -8,7 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { createClient } from "@/lib/supabase/client";
-import { IPTV_CLIENT_COLS, IPTV_CUSTOMER_COLS, IPTV_RENEWAL_COLS } from "@/lib/columns";
+import { IPTV_CLIENT_COLS, IPTV_CUSTOMER_COLS, IPTV_PAYMENT_COLS, IPTV_RENEWAL_COLS } from "@/lib/columns";
+import { PaymentSection, blankPayment } from "@/components/iptv/PaymentSection";
+import { num, validatePayment, type IptvPayment, type PaymentInput } from "@/lib/iptv-money";
 import { cn, todayISO } from "@/lib/utils";
 import {
   FREQUENCIES, REMINDER_DAYS, blankSubscription, computeExpiry, frequencyLabel, isDay, validateCustomer, validateSubscription, type SubscriptionInput,
@@ -35,6 +37,8 @@ export function SubscriptionEditor({ customerId, subId }: { customerId: string |
   const [contact, setContact] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [renewals, setRenewals] = useState<{ id: string; renewed_on: string; frequency: string; expires_after: string }[]>([]);
+  const [payment, setPayment] = useState<PaymentInput>(() => blankPayment(todayISO()));
+  const [payments, setPayments] = useState<IptvPayment[]>([]);
   const [info, setInfo] = useState("");
   const [loaded, setLoaded] = useState(isNew);
   const [error, setError] = useState("");
@@ -62,6 +66,12 @@ export function SubscriptionEditor({ customerId, subId }: { customerId: string |
     setCustomerName((c?.name as string) ?? "");
     const { data: ren } = await supabase.from("iptv_renewals").select(IPTV_RENEWAL_COLS).eq("client_id", subId).order("renewed_on", { ascending: false });
     setRenewals((ren ?? []) as typeof renewals);
+    // the payment of each period (empty until the database update is run)
+    const pay = await supabase.from("iptv_payments").select(IPTV_PAYMENT_COLS).eq("client_id", subId).order("period_start", { ascending: false });
+    const list = pay.error ? [] : ((pay.data ?? []) as unknown as Record<string, unknown>[]).map((x) => ({ ...x, price_awg: num(x.price_awg), fee_usd: num(x.fee_usd), rate: num(x.rate), paid_amount_awg: num(x.paid_amount_awg) }) as unknown as IptvPayment);
+    setPayments(list);
+    const cur = list[0];
+    if (cur) setPayment({ price: cur.price_awg == null ? "" : String(cur.price_awg), fee: cur.fee_usd == null ? "" : String(cur.fee_usd), rate: cur.rate == null ? blankPayment(today).rate : String(cur.rate), status: cur.status, paidAmount: cur.paid_amount_awg == null ? "" : String(cur.paid_amount_awg), paidOn: cur.paid_on ?? today });
     setLoaded(true);
   }, [supabase, subId, isNew, customerId, pick]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads when the client or subscription changes, not when the picked customer does
@@ -90,11 +100,23 @@ export function SubscriptionEditor({ customerId, subId }: { customerId: string |
       target = data.id as string;
     }
     if (!target) { setSaving(false); return setError("Pick the client this subscription is for."); }
-    const { error: e } = isNew
-      ? await supabase.from("iptv_clients").insert({ ...v.value, customer_id: target, created_by: u.user?.id })
-      : await supabase.from("iptv_clients").update(v.value).eq("id", subId);
+    const pv = validatePayment(payment, today);
+    if (!pv.ok) { setSaving(false); return setError(pv.error); }
+    const entered = payment.price.trim() || payment.fee.trim() || payment.paidAmount.trim() || payment.status === "paid";
+    const ins = isNew
+      ? await supabase.from("iptv_clients").insert({ ...v.value, customer_id: target, created_by: u.user?.id }).select("id").single()
+      : await supabase.from("iptv_clients").update(v.value).eq("id", subId).select("id").single();
+    const e = ins.error;
+    if (e) { setSaving(false); return setError("Could not save. Check your connection and try again."); }
+    const cur = payments[0];
+    if (cur || entered) {
+      const row = { ...pv.value, period_start: cur?.period_start ?? v.value.date_subscribed, period_end: cur?.period_end ?? v.value.expire_date };
+      const w = cur
+        ? await supabase.from("iptv_payments").update(pv.value).eq("id", cur.id)
+        : await supabase.from("iptv_payments").insert({ ...row, client_id: (ins.data as { id: string }).id, created_by: u.user?.id });
+      if (w.error) { setSaving(false); return setError(/does not exist|schema cache/i.test(w.error.message) ? "The subscription is saved, but the payment is not: run supabase/migration_iptv_payments.sql in the Supabase SQL Editor." : "The subscription is saved, but the payment could not be saved. Try again."); }
+    }
     setSaving(false);
-    if (e) return setError("Could not save. Check your connection and try again.");
     router.replace(`/admin/iptv/${target}`);
   };
 
@@ -173,6 +195,7 @@ export function SubscriptionEditor({ customerId, subId }: { customerId: string |
         </div>
         <p id="renewal-help" className="text-sm text-muted-foreground">Expire date = date subscribed + frequency. Each renewal moves it forward by one more period, and “Renewal date” shows the last one. You get an alert {REMINDER_DAYS} days before it expires.</p>
       </Card>
+      <PaymentSection value={payment} onChange={setPayment} period={payments[0] ? `${payments[0].period_start} to ${payments[0].period_end}` : undefined} />
       <label className={field}>Notes (only you see them)<Input value={form.notes} onChange={(e) => set("notes", e.target.value)} maxLength={500} /></label>
 
       {info && <p role="status" className="text-sm font-medium text-emerald-700 dark:text-emerald-400">{info}</p>}
@@ -181,6 +204,16 @@ export function SubscriptionEditor({ customerId, subId }: { customerId: string |
       {!isNew && (
         <>
           <button type="button" onClick={() => void renew()} className="min-h-12 w-full rounded-xl border border-primary bg-primary/10 font-semibold text-primary">Renew</button>
+          {payments.length > 0 && (
+            <>
+              <h2 className={label}>Payments</h2>
+              <Card className="divide-y px-4" data-testid="iptv-payment-history">
+                {payments.map((p) => (
+                  <p key={p.id} className="flex justify-between gap-3 py-3 text-sm"><span>{p.period_start} to {p.period_end}</span><span className={p.status === "pending" ? "font-semibold text-amber-700 dark:text-amber-300" : "text-muted-foreground"}>{p.status === "pending" ? "Pending" : p.paid_amount_awg != null ? `Paid AWG ${p.paid_amount_awg.toFixed(2)}` : "Paid"}</span></p>
+                ))}
+              </Card>
+            </>
+          )}
           <h2 className={label}>Renewal history</h2>
           <Card className="divide-y px-4">
             {renewals.length === 0 ? <p className="py-3 text-sm text-muted-foreground">No renewals yet.</p> : renewals.map((r) => (

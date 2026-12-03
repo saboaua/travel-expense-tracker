@@ -65,6 +65,7 @@ check("SUBSCRIPTION_COLS", "subscriptions", C.SUBSCRIPTION_COLS);
 check("SUBSCRIPTION_COLS_PAY", "subscriptions", C.SUBSCRIPTION_COLS_PAY);
 check("IPTV_CLIENT_COLS", "iptv_clients", C.IPTV_CLIENT_COLS);
 check("IPTV_CUSTOMER_COLS", "iptv_customers", C.IPTV_CUSTOMER_COLS);
+check("IPTV_PAYMENT_COLS", "iptv_payments", C.IPTV_PAYMENT_COLS);
 check("IPTV_RENEWAL_COLS", "iptv_renewals", C.IPTV_RENEWAL_COLS);
 check("PROFILE_HOME_PLACE_COLS", "profiles", C.PROFILE_HOME_PLACE_COLS);
 check("PROFILE_HOME_WELCOME_COLS", "profiles", C.PROFILE_HOME_WELCOME_COLS);

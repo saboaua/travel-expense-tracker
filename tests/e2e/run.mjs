@@ -52,7 +52,7 @@ fake.seed("currencies", [
   { code: "AWG", name: "Aruban Florin", usd_rate: 0.558659, enabled: true, sort_order: 2 },
   { code: "EUR", name: "Euro", usd_rate: 1.1, enabled: true, sort_order: 3 },
 ]);
-for (const t of ["store_categories", "accounting_settings", "accounting_exports", "profiles", "trips", "expenses", "personal_projects", "personal_expenses", "personal_spends", "house_areas", "quick_spend_categories", "utility_bills", "household_cost_prefs", "utility_autopay", "utility_prefs", "personal_budgets", "fixed_costs", "fixed_entries", "savings_plans", "savings_events", "price_checks", "grocery_receipts", "grocery_items", "travel_documents", "loyalty_cards", "security_events", "audit_logs", "support_requests", "subscriptions", "iptv_customers", "iptv_clients", "iptv_renewals", "trip_flights", "trip_papers", "entry_card_details", "trip_entry_cards", "price_imports", "shared_prices", "fuel_fillups", "grocery_price_matches", "grocery_online_matches", "grocery_online_prefs", "online_order_prefs", "price_watches", "store_catalog", "shopping_list_items", "grocery_item_rules", "store_locations", "bill_email_addresses", "bill_email_senders", "bill_email_log", "user_plans", "payment_settings", "plan_payments", "btc_addresses", "btc_wallet", "pro_limits", "business_projects", "business_project_receipts", "ai_scan_usage", "bill_email_held", "supermarket_places", "supermarket_places_removed", "logo_library", "receipt_types", "telegram_notify_prefs"]) fake.table(t);
+for (const t of ["store_categories", "accounting_settings", "accounting_exports", "profiles", "trips", "expenses", "personal_projects", "personal_expenses", "personal_spends", "house_areas", "quick_spend_categories", "utility_bills", "household_cost_prefs", "iptv_payments", "utility_autopay", "utility_prefs", "personal_budgets", "fixed_costs", "fixed_entries", "savings_plans", "savings_events", "price_checks", "grocery_receipts", "grocery_items", "travel_documents", "loyalty_cards", "security_events", "audit_logs", "support_requests", "subscriptions", "iptv_customers", "iptv_clients", "iptv_renewals", "trip_flights", "trip_papers", "entry_card_details", "trip_entry_cards", "price_imports", "shared_prices", "fuel_fillups", "grocery_price_matches", "grocery_online_matches", "grocery_online_prefs", "online_order_prefs", "price_watches", "store_catalog", "shopping_list_items", "grocery_item_rules", "store_locations", "bill_email_addresses", "bill_email_senders", "bill_email_log", "user_plans", "payment_settings", "plan_payments", "btc_addresses", "btc_wallet", "pro_limits", "business_projects", "business_project_receipts", "ai_scan_usage", "bill_email_held", "supermarket_places", "supermarket_places_removed", "logo_library", "receipt_types", "telegram_notify_prefs"]) fake.table(t);
 
 const PAT = fake.addUser({ email: "pat@example.com", password: "Correct-Horse-1", role: "user", full_name: "Pat Tester" });
 fake.addUser({ email: "newbie@example.com", password: "Temp-Pass-1", role: "user", full_name: "New Person" });
@@ -6957,6 +6957,63 @@ try {
     await other.page.goto(`${BASE}/personal/subscriptions`);
     await other.page.waitForURL((u) => u.pathname === "/");
     await other.ctx.close();
+  });
+
+  await test("iptv: the provider card with its two links, a payment on a subscription, pending shows on the list, and the earnings page adds up profit in AWG", async () => {
+    const CU = "c1000000-0000-4000-8000-000000000001", S1 = "51000000-0000-4000-8000-000000000001", S2 = "51000000-0000-4000-8000-000000000002", CU2 = "c1000000-0000-4000-8000-000000000002";
+    const keep = { settings: JSON.stringify(fake.table("app_settings")) };
+    if (!fake.table("app_settings").some((r) => r.id === 1)) fake.table("app_settings").push({ id: 1 });
+    const sub = (id, customer_id, plan, mac) => ({ id, customer_id, plan, model: null, order_no: null, donation: null, portal: null, mac, device_id: null, location: null, date_subscribed: addDays(today, -300), frequency: "yearly", renewal_date: null, expire_date: addDays(today, 60), notes: null, created_by: ADMIN });
+    fake.table("iptv_customers").push({ id: CU, name: "Carlos M.", contact: null, created_by: ADMIN }, { id: CU2, name: "Lucia R.", contact: null, created_by: ADMIN });
+    fake.table("iptv_clients").push(sub(S1, CU, "Premium", "00:1A:79:4C:2E:91"), sub(S2, CU2, "Basic", "00:1A:79:4C:2E:92"));
+    fake.table("iptv_payments").push({ id: "a1000000-0000-4000-8000-000000000002", client_id: S2, period_start: addDays(today, -5), period_end: addDays(today, 360), price_awg: 150, fee_usd: 60, rate: 1.79, status: "pending", paid_amount_awg: null, paid_on: null });
+    const { ctx, page } = await newPage();
+    try {
+      await signIn(page, "admin@example.com", "Admin-Pass-123");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.goto(`${BASE}/admin/iptv`);
+      await page.getByTestId("iptv-provider").waitFor();
+      await page.getByTestId("iptv-provider-edit").click();
+      await page.getByTestId("iptv-provider-name-input").fill("StreamHub Pro");
+      await page.getByTestId("iptv-provider-reset-input").fill("not a link");
+      await page.getByTestId("iptv-provider-save").click();
+      await page.getByTestId("iptv-provider-error").waitFor();
+      await page.getByTestId("iptv-provider-reset-input").fill("https://example.com/reset");
+      await page.getByTestId("iptv-provider-web-input").fill("https://example.com/web");
+      await page.getByTestId("iptv-provider-save").click();
+      await page.getByTestId("iptv-provider-reset").waitFor();
+      const st = fake.table("app_settings").find((r) => r.id === 1);
+      assert(st.iptv_provider_name === "StreamHub Pro" && st.iptv_provider_reset_url === "https://example.com/reset" && st.iptv_provider_web_url === "https://example.com/web", "the provider and both links are saved");
+      assert((await page.getByTestId("iptv-provider-reset").getAttribute("href")) === "https://example.com/reset" && (await page.getByTestId("iptv-provider-reset").getAttribute("target")) === "_blank", "the reset link opens in a new tab");
+      assert(/IPTV Web Page/.test(await page.getByTestId("iptv-provider-web").textContent()), "the second link is there");
+      await page.getByTestId("iptv-pending-chip").waitFor();
+      assert((await page.getByTestId("iptv-pending-chip").count()) === 1, "only the client with a pending payment shows the chip");
+
+      // a payment on the first subscription: 150 AWG paid, 60 USD fee at 1.79 = 42.60 profit
+      await page.goto(`${BASE}/admin/iptv/${CU}/sub/${S1}`);
+      await page.getByTestId("iptv-payment").waitFor();
+      await page.getByTestId("pay-price").fill("150");
+      await page.getByTestId("pay-fee").fill("60");
+      await page.getByTestId("pay-paid").click();
+      assert(/42\.60/.test(await page.getByTestId("pay-profit").textContent()), "the profit shows while typing: " + await page.getByTestId("pay-profit").textContent());
+      await page.getByRole("button", { name: "Save subscription" }).click();
+      await page.waitForURL((u) => u.pathname === `/admin/iptv/${CU}`);
+      const p1 = fake.table("iptv_payments").find((r) => r.client_id === S1);
+      assert(p1 && p1.status === "paid" && Number(p1.paid_amount_awg) === 150 && Number(p1.fee_usd) === 60 && p1.paid_on === today, "the paid payment is saved with the date");
+
+      await page.goto(`${BASE}/admin/iptv/earnings`);
+      await page.getByTestId("earn-total").waitFor();
+      assert(/42\.60/.test(await page.getByTestId("earn-profit").textContent()), "profit adds up: " + await page.getByTestId("earn-profit").textContent());
+      assert(/Collected AWG 150\.00/.test(await page.getByTestId("earn-total").textContent()), "collected is shown");
+      assert((await page.getByTestId("earn-pending-row").count()) === 1 && /150\.00/.test(await page.getByTestId("earn-pending").textContent()), "the pending payment is listed apart, not counted");
+      await page.getByTestId("earn-year").click();
+      assert(/42\.60/.test(await page.getByTestId("earn-row-profit").first().textContent()), "the year view adds up too");
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll");
+    } finally {
+      await ctx.close();
+      fake.table("iptv_payments").splice(0); fake.table("iptv_clients").splice(0); fake.table("iptv_customers").splice(0);
+      const t = fake.table("app_settings"); t.length = 0; t.push(...JSON.parse(keep.settings));
+    }
   });
 
   await test("iptv: admin adds a client, sees the countdown, renews, shares a link that shows only safe fields, and the kill switch stops it", async () => {

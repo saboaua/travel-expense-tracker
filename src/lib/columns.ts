@@ -118,6 +118,7 @@ export const SUBSCRIPTION_COLS_PAY = `${SUBSCRIPTION_COLS}, paid_with`;
 export const SUBSCRIPTION_COLS_LOGO = `${SUBSCRIPTION_COLS_PAY}, logo, website`;
 export const IPTV_CLIENT_COLS = "id, customer_id, plan, model, order_no, donation, portal, mac, device_id, location, date_subscribed, frequency, renewal_date, expire_date, notes";
 export const IPTV_CUSTOMER_COLS = "id, name, contact, share_enabled, client_user_id";
+export const IPTV_PAYMENT_COLS = "id, client_id, period_start, period_end, price_awg, fee_usd, rate, status, paid_amount_awg, paid_on, nudged_on";
 export const IPTV_RENEWAL_COLS = "id, renewed_on, frequency, expires_after";
 
 /** Your own receipt types (migration_receipt_types.sql). */

@@ -15,6 +15,7 @@ export const PUSH_TEXT = {
   subscription: { title: "Lifolio", body: "A subscription payment is coming up." },
   iptv: { title: "Lifolio", body: "Some IPTV clients are about to expire." },
   sharedCost: { title: "Lifolio", body: "You have an update about your shared costs." },
+  iptvPending: { title: "Lifolio", body: "Some IPTV payments are still pending." },
   iptvClient: { title: "Lifolio", body: "Your TV subscription is about to end." },
   trip: { title: "Lifolio", body: "A trip is coming up. Open the app to check your plans." },
   flight: { title: "Lifolio", body: "A flight on your trip changed. Open the app to check it." },
@@ -96,6 +97,7 @@ function detailed(kind: PushKind, d: PushData, today?: string): string | null {
       const when = d.days != null ? `${inDays(d.days)}${first.due ? ` (${shortDate(first.due, today)})` : ""}` : first.due ? `on ${shortDate(first.due, today)}` : "soon";
       return list.length === 1 ? `${clean(first.name, 40)} is due ${when}.` : `${clean(first.name, 40)} is due ${when}, and ${list.length - 1} more soon.`;
     }
+    case "iptvPending": { const n = d.count ?? 0; return n < 1 ? null : `${n} IPTV payment${n === 1 ? " is" : "s are"} still pending.`; }
     case "sharedCost": return d.sharedCost ? sharedCostText({ ...d.sharedCost, name: clean(d.sharedCost.name, 40) || "Your partner" }) : null;
     case "iptv": {
       const n = d.count ?? 0;
