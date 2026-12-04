@@ -7,9 +7,10 @@ import { Switch } from "@/components/ui/switch";
 import { Money as AmountText } from "@/components/ui/money";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
+import { BackLink } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
@@ -17,7 +18,7 @@ import { setupNeeded } from "@/lib/setup-message";
 import { FIXED_COST_COLS, FIXED_COST_COLS_SHARE, FIXED_ENTRY_COLS } from "@/lib/columns";
 import {
   CATEGORY_LABEL, KIND_LABEL, MONTHS, INSURANCE_KINDS, HOME_INSURANCE_KINDS, PLATE_KINDS, cleanPlate, cleanName, monthlyAmount, ownShare, shareLines, costName, hasLabel, gamblingState, monthLabel, monthLines, nextYearly, paymentsLeft, readCost, readEntry,
-  type FixedCategory, type FixedCost, type FixedEntry, type FixedKind, type FixedLine, type FixedSchedule,
+  type FixedCategory, type FixedCost, type FixedEntry, type FixedKind, type FixedLine,
 } from "@/lib/personal/fixed-costs";
 import { convert, round2, type BudgetCurrency } from "@/lib/personal/money";
 import { formatCurrency, todayISO } from "@/lib/utils";
@@ -72,10 +73,10 @@ const removeCost = (uid: string, kind: FixedKind) => createClient().from("fixed_
 
 /* ---------------- small parts ---------------- */
 
-function Back({ href, text }: { href: string; text: string }) {
-  return <Link href={href} className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> {text}</Link>;
+export function Back({ href, text }: { href: string; text: string }) {
+  return <BackLink href={href} className="mb-3">{text}</BackLink>;
 }
-function Title({ title, sub, tile }: { title: string; sub: string; tile?: boolean }) {
+export function Title({ title, sub, tile }: { title: string; sub: string; tile?: boolean }) {
   return <><h1 className={`text-2xl font-bold tracking-tight md:text-3xl${tile ? " flex items-center gap-3" : ""}`}>{tile && <TileButton id="fixed" icon={Landmark} tone="fixed" />}{title}</h1><p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{sub}</p></>;
 }
 function Money({ id, value, onChange, currency, onCurrency, placeholder = "0.00" }: { id: string; value: string; onChange: (v: string) => void; currency: BudgetCurrency; onCurrency: (c: BudgetCurrency) => void; placeholder?: string }) {
@@ -568,70 +569,6 @@ function EntryList({ rows, onDelete }: { rows: FixedEntry[]; onDelete: (id: stri
         </li>
       ))}
     </ul>
-  );
-}
-
-export function CreditCardForm() {
-  const router = useRouter();
-  const { costs, entries, missing, ready, uid, reload } = useFixed();
-  const mine = costs.find((c) => c.kind === "credit_card");
-  const [mode, setMode] = useState<"monthly" | "statement">("statement");
-  const [amount, setAmount] = useState(""), [cur, setCur] = useState<BudgetCurrency>("AWG"), [day, setDay] = useState(1);
-  const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [filled, setFilled] = useState(false);
-  const form = useEntryForm("card", uid, reload, cur);
-  useEffect(() => {
-    if (!ready || filled) return;
-    setFilled(true);
-    if (mine) { setMode(mine.schedule === "monthly" ? "monthly" : "statement"); if (mine.schedule === "monthly") { setAmount(String(mine.amount)); setCur(mine.currency); setDay(mine.day ?? 1); } }
-  }, [ready, filled, mine]);
-
-  const save = async (kind: FixedSchedule) => {
-    setErr(null);
-    if (!uid) return setErr("Sign in again to save.");
-    let body: Omit<FixedCost, "id" | "active">;
-    if (kind === "monthly") {
-      const n = toNum(amount);
-      if (!(n > 0)) return setErr("Type the amount that is deducted each month.");
-      body = { kind: "credit_card", schedule: "monthly", amount: round2(n), amount2: null, label: null, currency: cur, day, due_month: null, due_month2: null, start_month: null, end_month: null };
-    } else body = { kind: "credit_card", schedule: "statement", amount: 0, amount2: null, currency: "AWG", day: null, due_month: null, due_month2: null, start_month: null, end_month: null };
-    setBusy(true);
-    const { error } = await saveCost(uid, body);
-    setBusy(false);
-    if (error) return setErr(isMissing(error.message) ? SETUP : "Could not save. Check your connection.");
-    if (kind === "monthly") router.push("/personal/fixed"); else await reload();
-  };
-  const stop = async () => { if (!uid) return; setBusy(true); const { error } = await removeCost(uid, "credit_card"); setBusy(false); if (error) return setErr("Could not stop it."); router.push("/personal/fixed"); };
-  const cardEntries = entries.filter((e) => e.kind === "card");
-
-  return (
-    <div className={`${PAGE_WIDTH.formColumn} space-y-3 p-4 pb-28 md:p-8`}>
-      <Back href="/personal/fixed" text="Fixed costs" />
-      <Title title="Credit card" sub="How you pay it" />
-      {(err || form.err || missing) && <Alert>{missing ? SETUP : err || form.err}</Alert>}
-      <Seg value={mode} onChange={(v) => setMode(v as "monthly" | "statement")} options={[{ v: "monthly", t: "Same amount every month" }, { v: "statement", t: "I enter what I spent" }]} />
-      {mode === "monthly" ? (
-        <form onSubmit={(e) => { e.preventDefault(); save("monthly"); }} className="space-y-3" data-testid="card-monthly">
-          <div className="space-y-4 rounded-2xl border bg-card p-4">
-            <div><label htmlFor="cc-amount" className={label}>Amount deducted each month</label><Money id="cc-amount" value={amount} onChange={setAmount} currency={cur} onCurrency={setCur} /></div>
-            <div><label htmlFor="cc-day" className={label}>Deducted on day</label><DaySelect id="cc-day" value={day} onChange={setDay} /></div>
-          </div>
-          <Note>One amount is added to your spending every month.</Note>
-          <Button type="submit" className="h-12 w-full text-base" disabled={busy || !ready || missing} data-testid="card-save">Save</Button>
-        </form>
-      ) : (
-        <div className="space-y-3" data-testid="card-statement">
-          <form onSubmit={async (e) => { e.preventDefault(); if (uid && (!mine || mine.schedule !== "statement")) await save("statement"); await form.add(e); }} className="space-y-3 rounded-2xl border bg-card p-4">
-            <b className="block text-[15px]">Add what you spent</b>
-            <div><label htmlFor="ce-amount" className={label}>Amount on your statement</label><Money id="ce-amount" value={form.amount} onChange={form.setAmount} currency={form.cur} onCurrency={form.setCur} /></div>
-            <div><label htmlFor="ce-date" className={label}>Date</label><input id="ce-date" type="date" value={form.date} onChange={(e) => form.setDate(e.target.value)} className={field} /></div>
-            <Button type="submit" className="h-12 w-full text-base" disabled={form.busy || missing} data-testid="card-add">Add</Button>
-          </form>
-          <Card className="rounded-2xl p-4"><b className="mb-1 block text-[15px]">Earlier entries</b><EntryList rows={cardEntries} onDelete={form.del} /></Card>
-          <Note>It counts in the month of the date you pick.</Note>
-        </div>
-      )}
-      {mine && <Button type="button" variant="outline" className="h-12 w-full" disabled={busy} onClick={stop} data-testid="card-stop">Stop tracking my credit card</Button>}
-    </div>
   );
 }
 

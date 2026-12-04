@@ -10,6 +10,7 @@ import {
   AFTER_CHOICES, LOCK_EVENT, clearLock, isAfter, isPin, makeLock, pinMatches, readLock, saveLock,
   type LockAfter, type LockSetting, type PinLength,
 } from "@/lib/app-lock";
+import { Select } from "@/components/ui/select";
 
 const field = "h-12 w-full rounded-xl border bg-background px-3 text-center text-lg tracking-[0.5em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
 type Mode = "idle" | "setup" | "change" | "off";
@@ -95,9 +96,9 @@ export function AppLockCard() {
         <div className="mt-4 space-y-3 border-t pt-4 text-sm" data-testid="lock-options">
           <div className="flex items-center justify-between gap-3">
             <label htmlFor="lock-after" className="text-muted-foreground">Lock</label>
-            <select id="lock-after" value={setting.after} onChange={(e) => setAfter(e.target.value)} className="h-11 rounded-xl border bg-background px-3 font-semibold" data-testid="lock-after">
+            <Select id="lock-after" value={setting.after} onChange={(e) => setAfter(e.target.value)} className="w-auto h-11 rounded-xl border bg-background px-3 font-semibold" data-testid="lock-after">
               {AFTER_CHOICES.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-            </select>
+            </Select>
           </div>
           <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">PIN ({setting.len} digits)</span><button type="button" onClick={() => { reset(); setMode("change"); }} className="min-h-11 px-1 font-semibold text-primary" data-testid="lock-change">Change PIN</button></div>
           <p className="text-[13px] text-muted-foreground">This only locks this device. Set it up on each phone or computer you use.</p>

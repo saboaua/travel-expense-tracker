@@ -6,6 +6,7 @@
  */
 import { COUNTRY_NAMES, sanitizeDocumentFields, type DocumentFields } from "@/lib/mrz";
 import type { DocKind } from "@/lib/documents";
+import { pad2 } from "@/lib/num";
 
 /** First three letters of the month in English, Spanish, Dutch, Portuguese, French and German. */
 const MONTHS: Record<string, number> = {
@@ -15,11 +16,10 @@ const MONTHS: Record<string, number> = {
 
 type Found = { iso: string; index: number };
 
-const pad = (n: number) => String(n).padStart(2, "0");
 function realDate(y: number, m: number, d: number): string | null {
   if (m < 1 || m > 12 || d < 1 || d > 31 || y < 1900 || y > 2100) return null;
   const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? `${y}-${pad(m)}-${pad(d)}` : null;
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? `${y}-${pad2(m)}-${pad2(d)}` : null;
 }
 
 /** Every date in the text, with where it was found. Handles "13 MRT /MRT 2028", "13/03/2028", "13.03.2028" and "2028-03-13". */

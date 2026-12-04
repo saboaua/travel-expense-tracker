@@ -16,6 +16,7 @@ import { cn, todayISO } from "@/lib/utils";
 import {
   FREQUENCIES, REMINDER_DAYS, blankSubscription, computeExpiry, frequencyLabel, isDay, validateCustomer, validateSubscription, type SubscriptionInput,
 } from "@/lib/iptv";
+import { Select } from "@/components/ui/select";
 
 const label = "text-xs font-semibold uppercase tracking-wider text-muted-foreground";
 const field = "flex flex-col gap-1.5 text-sm font-medium";
@@ -152,9 +153,9 @@ export function SubscriptionEditor({ customerId, subId }: { customerId: string |
             </div>
             {mode === "existing" ? (
               <label className={field}>Client
-                <select value={pick} onChange={(e) => setPick(e.target.value)} className="h-12 rounded-lg border border-input bg-background px-3 text-base">
+                <Select value={pick} onChange={(e) => setPick(e.target.value)} className="w-auto h-12 rounded-lg border border-input bg-background px-3 text-base">
                   {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
+                </Select>
               </label>
             ) : (
               <>

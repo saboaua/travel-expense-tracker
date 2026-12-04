@@ -1,3 +1,4 @@
+import { pad2 } from "@/lib/num";
 /**
  * The budget period: the calendar month (default), or a period that starts on your payday.
  * A period is named after the month it pays for: with payday on the 24th and "pays for the next month", 24 Nov to 23 Dec is "December".
@@ -18,13 +19,12 @@ export type Period = {
 
 export const CALENDAR: PeriodRule = { mode: "calendar" };
 
-const pad = (n: number) => String(n).padStart(2, "0");
 const dim = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 /** Move a first-of-month date by n months (may be negative). */
 export function shiftMonth(month: string, n: number): string {
   const y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7)) - 1 + n;
-  return `${y + Math.floor(m / 12)}-${pad((((m % 12) + 12) % 12) + 1)}-01`;
+  return `${y + Math.floor(m / 12)}-${pad2((((m % 12) + 12) % 12) + 1)}-01`;
 }
 
 export function addDays(iso: string, n: number): string {
@@ -46,14 +46,14 @@ export function readPeriodRule(r: { mode?: unknown; start_day?: unknown; pays_fo
 /** The date the period that starts in this month begins on. */
 function startIn(month: string, day: number): string {
   const last = dim(Number(month.slice(0, 4)), Number(month.slice(5, 7)));
-  return `${month.slice(0, 8)}${pad(day === 0 ? last : Math.min(day, last))}`;
+  return `${month.slice(0, 8)}${pad2(day === 0 ? last : Math.min(day, last))}`;
 }
 
 /** The period named after a month (YYYY-MM-01). */
 export function periodOf(rule: PeriodRule, month: string): Period {
   const m = `${month.slice(0, 7)}-01`;
   if (rule.mode === "calendar") {
-    const end = `${m.slice(0, 8)}${pad(dim(Number(m.slice(0, 4)), Number(m.slice(5, 7))))}`;
+    const end = `${m.slice(0, 8)}${pad2(dim(Number(m.slice(0, 4)), Number(m.slice(5, 7))))}`;
     return { month: m, start: m, end, days: Number(end.slice(8, 10)) };
   }
   const first = rule.pays === "next" ? shiftMonth(m, -1) : m;
@@ -74,7 +74,6 @@ export function periodFor(rule: PeriodRule, date: string): Period {
 }
 
 export const previousPeriod = (rule: PeriodRule, p: Period): Period => periodOf(rule, shiftMonth(p.month, -1));
-export const nextPeriod = (rule: PeriodRule, p: Period): Period => periodOf(rule, shiftMonth(p.month, 1));
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

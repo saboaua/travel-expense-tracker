@@ -27,10 +27,10 @@ import { useOnline } from "@/lib/use-online";
 import { ONLINE_CURRENCY, type OnlineMatch } from "@/lib/store-prices";
 import { countryForShared } from "@/lib/country";
 import { useSmartCart } from "@/components/personal/use-smart-cart";
+import { round2 } from "@/lib/num";
 
 const StoreMap = dynamic(() => import("@/components/personal/StoreMap"), { ssr: false, loading: () => <div className="h-56 w-full animate-pulse rounded-xl border bg-muted" aria-label="Loading map" /> });
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 const GREEN = "text-emerald-700 dark:text-emerald-300";
 const pill = "inline-flex min-h-6 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold";
 const SOURCE: Record<string, string> = { own: "Your receipt", noted: "Price you noted", community: "Community", online: "Online list" };

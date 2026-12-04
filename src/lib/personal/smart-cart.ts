@@ -5,8 +5,8 @@
  */
 import type { Product } from "@/lib/personal/price-compare";
 import { ageDays, basketTotals, distanceKm, sameStore, STALE_DAYS, storeIndex, type BasketLine, type ExternalPrice, type LatLng, type ListItem, type StoreBasket } from "@/lib/personal/basket";
+import { round2 } from "@/lib/num";
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 /** Roads are longer than a straight line; 1.3 is the usual allowance for town driving. */

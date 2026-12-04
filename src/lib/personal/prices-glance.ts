@@ -7,8 +7,8 @@
 import { buildProducts, priceSummary, type MatchDecision, type Product } from "@/lib/personal/price-compare";
 import { basketTotals, storeIndex, sameStore, type ListItem } from "@/lib/personal/basket";
 import type { TrackerRow } from "@/lib/personal/grocery";
+import { round2 } from "@/lib/num";
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export type Mover = { name: string; store: string; pct: number };
 export type TrackerGlance = {

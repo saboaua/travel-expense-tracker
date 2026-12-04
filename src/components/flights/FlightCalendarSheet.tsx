@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { guessTarget, targetLabel, type CalendarTarget } from "@/lib/trip-calendar";
 import { FLIGHT_REMINDERS, flightIcsPath, flightTimes, flightTitle, googleFlightUrl, isFlightReminder, type CalendarFlight, type FlightReminder } from "@/lib/flight-calendar";
 import { clock, shownArrival, shownDeparture } from "@/lib/flights";
+import { Select } from "@/components/ui/select";
 
 const PREFS = "flight-calendar:prefs";
 const TARGETS: CalendarTarget[] = ["apple", "google", "ics"];
@@ -86,9 +87,9 @@ export function FlightCalendarSheet({ flight, onClose, onAdded }: { flight: Cale
           {target !== "google" && (
             <label className="block">
               <span className="mb-1.5 block text-sm font-semibold">Reminder</span>
-              <select data-testid="flight-cal-reminder" value={reminder} onChange={(e) => setReminder(e.target.value as FlightReminder)} className="min-h-12 w-full rounded-xl border border-input bg-background px-3.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <Select data-testid="flight-cal-reminder" value={reminder} onChange={(e) => setReminder(e.target.value as FlightReminder)} className="min-h-12 w-full rounded-xl border border-input bg-background px-3.5 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 {FLIGHT_REMINDERS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-              </select>
+              </Select>
             </label>
           )}
           {target === "google" && <p className="text-[13px] text-muted-foreground">Google Calendar applies your own default reminders.</p>}

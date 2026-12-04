@@ -5,6 +5,7 @@ import { todayISO } from "@/lib/utils";
  * guessed, or an amount that is not in the email, sets `check` so the bill is marked for you to look at.
  */
 import { monthStart, shiftMonth } from "@/lib/personal/utilities";
+import { pad2 } from "@/lib/num";
 
 export type BillEmailInput = { from: string; subject: string; text: string; date?: string | null; messageId?: string | null };
 
@@ -29,8 +30,7 @@ export type ParsedEmail = ParsedBill | ParsedConfirmation | { type: "unknown" };
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 const monthIndex = (w: string) => MONTHS.findIndex((m) => m.startsWith(w.toLowerCase().slice(0, 3)) && (w.length >= 3));
-const pad = (n: number) => String(n).padStart(2, "0");
-const iso = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`;
+const iso = (y: number, m: number, d: number) => `${y}-${pad2(m)}-${pad2(d)}`;
 const validDay = (y: number, m: number, d: number) => m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 /** "09-12-2026", "9/12/2026", "Dec 14, 2026", "December 14 2026", "14 Dec 2026" or "Nov 9" (no year: the next one after `ref`). */

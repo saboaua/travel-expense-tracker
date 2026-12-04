@@ -3,6 +3,7 @@
  * which store is cheaper, and how the price at each store moved. Pure functions, no I/O, so they are unit-tested.
  */
 import { effectiveUnit, normalizeItemName, type PricePoint, type PriceStats, priceStats, type TrackerRow } from "@/lib/personal/grocery";
+import { round2 } from "@/lib/num";
 
 /* ---------------- sizes ---------------- */
 
@@ -129,7 +130,6 @@ export type Product = {
   changePct: number | null;
 };
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 const pct1 = (a: number, b: number) => (b === 0 ? null : Math.round(((a - b) / b) * 1000) / 10);
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 const trendOf = (p: number | null): PriceStats["trend"] => (p == null ? "new" : p > 0.5 ? "up" : p < -0.5 ? "down" : "flat");

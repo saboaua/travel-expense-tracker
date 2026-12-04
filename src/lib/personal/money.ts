@@ -1,8 +1,9 @@
 /** Converting between the two currencies Personal totals are shown in. AWG is pegged: 1 USD = 1.79 AWG. */
 import { AWG_PER_USD } from "@/lib/personal/dashboard";
+import { round2 } from "@/lib/num";
 
 export type BudgetCurrency = "AWG" | "USD";
-export const round2 = (n: number) => Math.round(n * 100) / 100;
+export { round2 };
 
 /** Between AWG and USD only; any other currency has to come with its USD amount. Null when it cannot be converted. */
 export function convert(amount: number, from: string, to: BudgetCurrency, usd?: number | null): number | null {

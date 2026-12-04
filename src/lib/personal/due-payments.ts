@@ -7,6 +7,7 @@ import { costName, inRange, monthlyAmount, nextYearly, type FixedCost } from "@/
 import { convert, dominantCurrency, round2, type BudgetCurrency } from "@/lib/personal/money";
 import { dueBills, kindLabel, shiftMonth, type BillRow } from "@/lib/personal/utilities";
 import { myShare, nextDue, type Sub } from "@/lib/subscriptions";
+import { pad2 } from "@/lib/num";
 
 export type DueItem = {
   id: string;
@@ -24,7 +25,6 @@ export type DueItem = {
 export type DueGroup = "overdue" | "week" | "later";
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
-const pad = (n: number) => String(n).padStart(2, "0");
 
 export const dueGroup = (days: number): DueGroup => (days < 0 ? "overdue" : days <= 7 ? "week" : "later");
 
@@ -40,7 +40,7 @@ export function dueWords(days: number): string {
 function nextMonthly(c: FixedCost, today: string): string | null {
   const day = c.day ?? 1;
   for (const m of [`${today.slice(0, 7)}-01`, shiftMonth(`${today.slice(0, 7)}-01`, 1)]) {
-    const date = `${m.slice(0, 7)}-${pad(day)}`;
+    const date = `${m.slice(0, 7)}-${pad2(day)}`;
     if (date >= today && inRange(c, m)) return date;
   }
   return null;

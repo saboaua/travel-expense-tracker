@@ -14,7 +14,6 @@ export type Ask =
   | { kind: "idea"; text: string };
 
 /** Questions the person can ask. Everything else is not a question for this bot. */
-export const ASK_KINDS = ["price", "budget", "bills", "list", "add"] as const;
 export const IDEA_MAX = 1000;
 export const IDEAS_PER_DAY = 5;
 

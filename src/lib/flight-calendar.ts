@@ -1,5 +1,6 @@
 import { clock, localMs, shownArrival, shownDeparture, type FlightFields } from "@/lib/flights";
 import { escapeIcsText, foldIcsLine } from "@/lib/trip-calendar";
+import { pad2 } from "@/lib/num";
 
 /**
  * "Add to calendar" for one flight: a timed event from departure to arrival.
@@ -19,11 +20,10 @@ export type CalendarFlight = Pick<FlightFields,
   "flight_number" | "airline" | "dep_iata" | "dep_name" | "dep_city" | "dep_local" | "dep_est_local" | "dep_offset" | "dep_terminal" | "dep_gate" |
   "arr_iata" | "arr_name" | "arr_city" | "arr_local" | "arr_est_local" | "arr_offset" | "arr_terminal" | "arr_gate"> & { id: string; status?: string };
 
-const pad = (n: number) => String(n).padStart(2, "0");
 const compactLocal = (local: string) => `${local.slice(0, 10).replace(/-/g, "")}T${local.slice(11, 13)}${local.slice(14, 16)}00`;
 const addMinutes = (local: string, min: number) => {
   const d = new Date(localMs(local) + min * 60000);
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
 };
 const toUtc = (local: string, offset: number) => addMinutes(local, -offset);
 

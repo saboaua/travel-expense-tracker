@@ -15,6 +15,7 @@ import { browserBlobs } from "@/lib/offline-store";
 import { Barcode } from "./Barcode";
 import { useCardPhoto } from "./CardFace";
 import { readCard, CARD_SCAN_MESSAGE } from "@/lib/loyalty-scan";
+import { Select } from "@/components/ui/select";
 
 const label = "text-sm font-medium";
 
@@ -263,10 +264,10 @@ export function CardForm({ userId, card, waiting, onSaved, onClose }: { userId: 
         </div>
         <div className="space-y-1.5">
           <label htmlFor="lc-format" className={label}>Barcode format</label>
-          <select id="lc-format" value={format} onChange={(e) => setFormat(e.target.value as BarcodeFormat | "auto")} className="h-11 w-full rounded-lg border border-input bg-background px-3 text-base">
+          <Select id="lc-format" value={format} onChange={(e) => setFormat(e.target.value as BarcodeFormat | "auto")} className="h-11 w-full rounded-lg border border-input bg-background px-3 text-base">
             <option value="auto">Auto-detect{number.trim() ? ` (${formatLabel(detectFormat(number))})` : ""}</option>
             {BARCODE_FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-          </select>
+          </Select>
           <p className="text-xs text-muted-foreground">{fromBarcode && filled.has("format") ? `${formatLabel(chosen)} (found in the barcode). ` : ""}Auto-detect picks the format from the number. Change it if the till does not scan.</p>
         </div>
 

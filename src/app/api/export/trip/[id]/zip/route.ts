@@ -5,7 +5,7 @@ import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { buildTripWorkbook } from "@/lib/export";
 import JSZip from "jszip";
 import { isOwnReceiptPath } from "@/lib/receipt-path";
-import { EXPENSE_COLS, TRIP_EXPORT_COLS } from "@/lib/columns";
+import { loadTripExport } from "@/lib/trip-export";
 
 export async function GET(
   request: Request,
@@ -21,49 +21,16 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { data: trip } = await supabase
-    .from("trips")
-    .select(TRIP_EXPORT_COLS)
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .single();
-
-  if (!trip) {
+  const data = await loadTripExport(supabase, user.id, id);
+  if (!data) {
     return NextResponse.json({ error: "Trip not found" }, { status: 404 });
   }
-
-  const { data: expenses } = await supabase
-    .from("expenses")
-    .select(EXPENSE_COLS)
-    .eq("trip_id", id)
-    .order("expense_date", { ascending: true });
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, first_name, last_name, company_name")
-    .eq("id", user.id)
-    .single();
-
-  const userName =
-    [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") ||
-    profile?.full_name ||
-    undefined;
+  const { trip, expenses } = data;
 
   // Free (and "?images=1") get the receipt photos only; the Excel report is part of Pro
   const imagesOnly = new URL(request.url).searchParams.get("images") === "1" || (await isLocked(supabase, user.id, "trip_reports"));
 
-  const excelBuffer = imagesOnly ? null : await buildTripWorkbook({
-    id: trip.id,
-    name: trip.name,
-    start_date: trip.start_date,
-    destination: trip.destination,
-    end_date: trip.end_date,
-    currency: trip.currency,
-    status: trip.status,
-    expenses: expenses || [],
-    userName,
-    companyName: profile?.company_name || undefined,
-  });
+  const excelBuffer = imagesOnly ? null : await buildTripWorkbook(data.input);
 
   const zip = new JSZip();
   const safeName = trip.name.replace(/[^a-z0-9-_]/gi, "_");

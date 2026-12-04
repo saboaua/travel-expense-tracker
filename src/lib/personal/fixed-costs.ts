@@ -8,6 +8,7 @@
  * - gambling is not a payment: you enter what you spent, and it is compared with the most you can afford each month
  */
 import { convert, round2, type BudgetCurrency } from "@/lib/personal/money";
+import { pad2 } from "@/lib/num";
 
 export const FIXED_KINDS = ["mortgage", "home_insurance", "home_insurance_2", "home_insurance_3", "car_loan", "car_insurance", "car_insurance_2", "car_insurance_3", "license_plate", "license_plate_2", "license_plate_3", "credit_card", "gambling"] as const;
 /** A person can keep up to three car insurances and three license plates (one of each per car) */
@@ -174,12 +175,11 @@ export function nextYearly(c: FixedCost, today: string): { date: string; amount:
   if (!c.active || (c.schedule !== "yearly" && c.schedule !== "twice_yearly")) return null;
   const y = Number(today.slice(0, 4));
   const options: { date: string; amount: number }[] = [];
-  const pad = (n: number) => String(n).padStart(2, "0");
   for (const [m, a] of [[c.due_month, c.amount], [c.due_month2, c.amount2 ?? c.amount]] as [number | null, number][]) {
     if (!m || (c.schedule === "yearly" && m !== c.due_month)) continue;
     for (const yy of [y, y + 1]) {
-      const date = `${yy}-${pad(m)}-${pad(c.day ?? 1)}`;
-      if (date >= today && inRange(c, `${yy}-${pad(m)}-01`)) options.push({ date, amount: a });
+      const date = `${yy}-${pad2(m)}-${pad2(c.day ?? 1)}`;
+      if (date >= today && inRange(c, `${yy}-${pad2(m)}-01`)) options.push({ date, amount: a });
     }
   }
   return options.sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;

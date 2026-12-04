@@ -1,4 +1,5 @@
 import type { OnlineSite } from "@/lib/personal/online-orders";
+import { pad2 } from "@/lib/num";
 
 /** Reads the order confirmation emails of Amazon, AliExpress and eBay. Careful, never guessing: what it cannot find stays empty. */
 export type ParsedOrder = {
@@ -31,7 +32,6 @@ export function orderSiteInForward(text: string): OnlineSite | null {
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const monthOf = (s: string) => MONTHS.indexOf(s.slice(0, 3).toLowerCase());
-const pad = (n: number) => String(n).padStart(2, "0");
 
 const CUR: [RegExp, string][] = [[/^US\s*\$|^USD|^\$/i, "USD"], [/^€|^EUR/i, "EUR"], [/^£|^GBP/i, "GBP"], [/^AWG|^Afl/i, "AWG"], [/^CA\$|^C\$|^CAD/i, "CAD"], [/^SRD/i, "SRD"]];
 const currencyOf = (s: string): string | null => CUR.find(([re]) => re.test(s.trim()))?.[1] ?? null;
@@ -63,8 +63,8 @@ const dateIn = (s: string, ref: string): string | null => {
   else if (b && monthOf(b[2]) >= 0) { m = monthOf(b[2]); d = +b[1]; y = b[3] ? +b[3] : null; }
   if (m < 0 || d < 1 || d > 31) return null;
   let year = y ?? +ref.slice(0, 4);
-  let iso = `${year}-${pad(m + 1)}-${pad(d)}`;
-  if (y == null && iso < ref) { year += 1; iso = `${year}-${pad(m + 1)}-${pad(d)}`; }
+  let iso = `${year}-${pad2(m + 1)}-${pad2(d)}`;
+  if (y == null && iso < ref) { year += 1; iso = `${year}-${pad2(m + 1)}-${pad2(d)}`; }
   return iso;
 };
 

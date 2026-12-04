@@ -10,6 +10,7 @@ import { addDaysISO, daysBetween, formatCurrency, formatDateRange } from "@/lib/
 import { kindLabel } from "@/lib/documents";
 import { escapeHtml, sendToUser } from "@/lib/telegram-notify";
 import { documentTier } from "@/lib/telegram-reminders";
+import { round2 } from "@/lib/num";
 
 /** Reads every row of a query, 1000 at a time (the server never returns more than that in one go). */
 async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error?: unknown }>): Promise<{ rows: T[]; failed: boolean }> {
@@ -23,7 +24,6 @@ async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ dat
 }
 
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-const round2 = (n: number) => Math.round(n * 100) / 100;
 const monthName = (monthStart: string) => new Date(`${monthStart}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
 
 /* ---------------- weekly summary for one person ---------------- */

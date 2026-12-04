@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { daysBetween, todayISO } from "@/lib/utils";
+import { round2 } from "@/lib/num";
 
 export interface ExpenseRow {
   id: string;
@@ -80,7 +81,6 @@ export function monthTitle(month: string): string {
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function categoryTotals(rows: { category: string | null; usd: number }[]): [string, number][] {
   const m = new Map<string, number>();

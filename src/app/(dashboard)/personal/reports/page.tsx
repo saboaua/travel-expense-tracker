@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/client";
 import { usePro } from "@/lib/use-pro";
 import { cn, todayISO } from "@/lib/utils";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
+import { Select } from "@/components/ui/select";
 
 type Scope = "month" | "groceries" | "project";
 const SCOPES: { id: Scope; label: string; includes: string }[] = [
@@ -98,9 +99,9 @@ export default function ReportsPage() {
         <div className="space-y-1.5">
           <label htmlFor="report-project" className="text-sm font-medium">Project</label>
           {projects.length === 0 ? <p className="text-sm text-muted-foreground">You have no projects yet.</p> : (
-            <select id="report-project" value={project} onChange={(e) => setProject(e.target.value)} className="h-12 w-full rounded-xl border bg-background px-3 text-base">
+            <Select id="report-project" value={project} onChange={(e) => setProject(e.target.value)} className="h-12 w-full rounded-xl border bg-background px-3 text-base">
               {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </Select>
           )}
         </div>
       ) : (

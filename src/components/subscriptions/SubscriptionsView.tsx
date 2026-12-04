@@ -24,6 +24,7 @@ import {
   CYCLES, alerts, approxUsd, buildIcs, cycleLabel, daysUntil, importCsv, myShare, nextDue, subPaid, totalsByCurrency, upcoming, validateSub, withPrice,
   type Sub, type SubInput,
 } from "@/lib/subscriptions";
+import { Select } from "@/components/ui/select";
 
 const FILTERS = ["All", "Yearly", "Paused"] as const;
 const blank = (today: string): SubInput => ({ name: "", price: "", currency: "USD", cycle: "monthly", next_payment: today, category: "", trial_ends: "", split_count: "1", remind_days: "3", cancel_url: "", notes: "" });
@@ -269,9 +270,9 @@ export function SubscriptionsView() {
             <div className="grid grid-cols-2 gap-3">
               <label className={field}>Price<Input inputMode="decimal" value={form.price} onChange={(e) => set("price", e.target.value)} /></label>
               <label className={field}>Currency
-                <select value={form.currency} onChange={(e) => set("currency", e.target.value)} className="h-10 rounded-lg border border-input bg-background px-3 text-sm">
+                <Select value={form.currency} onChange={(e) => set("currency", e.target.value)} className="w-auto h-10 rounded-lg border border-input bg-background px-3 text-sm">
                   {[...new Set([form.currency, ...CURRENCIES.map((c) => c.code)])].map((c) => <option key={c}>{c}</option>)}
-                </select>
+                </Select>
               </label>
             </div>
             <div>

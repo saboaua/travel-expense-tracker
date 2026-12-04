@@ -21,7 +21,6 @@ export const num = (v: unknown): number | null => { if (v == null || v === "") r
 export const feeAwg = (p: Pick<IptvPayment, "fee_usd" | "rate">): number | null => (p.fee_usd == null ? null : r2(p.fee_usd * (p.rate ?? DEFAULT_RATE)));
 
 /** Whether the payment has amounts at all. Payments of subscriptions that existed before this feature have none and are left out of the figures. */
-export const hasAmounts = (p: IptvPayment) => p.paid_amount_awg != null || p.price_awg != null || p.fee_usd != null;
 
 /** Profit of a paid period: paid - fee. Null while pending or when the amount paid is not known. */
 export function profitOf(p: IptvPayment): number | null {

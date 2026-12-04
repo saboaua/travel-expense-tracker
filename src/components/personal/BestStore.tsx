@@ -296,9 +296,9 @@ export function BestStore({ embedded = false }: { embedded?: boolean } = {}) {
                 <li key={l.id} className="flex items-center justify-between gap-2 text-sm" data-testid="list-row">
                   <span className="min-w-0 truncate">{l.name}</span>
                   <span className="flex shrink-0 items-center gap-1">
-                    <Button type="button" variant="outline" size="icon" className="h-8 w-8" aria-label={`Less ${l.name}`} onClick={() => setQty(l, l.qty - 1)}><Minus className="h-3 w-3" /></Button>
+                    <Button type="button" variant="outline" size="icon" className="h-11 w-11" aria-label={`Less ${l.name}`} onClick={() => setQty(l, l.qty - 1)}><Minus className="h-3 w-3" /></Button>
                     <span className="w-6 text-center font-semibold tabular-nums">{l.qty}</span>
-                    <Button type="button" variant="outline" size="icon" className="h-8 w-8" aria-label={`More ${l.name}`} onClick={() => setQty(l, l.qty + 1)}><Plus className="h-3 w-3" /></Button>
+                    <Button type="button" variant="outline" size="icon" className="h-11 w-11" aria-label={`More ${l.name}`} onClick={() => setQty(l, l.qty + 1)}><Plus className="h-3 w-3" /></Button>
                   </span>
                 </li>
               ))}

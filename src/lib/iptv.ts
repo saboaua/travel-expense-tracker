@@ -1,3 +1,4 @@
+import { pad2 } from "@/lib/num";
 /**
  * IPTV clients (admin only): dates, status and the message to a client. Pure functions so the rules are tested.
  * Dates are plain days (YYYY-MM-DD); "today" is always passed in, so nothing here reads the clock.
@@ -27,7 +28,6 @@ export function isDay(v: unknown): v is string {
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
 }
-const pad = (n: number) => String(n).padStart(2, "0");
 const dim = (y: number, m0: number) => new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
 
 /** Same rule as the database: the day stays, or becomes the last day of a shorter month (Jan 31 + 1 month = Feb 28). */
@@ -36,7 +36,7 @@ export function addMonths(day: string, months: number): string {
   const total = +m[1] * 12 + (+m[2] - 1) + months;
   const y = Math.floor(total / 12);
   const m0 = ((total % 12) + 12) % 12;
-  return `${y}-${pad(m0 + 1)}-${pad(Math.min(+m[3], dim(y, m0)))}`;
+  return `${y}-${pad2(m0 + 1)}-${pad2(Math.min(+m[3], dim(y, m0)))}`;
 }
 
 export function daysBetween(from: string, to: string): number {

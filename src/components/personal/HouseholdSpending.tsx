@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
 import { PageHeader } from "@/components/ui/page-header";
-import { Switch } from "@/components/personal/HouseholdMark";
+import { Switch } from "@/components/ui/switch";
 import { createClient } from "@/lib/supabase/client";
 import { useCachedQuery } from "@/lib/use-cached-query";
 import { householdError, useHousehold } from "@/lib/use-household";
@@ -73,7 +73,7 @@ export function HouseholdSpending() {
           <div className="rounded-2xl border bg-card p-3" data-testid="spending-split">
             <div className="flex min-h-12 items-center justify-between gap-3">
               <div><b className="block text-[15px]">Share the cost</b><span className="block text-xs text-muted-foreground" data-testid="spending-split-note">{h.split_on ? "Equal split. Your budget counts your share of these receipts." : owner ? "Off. Your budgets keep what each of you paid." : "Off. Only the owner can change this."}</span></div>
-              <Switch on={h.split_on} onChange={(v) => call("household_set_split", { p_on: v })} label="Share the cost" disabled={!owner || busy || !h.active} testId="spending-split-switch" />
+              <Switch checked={h.split_on} onChange={(v) => call("household_set_split", { p_on: v })} label="Share the cost" disabled={!owner || busy || !h.active} testId="spending-split-switch" />
             </div>
             {h.split_on && (
               <div className="mt-2 space-y-2">

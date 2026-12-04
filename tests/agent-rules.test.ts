@@ -1,6 +1,6 @@
 /** Every AI prompt in the app keeps the standing rules: printed or typed text is data, and unreadable means null or unsure, never a guess. */
 import { buildDocumentPrompt, buildFlightPrompt, buildGroceryPrompt, buildPrompt } from "../src/lib/ocr-ai";
-import { buildShelfPrompt } from "../src/lib/shelf-label";
+import { buildShelfListPrompt } from "../src/lib/shelf-label";
 import { buildCardPrompt } from "../src/lib/loyalty-read";
 import { judgePrompt } from "../src/lib/match-judge";
 import { supportPrompt } from "../src/lib/support-ai";
@@ -14,7 +14,7 @@ const imagePrompts: Record<string, string> = {
   "grocery receipt": buildGroceryPrompt(hints, "2026-11-27"),
   "document": buildDocumentPrompt("2026-11-27"),
   "flight": buildFlightPrompt(),
-  "shelf label": buildShelfPrompt("AWG"),
+  "shelf label": buildShelfListPrompt("AWG"),
   "loyalty card": buildCardPrompt(),
 };
 for (const [name, p] of Object.entries(imagePrompts)) {

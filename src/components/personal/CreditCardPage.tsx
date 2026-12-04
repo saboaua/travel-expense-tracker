@@ -1,14 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { PageShell } from "@/components/layout/PageShell";
-import { PageHeader } from "@/components/ui/page-header";
+import { PAGE_WIDTH } from "@/components/layout/PageShell";
+import { Back, Title } from "@/components/personal/FixedCosts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Switch } from "@/components/personal/HouseholdMark";
+import { Switch } from "@/components/ui/switch";
 import { both, monthLabel, other, pick, useCardCurrency } from "@/components/personal/CreditCardCard";
 import { createClient } from "@/lib/supabase/client";
 import { useCreditCard } from "@/lib/personal/use-credit-card";
@@ -79,9 +77,9 @@ export function CreditCardPage() {
   const m0 = cc.view.months[0];
   const sorted = cc.view.months;
   return (
-    <PageShell size="form" className="space-y-4">
-      <Link href="/personal/fixed" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Fixed costs</Link>
-      <PageHeader title="Credit card" description="What is charged to the card, and what you pay to clear it." />
+    <div className={`${PAGE_WIDTH.formColumn} space-y-3 p-4 pb-28 md:p-8`}>
+      <Back href="/personal/fixed" text="Fixed costs" />
+      <Title title="Credit card" sub="What is charged to the card, and what you pay to clear it" />
       {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" data-testid="cc-error">{error}</p>}
       {note2 && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" data-testid="cc-note">{note2}</p>}
       {cc.setup && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="cc-setup">{SETUP}</p>}
@@ -168,11 +166,11 @@ export function CreditCardPage() {
           </section>
 
           <section className="rounded-2xl border bg-card p-4">
-            <div className="flex min-h-12 items-center justify-between gap-3"><span className="text-sm"><b className="block">Count IPTV provider fees</b><span className="text-xs text-muted-foreground">The USD fee for each IPTV period is charged to the card.</span></span><Switch on={s.include_iptv} onChange={(v) => void saveSettings({ include_iptv: v, tracking_from: cc.view.from })} label="Count IPTV provider fees" disabled={busy} testId="cc-iptv-switch" /></div>
+            <div className="flex min-h-12 items-center justify-between gap-3"><span className="text-sm"><b className="block">Count IPTV provider fees</b><span className="text-xs text-muted-foreground">The USD fee for each IPTV period is charged to the card.</span></span><Switch checked={s.include_iptv} onChange={(v) => void saveSettings({ include_iptv: v, tracking_from: cc.view.from })} label="Count IPTV provider fees" disabled={busy} testId="cc-iptv-switch" /></div>
             <p className="mt-3 text-xs text-muted-foreground">Tracking since {monthLabel(cc.view.from)}. Only purchases, receipts and subscriptions marked as paid with Credit card are on the card; they already count as spending.</p>
           </section>
         </>
       )}
-    </PageShell>
+    </div>
   );
 }

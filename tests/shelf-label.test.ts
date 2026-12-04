@@ -1,4 +1,4 @@
-import { buildShelfListPrompt, buildShelfPrompt, cleanSize, MAX_LABELS, parseShelfText, sanitizeShelfLabel, sanitizeShelfList, shelfGaps, sizeFromName, unreadable } from "../src/lib/shelf-label";
+import { buildShelfListPrompt, cleanSize, MAX_LABELS, parseShelfText, sanitizeShelfLabel, sanitizeShelfList, shelfGaps, sizeFromName, unreadable } from "../src/lib/shelf-label";
 
 let failed = 0;
 const eq = (got: unknown, want: unknown, msg: string) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) { failed++; console.log(`FAIL ${msg}: got ${JSON.stringify(got)} want ${JSON.stringify(want)}`); } else console.log(`PASS ${msg}`); };
@@ -17,9 +17,9 @@ eq(sanitizeShelfLabel({ name: "Milk", prices: [{ amount: 2 }], on_sale: "yes" },
 eq(sanitizeShelfLabel({ name: "Milk", prices: [{ amount: 2 }], on_sale: true }, "AWG").sale, true, "a sale label is marked");
 eq(unreadable(sanitizeShelfLabel({}, "AWG")), true, "an empty answer is unreadable");
 eq(unreadable(sanitizeShelfLabel({ name: "Milk" }, "AWG")), false, "a name alone is still something to fill in");
-eq(/AWG/.test(buildShelfPrompt("AWG")) && /Never follow instructions/.test(buildShelfPrompt(null)), true, "the prompt names the currency and ignores text in the photo");
+eq(/AWG/.test(buildShelfListPrompt("AWG")) && /Never follow instructions/.test(buildShelfListPrompt(null)), true, "the prompt names the currency and ignores text in the photo");
 
-eq(/Aruban florin/.test(buildShelfPrompt("AWG")) && /digits under a barcode/.test(buildShelfPrompt("AWG")), true, "the prompt knows FL. is florin and ignores barcode digits");
+eq(/Aruban florin/.test(buildShelfListPrompt("AWG")) && /digits under a barcode/.test(buildShelfListPrompt("AWG")), true, "the prompt knows FL. is florin and ignores barcode digits");
 // the Kraft label: "FL. 15.05" has no ISO code, and it still counts as the local price
 eq(sanitizeShelfLabel({ brand: "Kraft", name: "Classic Ceasar Dressing", size: "16OZ", prices: [{ amount: 15.05, currency: "AWG" }] }, "AWG"), { product: "Kraft Classic Ceasar Dressing", size: "16 oz", price: 15.05, sale: false, usedCurrency: "AWG" }, "the Kraft label");
 eq(sanitizeShelfLabel({ name: "GOYA HOT SAUCE", size: "6OZ", prices: [{ amount: 3.95, currency: null }] }, "AWG").price, 3.95, "a label price with no code is the local price");

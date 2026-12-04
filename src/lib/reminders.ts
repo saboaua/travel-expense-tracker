@@ -210,7 +210,6 @@ export function dueText(iso: string, now: Date): string {
   const sameYear = d.getFullYear() === now.getFullYear();
   return `${d.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) })}, ${time}`;
 }
-export const repeatText = (r: Repeat) => (r === "none" ? "" : REPEATS.find((x) => x.id === r)!.label.toLowerCase());
 
 /** `datetime-local` input value in the viewer's own time. */
 export function toInput(d: Date): string {

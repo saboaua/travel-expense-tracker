@@ -4,6 +4,7 @@
  */
 
 import { cleanOcrText } from "@/lib/ocr-clean";
+import { round2 } from "@/lib/num";
 
 /* ---------------- item name normalisation ---------------- */
 
@@ -360,7 +361,6 @@ export type PriceStats = {
   trend: "up" | "down" | "flat" | "new";
 };
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 const pct = (a: number, b: number) => (b === 0 ? null : Math.round(((a - b) / b) * 1000) / 10);
 
 export function priceStats(points: PricePoint[]): PriceStats | null {

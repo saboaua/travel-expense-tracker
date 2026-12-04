@@ -7,6 +7,7 @@
  * Only the signed-in person's own rows are ever passed in (the page reads them under row-level security).
  */
 import { addDaysISO, daysBetween } from "@/lib/utils";
+import { round2 } from "@/lib/num";
 
 export const BASE_CURRENCY = "AWG";
 /** AWG per 1 USD (official peg). */
@@ -35,7 +36,6 @@ const num = (v: unknown) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 };
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * Converts to AWG. `amountUsd` (frozen on the expense when it was saved) wins; otherwise the currency's USD rate.

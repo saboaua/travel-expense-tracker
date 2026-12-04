@@ -23,6 +23,7 @@ import { PAID_WITH, type PaidWith } from "@/lib/paid-with";
 import { useLimits } from "@/lib/use-limits";
 import { todayISO } from "@/lib/utils";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
+import { Select } from "@/components/ui/select";
 
 type Sender = { id: string; name: string; email: string; accounts?: string[] };
 type LogRow = { id: string; sender: string | null; subject: string | null; status: string; summary: string | null; code: string | null; account?: string | null; created_at: string };
@@ -158,9 +159,9 @@ export function EmailInbox() {
   const KIND_TEXT = { orders: "Online orders", insurance: "Insurance", bills: "Bills" };
   const paidPick = (site: OnlineSite, name: string) => (
     <label className="mt-1.5 flex min-h-11 items-center gap-2 text-[13px] text-muted-foreground">Paid with
-      <select value={paidFor(site)} onChange={(e) => void savePaid(site, e.target.value as PaidWith)} aria-label={`${name} orders are paid with`} data-testid={`paid-${site}`} className="h-11 rounded-xl border bg-background px-3 text-sm font-bold text-foreground">
+      <Select value={paidFor(site)} onChange={(e) => void savePaid(site, e.target.value as PaidWith)} aria-label={`${name} orders are paid with`} data-testid={`paid-${site}`} className="w-auto h-11 rounded-xl border bg-background px-3 text-sm font-bold text-foreground">
         {PAID_ORDER.filter((id) => PAID_WITH.some((o) => o.id === id)).map((id) => <option key={id} value={id}>{PAID_LABEL[id]}</option>)}
-      </select>
+      </Select>
     </label>
   );
   return (

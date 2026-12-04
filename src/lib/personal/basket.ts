@@ -3,13 +3,13 @@
  * compare with the average store, and how far each store is. Pure functions, no I/O, so they are unit-tested.
  */
 import type { Product } from "@/lib/personal/price-compare";
+import { round2 } from "@/lib/num";
 
 export const STALE_DAYS = 60;
 /** A store needs this many products also seen elsewhere before it gets a price level */
 export const MIN_SHARED = 5;
 export const RADII = [1, 3, 5, 10] as const;
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 export const ageDays = (date: string, now: Date) => Math.max(0, Math.round((now.getTime() - Date.parse(`${date}T00:00:00Z`)) / 86400000));
 export const normStore = (s: string) => s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9 ]+/g, " ").replace(/\b(supermarket|supermarkt|super market|mini market|minimarket|market|the|and|n v|nv|b v|bv|sa|inc|ltd|store|shop)\b/g, " ").replace(/\s+/g, " ").trim();

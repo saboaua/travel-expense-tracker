@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Switch } from "@/components/personal/HouseholdMark";
+import { Switch } from "@/components/ui/switch";
 import { createClient } from "@/lib/supabase/client";
 import { useCachedQuery } from "@/lib/use-cached-query";
 import { householdError, useHousehold } from "@/lib/use-household";
@@ -184,7 +184,7 @@ export function SharedCosts() {
 
           <section className="rounded-2xl border bg-card p-4" data-testid="shared-prefs">
             <b className="block text-[15px]">Reminders for my share</b>
-            <div className="mt-2 flex min-h-12 items-center justify-between gap-3"><span className="text-sm">Add to my Reminders list</span><Switch on={prefs.add} onChange={(v) => savePrefs({ ...prefs, add: v })} label="Add to my Reminders list" disabled={busy} testId="shared-add-switch" /></div>
+            <div className="mt-2 flex min-h-12 items-center justify-between gap-3"><span className="text-sm">Add to my Reminders list</span><Switch checked={prefs.add} onChange={(v) => savePrefs({ ...prefs, add: v })} label="Add to my Reminders list" disabled={busy} testId="shared-add-switch" /></div>
             <label htmlFor="sc-follow" className="mt-1 block text-xs text-muted-foreground">Friendly follow-up while a share is still to be sent</label>
             <Select id="sc-follow" value={prefs.follow} onChange={(e) => savePrefs({ ...prefs, follow: e.target.value as FollowUp })} data-testid="shared-follow">{FOLLOW_UPS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</Select>
             <p className="mt-2 text-xs text-muted-foreground">One reminder is added on the 1st when a month closes. It is checked off when your share is received. Phone alerts follow your Payment reminders setting in Profile.</p>

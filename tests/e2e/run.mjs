@@ -4912,7 +4912,7 @@ try {
       const none = await page.request.get(`${BASE}/api/email/gmail`);
       assert(badKey.status() === 403 && none.status() === 403, "a wrong or missing key is refused: " + badKey.status() + "/" + none.status());
       const list = await page.request.get(`${BASE}/api/email/gmail`, { headers: { "x-bill-key": key } });
-      assert(list.status() === 200 && JSON.stringify((await list.json()).senders) === JSON.stringify(["noreply@elmar.aw"]), "the script learns which senders are allowed");
+      assert(list.status() === 200 && (await list.json()).senders[0] === "noreply@elmar.aw", "the script learns which senders are allowed (yours first, then the built-in shops)");
       // your own account numbers: a parent's bill from the same company is skipped, and one tap adds an account
       await page.getByTestId("email-account-input-noreply@elmar.aw").fill("541324-1019191");
       await page.getByTestId("email-account-add-noreply@elmar.aw").click();
