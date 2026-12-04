@@ -4,6 +4,7 @@
  */
 
 import { cleanOcrText, fixDigits } from "@/lib/ocr-clean";
+import { iso, monthFirstFor, plausibleDate, readPrintedDate } from "@/lib/receipt-date";
 import { buildRows, slimWords, type LayoutRow, type OcrWord } from "@/lib/ocr-layout";
 import { adaptiveBinarize, downscaleGray, grayToRgba, hasGlare, ocrScale, pickRotation, rotateGray, stretchContrast, toGray, type GrayImage } from "@/lib/ocr-image";
 
@@ -163,40 +164,13 @@ const MONTHS: Record<string, number> = {
   ene: 1, abr: 4, ago: 8, dic: 12, mrt: 3, mei: 5, okt: 10,
 };
 
-const MONTH_FIRST_CURRENCIES = new Set(["USD", "CAD", "PHP"]);
-
-function iso(y: number, m: number, d: number): string | null {
-  if (y < 100) y += 2000;
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
-  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-}
-
-function plausible(date: string, now = new Date()): boolean {
-  const t = Date.parse(date);
-  const max = now.getTime() + 36 * 3600 * 1000;
-  const min = now.getTime() - 5 * 365 * 24 * 3600 * 1000;
-  return t <= max && t >= min;
-}
+const plausible = plausibleDate;
 
 function dateCandidates(line: string, monthFirst: boolean, now = new Date()): string[] {
   const out: string[] = [];
   const push = (v: string | null) => v && out.push(v);
 
-  for (const m of line.matchAll(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/g)) push(iso(+m[1], +m[2], +m[3]));
-
-  for (const m of line.matchAll(/\b(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4}|\d{2})\b/g)) {
-    const a = +m[1], b = +m[2], y = +m[3];
-    if (a > 12) push(iso(y, b, a));
-    else if (b > 12) push(iso(y, a, b));
-    else {
-      // 04/11 can be 4 November or 11 April; stores in the same town print both. Take the reading closest to today that is not in the future.
-      const pair = (monthFirst ? [iso(y, a, b), iso(y, b, a)] : [iso(y, b, a), iso(y, a, b)]).filter((v): v is string => !!v);
-      const ok = pair.filter((v) => plausible(v, now));
-      ok.sort((p, q) => Math.abs(now.getTime() - Date.parse(p)) - Math.abs(now.getTime() - Date.parse(q)));
-      for (const v of ok.length ? ok : pair) push(v);
-    }
-  }
+  for (const v of readPrintedDate(line, monthFirst, now)) push(v);
 
   const mon = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|ene|abr|ago|dic|mrt|mei|okt)[a-z]*";
   for (const m of line.matchAll(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?[\\s\\-.]*${mon}\\.?[\\s\\-.,]*(\\d{4}|\\d{2})\\b`, "gi")))
@@ -208,7 +182,7 @@ function dateCandidates(line: string, monthFirst: boolean, now = new Date()): st
 }
 
 function parseDate(text: string, hints: OcrHints = {}, now = new Date()): string | null {
-  const monthFirst = !hints.currency || MONTH_FIRST_CURRENCIES.has(hints.currency);
+  const monthFirst = monthFirstFor(hints.currency);
   const lines = text.split(/\r?\n/);
   // Lines that say "date" first, then everything else
   const ordered = [...lines.filter((l) => /\bdate|fecha|datum\b/i.test(l)), ...lines];
