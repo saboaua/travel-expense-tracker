@@ -12,13 +12,15 @@ export type TabOption = { id: string; label: React.ReactNode; icon?: LucideIcon;
  * The one tab control: a soft track with a raised selected tab. `lg` switches between views (Business / Personal,
  * Trips / Reports); `md` filters a list (All / Needs attention) and can show counts. With `href` the tabs are links.
  */
-export function Tabs({ options, value, onChange, label, size = "md", fullWidth = false, semantics = "tabs", idPrefix = "tab", panelPrefix, className }: {
+export function Tabs({ options, value, onChange, label, size = "md", fullWidth = false, wrap = false, semantics = "tabs", idPrefix = "tab", panelPrefix, className }: {
   options: TabOption[];
   value: string;
   onChange?: (id: string) => void;
   label: string;
   size?: "lg" | "md" | "sm";
   fullWidth?: boolean;
+  /** Many short tabs: they wrap onto a second row instead of scrolling sideways */
+  wrap?: boolean;
   semantics?: "tabs" | "group" | "nav";
   /** Tab ids are `${idPrefix}-${option id}`; with `panelPrefix` each tab also points at the panel `${panelPrefix}-${option id}` */
   idPrefix?: string;
@@ -36,8 +38,8 @@ export function Tabs({ options, value, onChange, label, size = "md", fullWidth =
   const item = cn(
     "flex shrink-0 flex-1 items-center justify-center gap-2 whitespace-nowrap font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
     size === "lg" && "min-h-12 rounded-xl px-6 text-[15px] sm:flex-none",
-    size === "md" && "min-h-11 md:min-h-9 rounded-lg px-3.5 text-sm font-medium sm:flex-none",
-    size === "sm" && "min-h-11 md:min-h-8 rounded-md px-3 text-xs font-medium sm:flex-none"
+    size === "md" && "min-h-11 md:min-h-9 rounded-lg px-3.5 text-sm font-medium max-sm:px-1.5 max-sm:text-[13px] sm:flex-none",
+    size === "sm" && "min-h-11 md:min-h-8 rounded-md px-3 text-xs font-medium max-sm:px-2 sm:flex-none"
   );
   const tone = (on: boolean) => (on ? "bg-raised text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground");
   const inner = (o: TabOption, on: boolean) => (
@@ -47,7 +49,7 @@ export function Tabs({ options, value, onChange, label, size = "md", fullWidth =
       {o.count !== undefined && <span className="text-xs font-normal opacity-70">{o.count}</span>}
     </>
   );
-  const track = cn("relative flex max-w-full overflow-x-auto overscroll-x-contain rounded-2xl bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", size !== "lg" && "rounded-xl", fullWidth ? "w-full" : "w-full sm:inline-flex sm:w-auto", size === "sm" && "w-auto p-0.5", className);
+  const track = cn("relative flex max-w-full overflow-x-auto overscroll-x-contain rounded-2xl bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", size !== "lg" && "rounded-xl", fullWidth ? "w-full" : "w-full sm:inline-flex sm:w-auto", size === "sm" && !wrap && "w-auto p-0.5", wrap && "flex-wrap gap-0.5 overflow-visible p-0.5", className);
 
   if (semantics === "nav") {
     return (

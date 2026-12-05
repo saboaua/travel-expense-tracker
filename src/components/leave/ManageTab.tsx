@@ -20,7 +20,7 @@ export function ManageTab({ s }: { s: OrgState }) {
   if (!part) return <p className="rounded-2xl border bg-card p-4 text-sm" data-testid="leave-manage-none">The owner has not given you any part of Manage yet.</p>;
   return (
     <div className="space-y-3" data-testid="leave-manage">
-      <Tabs options={parts} value={part} onChange={(v) => setPart(v as SectionId)} label="Set up" size="sm" fullWidth semantics="group" />
+      <Tabs options={parts} value={part} onChange={(v) => setPart(v as SectionId)} label="Set up" size="sm" fullWidth wrap semantics="group" />
       {part === "people" && <PeopleTab s={s} />}
       {part === "staff" && <StaffTab s={s} />}
       {part === "import" && <ImportTab s={s} />}
