@@ -16,6 +16,7 @@ const MESSAGES: Record<string, string> = {
   no_days: "Those days are weekends, holidays or company closed days, so nothing would come off.",
   not_pending: "That request was already answered or cancelled.",
   past_date: "Pick a date from today on. HR can enter earlier days.",
+  future_sick: "Sick leave can only be reported for today or earlier. Ask for vacation for a day ahead.",
   not_signed_in: "Sign in again to continue.",
   no_email: "Your account has no email address.",
   setup: "Vacation and sick leave is not set up yet. Run the latest supabase/migration_leave SQL files in the Supabase SQL Editor, then reload this page.",

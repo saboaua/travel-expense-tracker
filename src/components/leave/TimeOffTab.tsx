@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Tabs } from "@/components/ui/tabs";
+import { SickPanel } from "@/components/leave/SickPanel";
 import { Chip, Field, Msg, Panel } from "@/components/leave/parts";
 import { useConfirm } from "@/components/ui/confirm";
 import { balanceOf } from "@/lib/leave/allowance";
@@ -24,8 +26,19 @@ export const postRequest = async (body: Record<string, unknown>): Promise<{ ok: 
 };
 const TONE = { pending: "warn", approved: "good", declined: "plain", cancelled: "plain" } as const;
 
-/** Ask for time off: pick the days, see what comes off before sending. Then your requests, with cancel while it is still possible. */
+/** Vacation or sick leave, one switch apart. */
 export function TimeOffTab({ s }: { s: OrgState }) {
+  const [kind, setKind] = useState<"vacation" | "sick">("vacation");
+  return (
+    <div className="space-y-3" data-testid="leave-timeoff-tab">
+      <Tabs label="Kind of time off" value={kind} onChange={(v) => setKind(v as typeof kind)} size="sm" fullWidth semantics="group" options={[{ id: "vacation", label: "Vacation" }, { id: "sick", label: "Sick" }]} />
+      {kind === "vacation" ? <VacationPanel s={s} /> : <SickPanel s={s} />}
+    </div>
+  );
+}
+
+/** Ask for time off: pick the days, see what comes off before sending. Then your requests, with cancel while it is still possible. */
+function VacationPanel({ s }: { s: OrgState }) {
   const me = s.me!;
   const confirm = useConfirm();
   const staff = can(me, "enter_vacation_for_others");

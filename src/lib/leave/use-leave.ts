@@ -17,6 +17,8 @@ export type HolidayRow = { id: string; holiday_date: string; name: string; regio
 export type ClosedRow = { id: string; closed_date: string; part: "full" | "am" | "pm"; name: string };
 export type RequestRow = { id: string; member_id: string; from_date: string; from_part: "full" | "am" | "pm"; to_date: string; to_part: "full" | "am" | "pm"; days: number; status: "pending" | "approved" | "declined" | "cancelled"; note: string | null; decided_by: string | null; decision_note: string | null; entered_by: string | null; created_at: string };
 export const REQUEST_COLS = "id, member_id, from_date, from_part, to_date, to_part, days, status, note, decided_by, decision_note, entered_by, created_at";
+export type SickRow = { id: string; member_id: string; from_date: string; from_part: "full" | "am" | "pm"; to_date: string; to_part: "full" | "am" | "pm"; days: number; status: "reported" | "confirmed" | "dismissed" | "cancelled"; note: string | null; created_at: string };
+export const SICK_COLS = "id, member_id, from_date, from_part, to_date, to_part, days, status, note, created_at";
 export type NoticeRule = { id: string; event: string; role: "approver" | "hr" | "owner" | null; member_id: string | null };
 
 export const ORG_COLS = "id, owner_id, name, country, timezone, approval_mode, default_days, carry_limit, notify_push, notify_email";
@@ -25,6 +27,14 @@ export const MEMBER_COLS = "id, org_id, user_id, email, role, can_approve, can_e
 let claimed: Promise<unknown> | null = null;
 /** Links the signed-in person to invites sent to their email. Asked once per page load. */
 export const claimInvites = () => (claimed ??= Promise.resolve(createClient().rpc("leave_claim_invites")).catch(() => null));
+
+const jobsRun = new Set<string>();
+/** Asks the database to add what is due for this business, once per page load. Older databases without the function just skip it. */
+async function runJobs(orgId: string) {
+  if (jobsRun.has(orgId)) return;
+  jobsRun.add(orgId);
+  try { await createClient().rpc("leave_run_jobs", { p_org: orgId }); } catch { /* not set up yet */ }
+}
 
 export type MyOrg = { org: OrgRow; me: MemberRow; left: number | null; plan: PlanRow | null; waiting: number };
 
@@ -69,7 +79,7 @@ export function useMyOrgs() {
 
 export type OrgState = {
   loading: boolean; setup: boolean; missing: boolean; today: string; org: OrgRow | null; me: MemberRow | null; members: MemberRow[]; holidays: HolidayRow[]; closed: ClosedRow[]; rules: NoticeRule[];
-  plan: PlanRow | null; features: Record<FeatureKey, boolean>; requests: RequestRow[]; waiting: number; mine: LedgerLine[]; used: number; limit: number; allowance: Map<string, number>; carried: Map<string, number>; reload: () => Promise<void>;
+  plan: PlanRow | null; features: Record<FeatureKey, boolean>; requests: RequestRow[]; waiting: number; sick: SickRow[]; sickWaiting: number; mine: LedgerLine[]; used: number; limit: number; allowance: Map<string, number>; carried: Map<string, number>; reload: () => Promise<void>;
 };
 const NO_FEATURES: Record<FeatureKey, boolean> = { export: false, ai_scans: false, self_approve: false, audit_full: false };
 
@@ -77,7 +87,7 @@ const NO_FEATURES: Record<FeatureKey, boolean> = { export: false, ai_scans: fals
 export function useLeaveOrg(orgId: string): OrgState {
   const [today] = useState(() => todayISO());
   const [s, setS] = useState<Omit<OrgState, "reload">>({
-    loading: true, setup: false, missing: false, today, org: null, me: null, members: [], holidays: [], closed: [], rules: [], plan: null, features: NO_FEATURES, requests: [], waiting: 0, mine: [], used: 0, limit: FREE_PLACES, allowance: new Map(), carried: new Map(),
+    loading: true, setup: false, missing: false, today, org: null, me: null, members: [], holidays: [], closed: [], rules: [], plan: null, features: NO_FEATURES, requests: [], waiting: 0, sick: [], sickWaiting: 0, mine: [], used: 0, limit: FREE_PLACES, allowance: new Map(), carried: new Map(),
   });
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -88,7 +98,8 @@ export function useLeaveOrg(orgId: string): OrgState {
       const { data: { session } } = await supabase.auth.getSession();
       const uid = session?.user.id;
       const year = Number(today.slice(0, 4));
-      const [org, members, holidays, closed, rules, plan, over, free, ledger, reqs, wait] = await Promise.all([
+      await runJobs(orgId); // adds what is due (closed days, new year, bonus); harmless to repeat
+      const [org, members, holidays, closed, rules, plan, over, free, ledger, reqs, wait, sickRows, sickWait] = await Promise.all([
         supabase.from("leave_orgs").select(ORG_COLS).eq("id", orgId).maybeSingle(),
         supabase.from("leave_members").select(MEMBER_COLS).eq("org_id", orgId).neq("status", "removed").order("created_at", { ascending: true }).limit(500),
         supabase.from("leave_holidays").select("id, holiday_date, name, region, source").eq("org_id", orgId).gte("holiday_date", `${year}-01-01`).order("holiday_date", { ascending: true }).limit(800),
@@ -100,6 +111,8 @@ export function useLeaveOrg(orgId: string): OrgState {
         supabase.from("leave_ledger").select("member_id, kind, days").eq("org_id", orgId).eq("year", year).limit(3000),
         supabase.from("leave_requests").select(REQUEST_COLS).eq("org_id", orgId).order("from_date", { ascending: false }).limit(600),
         supabase.rpc("leave_waiting", { p_org: orgId }),
+        supabase.from("leave_sick").select(SICK_COLS).eq("org_id", orgId).order("from_date", { ascending: false }).limit(600),
+        supabase.rpc("leave_sick_waiting", { p_org: orgId }),
       ]);
       if (!alive.current) return;
       if (org.error) return setS((p) => ({ ...p, loading: false, setup: leaveCode(org.error!.message) === "setup" }));
@@ -115,7 +128,7 @@ export function useLeaveOrg(orgId: string): OrgState {
       setS({
         loading: false, setup: false, missing: !o || !me, today, org: o, me, members: list,
         holidays: ((holidays.data ?? []) as unknown as HolidayRow[]), closed: ((closed.data ?? []) as unknown as ClosedRow[]), rules: ((rules.data ?? []) as unknown as NoticeRule[]),
-        plan: pl, requests: ((reqs.data ?? []) as unknown as RequestRow[]).map((r) => ({ ...r, days: Number(r.days) })), waiting: Number(wait.data ?? 0), mine, features: resolveFeatures(pl, (over.data ?? []) as unknown as { feature: FeatureKey; enabled: boolean }[], today),
+        plan: pl, requests: ((reqs.data ?? []) as unknown as RequestRow[]).map((r) => ({ ...r, days: Number(r.days) })), waiting: Number(wait.data ?? 0), sick: ((sickRows.data ?? []) as unknown as SickRow[]).map((r) => ({ ...r, days: Number(r.days) })), sickWaiting: Number(sickWait.data ?? 0), mine, features: resolveFeatures(pl, (over.data ?? []) as unknown as { feature: FeatureKey; enabled: boolean }[], today),
         used: placesUsed(list, new Date()), limit: placesLimit(pl, freePlaces, today), allowance, carried,
       });
     } catch { if (alive.current) setS((p) => ({ ...p, loading: false })); }

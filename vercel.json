@@ -35,6 +35,10 @@
     {
       "path": "/api/cron/receipt-batch",
       "schedule": "10 7 * * *"
+    },
+    {
+      "path": "/api/cron/leave",
+      "schedule": "50 4 * * *"
     }
   ]
 }

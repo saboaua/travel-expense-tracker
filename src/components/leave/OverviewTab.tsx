@@ -17,6 +17,8 @@ export function OverviewTab({ s, go }: { s: OrgState; go: (tab: string) => void 
   const onSchedule = me.on_schedule && me.role !== "view";
   const pending = s.requests.filter((r) => r.member_id === me.id && r.status === "pending").reduce((n, r) => n + r.days, 0);
   const b = balanceOf(s.mine, pending);
+  const year = s.today.slice(0, 4);
+  const sickDays = s.sick.filter((r) => r.member_id === me.id && r.status === "confirmed" && r.from_date.startsWith(year)).reduce((n, r) => n + r.days, 0);
   const next = s.requests.filter((r) => r.member_id === me.id && r.status === "approved" && r.to_date >= s.today).sort((a, c) => a.from_date.localeCompare(c.from_date))[0];
   const today = useTeam(s.org!.id, s.today, s.today);
   const away = today.rows.filter((r) => r.status === "approved");
@@ -35,6 +37,8 @@ export function OverviewTab({ s, go }: { s: OrgState; go: (tab: string) => void 
               <Stat label="Carried in" value={fmtDays(b.carried)} id="ov-carried" />
               <Stat label="Taken" value={fmtDays(b.taken)} id="ov-taken" />
               <Stat label="Company closed" value={fmtDays(b.closed)} id="ov-closed" />
+              <Stat label="Bonus days" value={fmtDays(b.bonus)} id="ov-bonus" />
+              <Stat label="Sick days confirmed" value={fmtDays(sickDays)} id="ov-sick" />
             </dl>
             <button type="button" className="min-h-11 w-full rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" onClick={() => go("timeoff")} data-testid="ov-ask">Ask for time off</button>
           </>

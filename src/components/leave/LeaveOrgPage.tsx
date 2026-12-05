@@ -20,14 +20,14 @@ export function LeaveOrgPage({ id }: { id: string }) {
   const [tab, setTab] = useState("overview");
   const staff = !!s.me && can(s.me, "manage_people");
   const asks = !!s.me && can(s.me, "request") && s.me.on_schedule;
-  const answers = !!s.me && can(s.me, "approve");
+  const answers = !!s.me && (can(s.me, "approve") || can(s.me, "confirm_sick"));
   const options = useMemo(() => [
     { id: "overview", label: "Overview" },
     ...(asks ? [{ id: "timeoff", label: "Time off" }] : []),
-    ...(answers ? [{ id: "approvals", label: "Approvals", count: s.waiting > 0 ? s.waiting : undefined }] : []),
+    ...(answers ? [{ id: "approvals", label: "Approvals", count: s.waiting + s.sickWaiting > 0 ? s.waiting + s.sickWaiting : undefined }] : []),
     { id: "calendar", label: "Calendar" },
     ...(staff ? [{ id: "manage", label: "Manage" }] : []),
-  ], [asks, answers, staff, s.waiting]);
+  ], [asks, answers, staff, s.waiting, s.sickWaiting]);
   const active = options.some((o) => o.id === tab) ? tab : "overview";
 
   return (

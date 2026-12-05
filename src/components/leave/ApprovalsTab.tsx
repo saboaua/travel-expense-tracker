@@ -5,9 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Chip, Msg } from "@/components/leave/parts";
 import { postRequest } from "@/components/leave/TimeOffTab";
+import { postSick } from "@/components/leave/SickPanel";
+import { can } from "@/lib/leave/permissions";
 import { fmtDays } from "@/lib/leave/days";
 import { nameOf, rangeText, STATUS_WORD } from "@/lib/leave/format";
-import type { OrgState, RequestRow } from "@/lib/leave/use-leave";
+import type { OrgState, RequestRow, SickRow } from "@/lib/leave/use-leave";
 
 const TONE = { pending: "warn", approved: "good", declined: "plain", cancelled: "plain" } as const;
 
@@ -20,6 +22,18 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
   const who = (r: RequestRow) => nameOf(s.members.find((m) => m.id === r.member_id)?.email);
   const waiting = s.requests.filter((r) => r.status === "pending" && r.member_id !== me.id).sort((a, b) => a.from_date.localeCompare(b.from_date));
   const done = s.requests.filter((r) => r.status !== "pending" && r.member_id !== me.id).slice(0, 15);
+
+  // may this person answer this request? (the database decides for real; this only hides buttons that would be refused)
+  const decides = (r: RequestRow) => { const t = s.members.find((m) => m.id === r.member_id); return me.role === "owner" || (can(me, "approve") && !!t && (!t.approver_id || t.approver_id === me.id)); };
+  const confirms = (r: SickRow) => { const t = s.members.find((m) => m.id === r.member_id); return me.role === "owner" || (r.member_id !== me.id && (me.role === "hr" || (me.role === "approver" && !!t && (!t.approver_id || t.approver_id === me.id)))); };
+  const sickWaiting = s.sick.filter((r) => r.status === "reported" && (r.member_id !== me.id || me.role === "owner")).sort((a, b) => a.from_date.localeCompare(b.from_date));
+  async function confirmSick(r: SickRow, yes: boolean) {
+    setBusy(r.id); setError(null);
+    const res = await postSick({ action: "confirm", sickId: r.id, confirm: yes });
+    setBusy(null);
+    if (!res.ok) setError(res.error);
+    await s.reload();
+  }
 
   async function answer(r: RequestRow, approve: boolean, note?: string) {
     setBusy(r.id); setError(null);
@@ -44,7 +58,7 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
                   <span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}</span>
                   <span className="block text-xs text-muted-foreground">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}{r.note ? ` · ${r.note}` : ""}</span>
                 </div>
-                {reason?.id === r.id ? (
+                {!decides(r) ? <Chip tone="warn">Waiting for an approver</Chip> : reason?.id === r.id ? (
                   <div className="flex flex-wrap gap-2">
                     <Input aria-label="Reason (optional)" placeholder="Reason (optional)" value={reason.text} maxLength={300} onChange={(e) => setReason({ id: r.id, text: e.target.value })} className="h-11 min-w-0 flex-1" data-testid="ap-reason" />
                     <Button variant="destructive" className="h-11" disabled={busy === r.id} onClick={() => void answer(r, false, reason.text.trim() || undefined)} data-testid="ap-confirm-decline">Decline</Button>
@@ -56,6 +70,28 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
                     <Button variant="outline" className="h-11 flex-1" disabled={busy === r.id} onClick={() => setReason({ id: r.id, text: "" })} data-testid="ap-decline">Decline</Button>
                   </div>
                 )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className="rounded-2xl border bg-card px-4" data-testid="ap-sick">
+        <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">Sick reports</b></div>
+        {sickWaiting.length === 0 ? <p className="py-4 text-sm text-muted-foreground" data-testid="ap-sick-empty">No sick reports to confirm.</p> : (
+          <ul className="divide-y">
+            {sickWaiting.map((r) => (
+              <li key={r.id} className="space-y-2 py-3 text-sm" data-testid="ap-sick-row">
+                <div>
+                  <b className="block text-[15px]">{nameOf(s.members.find((m) => m.id === r.member_id)?.email)}</b>
+                  <span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}</span>
+                  <span className="block text-xs text-muted-foreground">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}{r.note ? ` · ${r.note}` : ""}</span>
+                </div>
+                {confirms(r) ? (
+                  <div className="flex gap-2">
+                    <Button className="h-11 flex-1" disabled={busy === r.id} onClick={() => void confirmSick(r, true)} data-testid="ap-sick-confirm">Confirm</Button>
+                    <Button variant="outline" className="h-11 flex-1" disabled={busy === r.id} onClick={() => void confirmSick(r, false)} data-testid="ap-sick-dismiss">Not confirmed</Button>
+                  </div>
+                ) : <Chip tone="warn">Waiting for an approver</Chip>}
               </li>
             ))}
           </ul>

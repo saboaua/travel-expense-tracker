@@ -14,7 +14,8 @@ const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
-type Away = { id: string; who: string; part: DayPart; status: TeamRow["status"] };
+type Away = { id: string; who: string; part: DayPart; status: TeamRow["status"]; kind: TeamRow["kind"] };
+const KIND_WORD = { vacation: "", sick: " · sick", away: "" } as const;
 
 /** Who is away, for the whole business. A compact month with dots and the chosen day listed below, or an agenda of what is coming. Names show in the cells on a wide screen. */
 export function TeamCalendar({ s }: { s: OrgState }) {
@@ -38,7 +39,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
     for (const r of team.rows) {
       for (const l of requestLines(r.from_date, r.from_part, r.to_date, r.to_part, holidaySet, closed)) {
         if (l.why === "weekend" || l.why === "holiday") continue;
-        m.set(l.date, [...(m.get(l.date) ?? []), { id: r.request_id, who: r.who, part: l.part, status: r.status }]);
+        m.set(l.date, [...(m.get(l.date) ?? []), { id: r.request_id, who: r.who, part: l.part, status: r.status, kind: r.kind }]);
       }
     }
     return m;
@@ -91,7 +92,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
             {holidays.get(picked) && <p className="border-b py-2 text-sm">Holiday: {holidays.get(picked)}</p>}
             {closed.has(picked) && <p className="border-b py-2 text-sm">Company closed ({PART_WORD[closed.get(picked)!].toLowerCase()})</p>}
             {dayList.length === 0 ? <p className="py-4 text-sm text-muted-foreground" data-testid="tc-none">No one is away.</p> : (
-              <ul className="divide-y">{dayList.map((a) => <li key={a.id} className="flex min-h-12 items-center justify-between gap-2 py-2 text-sm" data-testid="tc-away"><span>{a.who}</span><span className="text-xs text-muted-foreground">{a.part === "full" ? "Whole day" : PART_WORD[a.part]}{a.status === "pending" ? " · waiting" : ""}</span></li>)}</ul>
+              <ul className="divide-y">{dayList.map((a) => <li key={a.id} className="flex min-h-12 items-center justify-between gap-2 py-2 text-sm" data-testid="tc-away"><span>{a.who}</span><span className="text-xs text-muted-foreground">{a.part === "full" ? "Whole day" : PART_WORD[a.part]}{KIND_WORD[a.kind]}{a.status === "pending" ? " · waiting" : ""}</span></li>)}</ul>
             )}
           </section>
         </>
@@ -105,7 +106,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
                   <b className="block">{longDate(d)}</b>
                   {holidays.get(d) && <span className="block text-xs text-muted-foreground">Holiday: {holidays.get(d)}</span>}
                   {closed.has(d) && <span className="block text-xs text-muted-foreground">Company closed ({PART_WORD[closed.get(d)!].toLowerCase()})</span>}
-                  {(byDay.get(d) ?? []).map((a) => <span key={a.id} className="block text-sm">{a.who}{a.part !== "full" ? ` · ${PART_WORD[a.part].toLowerCase()}` : ""}{a.status === "pending" ? " · waiting" : ""}</span>)}
+                  {(byDay.get(d) ?? []).map((a) => <span key={a.id} className="block text-sm">{a.who}{a.part !== "full" ? ` · ${PART_WORD[a.part].toLowerCase()}` : ""}{KIND_WORD[a.kind]}{a.status === "pending" ? " · waiting" : ""}</span>)}
                 </li>
               ))}
             </ul>
