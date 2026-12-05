@@ -107,6 +107,7 @@ function EditStaff({ s, m, year, lines, past, onSaved, onError }: { s: OrgState;
   const same = m.user_id != null && m.user_id === mine.user_id;
   const may = canEditBalanceOf(mine, same);
   const b = balanceOf(lines);
+  const [start, setStart] = useState(m.start_date);
   const [days, setDays] = useState(m.days_per_year == null ? "" : String(m.days_per_year));
   const [carried, setCarried] = useState(String(b.carried));
   const [extra, setExtra] = useState(String(m.extra_days ?? 0));
@@ -123,6 +124,11 @@ function EditStaff({ s, m, year, lines, past, onSaved, onError }: { s: OrgState;
     setLocal(null); await onSaved(msg);
   };
 
+  const saveStart = async () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) { const t = "Pick the date the person joined."; setLocal(t); return onError(t); }
+    setBusy(true); onError(null);
+    await done(await supabase.rpc("leave_set_start", { p_member: m.id, p_start: start }), `Saved the start date for ${m.email}.`);
+  };
   const saveDays = async () => {
     const d = toDays(days), c = toDays(carried);
     if ((d != null && Number.isNaN(d)) || c == null || Number.isNaN(c)) { const t = "Days must be whole or half days from 0 to 100."; setLocal(t); return onError(t); }
@@ -145,13 +151,21 @@ function EditStaff({ s, m, year, lines, past, onSaved, onError }: { s: OrgState;
   };
 
   const yearsNow = yearsIn(m.start_date, year);
+  const fullYear = m.days_per_year ?? s.org!.default_days;
   return (
     <div className="space-y-5 pb-4" data-testid="st-editor">
       <Msg error={local} />
-      <p className="text-sm text-muted-foreground">Started {m.start_date}. {yearsNow === 0 ? "In the company less than a year." : `${yearsNow} year${yearsNow === 1 ? "" : "s"} in the company in ${year}.`} {fmtDays(b.left)} days left in {year}.</p>
+      <p className="text-sm text-muted-foreground">{yearsNow === 0 ? "In the company less than a year." : `${yearsNow} year${yearsNow === 1 ? "" : "s"} in the company in ${year}.`} {fmtDays(b.left)} days left in {year}.</p>
       {!may && <p className="rounded-xl bg-muted p-3 text-sm">Only the owner can change your own days.</p>}
 
-      <section className="space-y-3" aria-labelledby="st-h-days">
+      <section className="space-y-3" aria-labelledby="st-h-start">
+        <div><h3 id="st-h-start" className="text-sm font-extrabold">In the company since</h3><p className="text-xs text-muted-foreground">The first year&apos;s days are given from this date. Set the day the person really joined, so a long-time employee gets the full year.</p></div>
+        <Field id="st-start" label="Start date"><Input id="st-start" type="date" value={start} max={s.today} onChange={(e) => setStart(e.target.value)} className="h-12" disabled={!may} data-testid="st-start" /></Field>
+        {may && fullYear > 0 && b.given > 0 && b.given < fullYear && yearsNow === 0 && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-50" data-testid="st-prorated">Only {fmtDays(b.given)} of {fmtDays(fullYear)} days were given for {year}, because the start date is {m.start_date}. Change it to the real date to give the full year.</p>}
+        <Button variant="outline" className="h-11 w-full" disabled={busy || !may || start === m.start_date} onClick={() => void saveStart()} data-testid="st-save-start">Save start date</Button>
+      </section>
+
+      <section className="space-y-3 border-t pt-4" aria-labelledby="st-h-days">
         <h3 id="st-h-days" className="text-sm font-extrabold">Days for {year}</h3>
         <div className="grid grid-cols-2 gap-2">
           <Field id="st-days" label="Days a year"><Input id="st-days" inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} className="h-12" disabled={!may} data-testid="st-days" /></Field>

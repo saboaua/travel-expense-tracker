@@ -21,6 +21,7 @@ const MESSAGES: Record<string, string> = {
   export_off: "Export is part of a business plan. Ask the admin to switch it on for this business.",
   bad_days: "Use whole or half days, from 0 up.",
   bad_year: "Pick a year from 2000 up to this year. Extra days can start in any year.",
+  bad_date: "Pick the date the person joined, not later than today.",
   bad_rows: "A sheet can have up to 500 rows.",
   not_signed_in: "Sign in again to continue.",
   no_email: "Your account has no email address.",

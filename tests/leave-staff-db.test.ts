@@ -25,7 +25,7 @@ async function main() {
     await admin("insert into public.profiles (id, email, role) values ($1, $2, 'user')", [u, `${NAMES[u]}@example.com`]);
   }
   await db.exec("create table public.plan_payments (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id), period text, amount numeric, status text default 'pending')");
-  for (const f of ["1", "2", "3", "4", "5", "7", "7"]) await db.exec(readFileSync(`supabase/migration_leave_${f}.sql`, "utf8")); // the last one twice: safe to run again
+  for (const f of ["1", "2", "3", "4", "5", "7", "8", "8"]) await db.exec(readFileSync(`supabase/migration_leave_${f}.sql`, "utf8")); // the last one twice: safe to run again
   await admin("update leave_settings set free_places = 20 where id = 1");
   const year = Number((await admin("select extract(year from now())::int as y"))[0].y);
 
@@ -100,6 +100,18 @@ async function main() {
 
   await as(OWNER, "update leave_orgs set hr_sections = array['staff'] where id = $1", [org]);
   ok("without History, HR cannot read the log", (await as(HR, "select 1 from leave_audit where org_id = $1", [org])).rows.length === 0);
+
+  // ---- the real start date
+  const patId = (await as<{ id: string }>(OWNER, "select public.leave_add_member($1, 'pat@example.com', 'employee', false, false, false, true, null, '2015-01-01'::date, 20, 0, 20) as id", [org])).rows[0]?.id;
+  await as(OWNER, "update leave_orgs set hr_sections = array['people','staff','import','holidays','notices','history','settings'] where id = $1", [org]);
+  ok("HR sets the date someone joined today", !(await as(HR, "select public.leave_set_start($1, current_date)", [patId])).error);
+  const expected = Number((await admin("select round(20 * ((make_date($1::int + 1, 1, 1) - current_date)::numeric / (make_date($1::int + 1, 1, 1) - make_date($1::int, 1, 1))) * 2) / 2 as n", [year]))[0].n);
+  eq("a person who joined today gets the rest of the year", await sum(patId, year, "allowance"), expected);
+  ok("HR sets the real start date", !(await as(HR, "select public.leave_set_start($1, ($2 || '-03-01')::date)", [patId, String(year - 5)])).error);
+  eq("the full year is given", await sum(patId, year, "allowance"), 20);
+  ok("a future date is refused", code(await as(OWNER, "select public.leave_set_start($1, current_date + 30)", [patId]), "bad_date"));
+  ok("HR cannot change their own date", code(await as(HR, "select public.leave_set_start($1, '2010-01-01')", [hrId]), "not_allowed"));
+  ok("an employee cannot", code(await as(MARIA, "select public.leave_set_start($1, '2010-01-01')", [mariaId]), "not_allowed"));
 
   if (fail) { console.error(`${fail} failed`); process.exit(1); }
   console.log("leave staff db ok");
