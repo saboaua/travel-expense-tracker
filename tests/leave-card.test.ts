@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import { awayText, firstNameOf, initialsOf, nextOffText, usedShare } from "../src/lib/leave/card";
+
+assert.equal(nextOffText({ from: "2026-12-28", to: "2026-12-31", days: 4 }), "28 to 31 Dec, 4 days");
+assert.equal(nextOffText({ from: "2026-12-28", to: "2027-01-02", days: 4 }), "28 Dec to 2 Jan, 4 days");
+assert.equal(nextOffText({ from: "2026-12-28", to: "2026-12-28", days: 1 }), "Mon 28 Dec, 1 day");
+assert.equal(nextOffText({ from: "2026-12-28", to: "2026-12-29", days: 1.5 }), "28 to 29 Dec, 1.5 days");
+assert.equal(awayText([]), "No one is away today");
+assert.equal(awayText(["Maria"]), "Maria is away today");
+assert.equal(awayText(["Maria", "Tom"]), "2 people are away today");
+assert.equal(initialsOf("Maria Lopez Diaz"), "ML");
+assert.equal(initialsOf("  "), "?");
+assert.equal(usedShare(4, 35), 11);
+assert.equal(usedShare(0, 0), 0, "no days: an empty bar, never a divide by zero");
+assert.equal(usedShare(40, 35), 100, "more used than given: a full bar");
+assert.equal(usedShare(-1, 35), 0);
+assert.equal(firstNameOf({ email: "patrick@x.com", profile_first: "Patrick" }), "Patrick");
+assert.equal(firstNameOf({ email: "patrick@x.com", first_name: "Pat" }), "Pat");
+assert.equal(firstNameOf({ email: "patrick@x.com" }), "Patrick");
+console.log("leave card ok");

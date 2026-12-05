@@ -40,7 +40,9 @@ async function runJobs(orgId: string) {
   try { await createClient().rpc("leave_run_jobs", { p_org: orgId }); } catch { /* not set up yet */ }
 }
 
-export type MyOrg = { org: OrgRow; me: MemberRow; left: number | null; plan: PlanRow | null; waiting: number };
+/** The next vacation you have booked, as dates and days */
+export type NextOff = { from: string; to: string; days: number };
+export type MyOrg = { org: OrgRow; me: MemberRow; left: number | null; /** days used this year (taken and company closed) and the year's total, for the balance bar */ used: number | null; total: number | null; next: NextOff | null; plan: PlanRow | null; waiting: number };
 
 /** The businesses the signed-in person belongs to, with their days left this year. `setup` is true when the migration has not been run. */
 export function useMyOrgs() {
@@ -58,11 +60,16 @@ export function useMyOrgs() {
       if (!members.length) return setState({ loading: false, setup: false, orgs: [] });
       const ids = members.map((m) => m.org_id);
       const year = Number(todayISO().slice(0, 4));
-      const [orgs, plans, ledger] = await Promise.all([
+      const today = todayISO();
+      const [orgs, plans, ledger, booked, prof] = await Promise.all([
         supabase.from("leave_orgs").select(ORG_COLS).in("id", ids),
         supabase.from("leave_org_plans").select("org_id, plan, tier, seat_limit, source, ends_on").in("org_id", ids),
         supabase.from("leave_ledger").select("member_id, kind, days").in("member_id", members.map((m) => m.id)).eq("year", year).limit(2000),
+        supabase.from("leave_requests").select("member_id, from_date, to_date, days").in("member_id", members.map((m) => m.id)).eq("status", "approved").gte("to_date", today).order("from_date", { ascending: true }).limit(200),
+        supabase.from("profiles").select("first_name, last_name").eq("id", uid).maybeSingle(),
       ]);
+      const own = (prof.data ?? {}) as { first_name?: string | null; last_name?: string | null };
+      const bookedRows = (booked.data ?? []) as unknown as { member_id: string; from_date: string; to_date: string; days: number }[];
       const orgRows = (orgs.data ?? []) as unknown as OrgRow[];
       const planRows = (plans.data ?? []) as unknown as (PlanRow & { org_id: string })[];
       const lines = (ledger.data ?? []) as unknown as (LedgerLine & { member_id: string })[];
@@ -72,7 +79,9 @@ export function useMyOrgs() {
         const org = orgRows.find((o) => o.id === me.org_id);
         if (!org) return [];
         const mine = lines.filter((l) => l.member_id === me.id).map((l) => ({ kind: l.kind, days: Number(l.days) }));
-        return [{ org, me, left: me.on_schedule && me.role !== "view" ? balanceOf(mine).left : null, plan: planRows.find((p) => p.org_id === org.id) ?? null, waiting: waits.get(org.id) ?? 0 }];
+        const b = me.on_schedule && me.role !== "view" ? balanceOf(mine) : null;
+        const nx = bookedRows.find((r) => r.member_id === me.id);
+        return [{ org, me: { ...me, profile_first: own.first_name ?? null, profile_last: own.last_name ?? null }, left: b ? b.left : null, used: b ? b.taken + b.closed : null, total: b ? b.left + b.taken + b.closed : null, next: nx ? { from: nx.from_date, to: nx.to_date, days: Number(nx.days) } : null, plan: planRows.find((p) => p.org_id === org.id) ?? null, waiting: waits.get(org.id) ?? 0 }];
       });
       setState({ loading: false, setup: false, orgs: out.sort((a, b) => a.org.name.localeCompare(b.org.name)) });
     } catch { setState({ loading: false, setup: false, orgs: [] }); }
