@@ -4,7 +4,7 @@ import { rangeText } from "@/lib/leave/format";
 import type { DayPart } from "@/lib/leave/days";
 
 /** What the database's leave_export returns. */
-export type ExportPerson = { name: string; email: string; role: string; start_date: string; allowance: number; carry: number; bonus: number; taken: number; closed: number; adjust: number; left: number; sick: number | null };
+export type ExportPerson = { name: string; first_name?: string | null; last_name?: string | null; company_number?: string | null; email: string; role: string; status?: string; start_date: string; days_per_year?: number | null; extra_days?: number | null; extra_from?: number | null; allowance: number; carry: number; bonus: number; taken: number; closed: number; adjust: number; left: number; sick: number | null };
 export type ExportSpan = { who: string; from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; days: number; status: string };
 export type LeaveExport = {
   org: string; year: number; sick_included: boolean; people: ExportPerson[]; vacation: ExportSpan[]; sick: ExportSpan[];
@@ -12,7 +12,10 @@ export type LeaveExport = {
 };
 
 const PEOPLE_COLS = ["Person", "Days this year", "Carried in", "Bonus", "Taken", "Company closed", "Adjusted", "Left", "Sick days"] as const;
-const personRow = (p: ExportPerson, sick: boolean) => [p.name, p.allowance, p.carry, p.bonus, p.taken, p.closed, p.adjust, p.left, sick ? (p.sick ?? 0) : null];
+const personRow = (p: ExportPerson, sick: boolean) => [p.company_number ? `${p.name} (${p.company_number})` : p.name, p.allowance, p.carry, p.bonus, p.taken, p.closed, p.adjust, p.left, sick ? (p.sick ?? 0) : null];
+const ROLE_TEXT: Record<string, string> = { owner: "Owner", hr: "HR", approver: "Approver", employee: "Employee", view: "View only" };
+const DETAIL_COLS = ["Person", "Company number", "First name", "Last name", "Email", "Role", "Status", "Start date", "Days a year", "Extra days a year", "Extra days from"] as const;
+const detailRow = (p: ExportPerson) => [p.name, p.company_number ?? "", p.first_name ?? "", p.last_name ?? "", p.email, ROLE_TEXT[p.role] ?? p.role, p.status === "joined" ? "Joined" : p.status === "invited" ? "Invited" : p.status ?? "", p.start_date, p.days_per_year ?? "", p.extra_days ?? 0, p.extra_days ? (p.extra_from ?? "") : ""];
 const spanText = (s: ExportSpan) => rangeText(s.from_date, s.from_part, s.to_date, s.to_part);
 const STATUS: Record<string, string> = { approved: "Approved", pending: "Waiting", declined: "Declined", confirmed: "Confirmed", reported: "Not confirmed yet" };
 const totals = (people: ExportPerson[]) => ["Total", ...(["allowance", "carry", "bonus", "taken", "closed", "adjust", "left"] as const).map((k) => people.reduce((n, p) => n + p[k], 0))];
@@ -25,11 +28,12 @@ export async function buildLeaveXlsx(d: LeaveExport, app: string): Promise<Buffe
     ws.getRow(1).font = { bold: true }; ws.views = [{ state: "frozen", ySplit: 1 }];
     widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   };
+  // Every detail of each person first, then their days
   const a = wb.addWorksheet("Days per person");
-  a.addRow([...PEOPLE_COLS].filter((_, i) => d.sick_included || i < 8));
-  for (const p of d.people) a.addRow(personRow(p, d.sick_included).filter((_, i) => d.sick_included || i < 8));
-  const t = totals(d.people); a.addRow(d.sick_included ? [...t, d.people.reduce((n, p) => n + (p.sick ?? 0), 0)] : t).font = { bold: true };
-  style(a, [24, 14, 12, 10, 10, 16, 10, 10, 11]);
+  a.addRow([...DETAIL_COLS, ...PEOPLE_COLS.slice(1)].filter((_, i) => d.sick_included || i < DETAIL_COLS.length + 7));
+  for (const p of d.people) a.addRow([...detailRow(p), ...personRow(p, d.sick_included).slice(1)].filter((_, i) => d.sick_included || i < DETAIL_COLS.length + 7));
+  const t = totals(d.people).slice(1); a.addRow([...DETAIL_COLS.map((_, i) => (i === 0 ? "Total" : "")), ...(d.sick_included ? [...t, d.people.reduce((n, p) => n + (p.sick ?? 0), 0)] : t)]).font = { bold: true };
+  style(a, [24, 16, 14, 14, 28, 12, 10, 12, 12, 14, 14, 12, 10, 10, 16, 10, 10, 11]);
   const v = wb.addWorksheet("Vacation");
   v.addRow(["Person", "When", "Days", "Status"]);
   for (const s of d.vacation) v.addRow([s.who, spanText(s), s.days, STATUS[s.status] ?? s.status]);

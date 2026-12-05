@@ -4,13 +4,14 @@ import { sendEmail } from "@/lib/email";
 import { escapeHtml } from "@/lib/telegram-notify";
 import { dbError, leaveError, withLeaveUser } from "@/lib/leave/server";
 import { isRole } from "@/lib/leave/permissions";
+import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { proRate } from "@/lib/leave/allowance";
 import { isIsoDate } from "@/lib/leave/days";
 import { todayISO } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-type Body = { orgId?: unknown; email?: unknown; role?: unknown; canApprove?: unknown; canExport?: unknown; approvesOwn?: unknown; onSchedule?: unknown; approverId?: unknown; start?: unknown; days?: unknown; carried?: unknown };
+type Body = { orgId?: unknown; email?: unknown; role?: unknown; canApprove?: unknown; canExport?: unknown; approvesOwn?: unknown; onSchedule?: unknown; approverId?: unknown; start?: unknown; days?: unknown; carried?: unknown; firstName?: unknown; lastName?: unknown; companyNumber?: unknown };
 const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 const num = (v: unknown, max: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v * 2) / 2 : null);
 
@@ -54,9 +55,17 @@ export async function POST(request: Request) {
       p_on_schedule: b.onSchedule !== false, p_approver: uuid(b.approverId) ? b.approverId : null, p_start: start, p_allowance: allowance, p_carried: carried, p_days_per_year: days,
     });
     if (r.error) return dbError(r.error.message);
+    // Name and company number go on right after the person is added; the person is added either way
+    let personError: string | undefined;
+    const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 80) : "");
+    const first = text(b.firstName), last = text(b.lastName), number = text(b.companyNumber).slice(0, 40);
+    if ((first || last || number) && typeof r.data === "string") {
+      const p = await supabase.rpc("leave_set_person", { p_member: r.data, p_first: first, p_last: last, p_number: number });
+      if (p.error) personError = `The person was added, but the name and number were not saved: ${leaveMessage(leaveCode(p.error.message))}`;
+    }
     const { data: o } = await supabase.from("leave_orgs").select("name").eq("id", b.orgId).maybeSingle();
     const sent = await mail(b.email.trim().toLowerCase(), (o as { name?: string } | null)?.name ?? "your business", by, origin);
-    return NextResponse.json({ ok: true, id: r.data, emailed: sent.ok }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ ok: true, id: r.data, emailed: sent.ok, personError }, { headers: { "Cache-Control": "no-store" } });
   });
 }
 export const GET = () => NextResponse.json({ error: "bad_action" }, { status: 405 });

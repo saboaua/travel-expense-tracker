@@ -13,9 +13,11 @@ import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { ASSIGNABLE_ROLES, ROLE_LABEL, ROLES, can, canEditBalanceOf, canManage, isRole, type Role } from "@/lib/leave/permissions";
 import { inviteState } from "@/lib/leave/plan";
 import { canSection } from "@/lib/leave/sections";
+import { personDetail, personName } from "@/lib/leave/person";
+import { EditIdentity, NameInputs } from "@/components/leave/PersonFields";
 import type { MemberRow, OrgState } from "@/lib/leave/use-leave";
 
-const nameOf = (m: Pick<MemberRow, "email">) => m.email;
+const nameOf = personName;
 const toNum = (v: string): number | null => { if (v.trim() === "") return null; const n = Number(v.replace(",", ".")); return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 2) / 2 : NaN; };
 
 /** Add people by email, give them a role and extras, set their days and who approves them. Owner and HR only. */
@@ -23,6 +25,9 @@ export function PeopleTab({ s }: { s: OrgState }) {
   const confirm = useConfirm();
   const { org, me } = s;
   const [email, setEmail] = useState("");
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
+  const [number, setNumber] = useState("");
   const [role, setRole] = useState<Role>("employee");
   const [days, setDays] = useState(String(org?.default_days ?? 20));
   const [approver, setApprover] = useState("");
@@ -45,10 +50,14 @@ export function PeopleTab({ s }: { s: OrgState }) {
     if (Number.isNaN(d)) return setError("Days a year must be a number from 0 to 100.");
     setBusy(true); setError(null); setNote(null);
     try {
-      const r = await fetch("/api/leave/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId: org!.id, email, role, onSchedule, approverId: approver || null, days: d, start: s.today }) });
-      const j = (await r.json().catch(() => ({}))) as { error?: string; emailed?: boolean };
+      const r = await fetch("/api/leave/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId: org!.id, email, role, onSchedule, approverId: approver || null, days: d, start: s.today, firstName: first, lastName: last, companyNumber: number }) });
+      const j = (await r.json().catch(() => ({}))) as { error?: string; emailed?: boolean; personError?: string };
       if (!r.ok) setError(j.error ?? "Could not add that person.");
-      else { setNote(j.emailed ? `Added ${email.trim()}. An invite was emailed.` : `Added ${email.trim()}. Email is not set up, so ask them to sign in with that address.`); setEmail(""); }
+      else {
+        const who = [first.trim(), last.trim()].filter(Boolean).join(" ") || email.trim();
+        setNote(`${j.emailed ? `Added ${who}. An invite was emailed.` : `Added ${who}. Email is not set up, so ask them to sign in with ${email.trim()}.`}${j.personError ? ` ${j.personError}` : ""}`);
+        setEmail(""); setFirst(""); setLast(""); setNumber("");
+      }
     } catch { setError("Could not reach the server. Try again."); }
     setBusy(false);
     await s.reload();
@@ -79,6 +88,7 @@ export function PeopleTab({ s }: { s: OrgState }) {
       <Msg error={error} note={note} />
       <form onSubmit={add} className="contents">
         <Panel title="Add a person" hint="They join when they sign in with this email address, within 14 days." testId="leave-add">
+          <NameInputs id="lp-name" first={first} last={last} number={number} onFirst={setFirst} onLast={setLast} onNumber={setNumber} />
           <Field id="lp-email" label="Email"><Input id="lp-email" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" className="h-12" data-testid="lp-email" /></Field>
           <div className="grid grid-cols-2 gap-2">
             <Field id="lp-role" label="Role"><Select id="lp-role" value={role} onChange={(e) => isRole(e.target.value) && setRole(e.target.value)} className="h-12" data-testid="lp-role">{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select></Field>
@@ -98,7 +108,7 @@ export function PeopleTab({ s }: { s: OrgState }) {
           return (
             <li key={m.id} className="rounded-2xl border bg-card p-3" data-testid="lp-row">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{nameOf(m)}{same && <span className="font-normal text-muted-foreground"> (you)</span>}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{nameOf(m)}{same && <span className="font-normal text-muted-foreground"> (you)</span>}</span>{personDetail(m) && <span className="block truncate text-xs text-muted-foreground" data-testid="lp-detail">{personDetail(m)}</span>}</span>
                 <RoleBadge role={m.role} />
                 {st.state === "joined" ? <Chip tone="good">Joined</Chip> : st.state === "invited" ? <Chip tone="warn">Invited, {st.daysLeft} day{st.daysLeft === 1 ? "" : "s"} left</Chip> : <Chip tone="warn">Invite expired</Chip>}
               </div>
@@ -156,6 +166,8 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
 
   return (
     <div className="mt-3 space-y-3 border-t pt-3" data-testid="lp-editor">
+      <EditIdentity m={m} may={canSection(mine.role, s.org?.hr_sections, "people") || canSection(mine.role, s.org?.hr_sections, "staff")} onSaved={onDone} onError={onError} />
+      <div className="border-t" />
       {m.role !== "owner" && <Field id={`e-role-${m.id}`} label="Role"><Select id={`e-role-${m.id}`} value={role} onChange={(e) => isRole(e.target.value) && setRole(e.target.value)} className="h-12">{(roles.includes(m.role) ? roles : [m.role, ...roles]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select></Field>}
       <div className="space-y-1 text-sm">
         <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={canApprove} onChange={(e) => setCanApprove(e.target.checked)} className="h-5 w-5" /> Can approve</label>

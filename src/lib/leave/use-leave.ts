@@ -13,6 +13,7 @@ export type OrgRow = { id: string; owner_id: string; name: string; country: stri
 export type MemberRow = {
   id: string; org_id: string; user_id: string | null; email: string; role: Role; can_approve: boolean; can_export: boolean; approves_own: boolean; on_schedule: boolean;
   approver_id: string | null; start_date: string; days_per_year: number | null; status: "invited" | "joined" | "removed"; invite_expires_at: string; joined_at: string | null; extra_days?: number; extra_from?: number | null;
+  first_name?: string | null; last_name?: string | null; company_number?: string | null;
 };
 export type HolidayRow = { id: string; holiday_date: string; name: string; region: string | null; source: string };
 export type ClosedRow = { id: string; closed_date: string; part: "full" | "am" | "pm"; name: string };
@@ -23,7 +24,7 @@ export const SICK_COLS = "id, member_id, from_date, from_part, to_date, to_part,
 export type NoticeRule = { id: string; event: string; role: "approver" | "hr" | "owner" | null; member_id: string | null };
 
 export const ORG_COLS = "id, owner_id, name, country, timezone, approval_mode, default_days, carry_limit, notify_push, notify_email, hr_sections";
-export const MEMBER_COLS = "id, org_id, user_id, email, role, can_approve, can_export, approves_own, on_schedule, approver_id, start_date, days_per_year, status, invite_expires_at, joined_at, extra_days, extra_from";
+export const MEMBER_COLS = "id, org_id, user_id, email, role, can_approve, can_export, approves_own, on_schedule, approver_id, start_date, days_per_year, status, invite_expires_at, joined_at, extra_days, extra_from, first_name, last_name, company_number";
 
 let claimed: Promise<unknown> | null = null;
 /** Links the signed-in person to invites sent to their email. Asked once per page load. */

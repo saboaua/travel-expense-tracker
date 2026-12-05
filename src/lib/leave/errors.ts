@@ -19,6 +19,8 @@ const MESSAGES: Record<string, string> = {
   past_date: "Pick a date from today on. HR can enter earlier days.",
   future_sick: "Sick leave can only be reported for today or earlier. Ask for vacation for a day ahead.",
   export_off: "Export is part of a business plan. Ask the admin to switch it on for this business.",
+  number_taken: "Someone in this business already has that company number.",
+  bad_person: "Names can be up to 80 characters and the company number up to 40.",
   bad_days: "Use whole or half days, from 0 up.",
   bad_year: "Pick a year from 2000 up to this year. Extra days can start in any year.",
   bad_date: "Pick the date the person joined, not later than today.",

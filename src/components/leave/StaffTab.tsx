@@ -13,10 +13,12 @@ import { fmtDays } from "@/lib/leave/days";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { canEditBalanceOf } from "@/lib/leave/permissions";
 import type { MemberRow, OrgState } from "@/lib/leave/use-leave";
+import { personDetail, personName } from "@/lib/leave/person";
+import { EditIdentity } from "@/components/leave/PersonFields";
 
 type Line = LedgerLine & { member_id: string };
 type Past = { member_id: string; year: number; vacation_days: number; sick_days: number; note: string | null };
-const nameOf = (m: Pick<MemberRow, "email">) => m.email;
+const nameOf = personName;
 /** Whole or half days only, 0 to max. NaN means "not a valid number", null means empty. */
 const toDays = (v: string, max = 100): number | null => { if (v.trim() === "") return null; const n = Number(v.replace(",", ".")); return Number.isFinite(n) && n >= 0 && n <= max && n * 2 === Math.floor(n * 2) ? n : NaN; };
 /** Whole years in the company at the end of the chosen year. */
@@ -75,6 +77,7 @@ export function StaffTab({ s }: { s: OrgState }) {
                 <button type="button" onClick={() => setOpen(m.id)} className="flex w-full items-center gap-3 rounded-2xl border bg-card p-3 text-left transition-colors hover:border-primary/50" data-testid="st-row">
                   <span className="min-w-0 flex-1">
                     <b className="block truncate text-sm">{nameOf(m)}</b>
+                    {personDetail(m) && <span className="block truncate text-xs text-muted-foreground" data-testid="st-detail">{personDetail(m)}</span>}
                     <span className="block text-xs text-muted-foreground">{served === 0 ? "Started this year" : `${served} year${served === 1 ? "" : "s"} in the company`} · {fmtDays(b.given)} days a year{b.carried ? `, ${fmtDays(b.carried)} carried` : ""}</span>
                     <span className="mt-1.5 flex flex-wrap gap-1.5">
                       {b.extra > 0 && <Chip tone="good">+{fmtDays(b.extra)} years of service</Chip>}
@@ -157,6 +160,8 @@ function EditStaff({ s, m, year, lines, past, onSaved, onError }: { s: OrgState;
       <Msg error={local} />
       <p className="text-sm text-muted-foreground">{yearsNow === 0 ? "In the company less than a year." : `${yearsNow} year${yearsNow === 1 ? "" : "s"} in the company in ${year}.`} {fmtDays(b.left)} days left in {year}.</p>
       {!may && <p className="rounded-xl bg-muted p-3 text-sm">Only the owner can change your own days.</p>}
+
+      <div className="border-b pb-4"><EditIdentity m={m} may={may} onSaved={onSaved} onError={onError} /></div>
 
       <section className="space-y-3" aria-labelledby="st-h-start">
         <div><h3 id="st-h-start" className="text-sm font-extrabold">In the company since</h3><p className="text-xs text-muted-foreground">The first year&apos;s days are given from this date. Set the day the person really joined, so a long-time employee gets the full year.</p></div>
