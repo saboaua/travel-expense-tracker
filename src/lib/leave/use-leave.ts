@@ -14,6 +14,8 @@ export type MemberRow = {
   id: string; org_id: string; user_id: string | null; email: string; role: Role; can_approve: boolean; can_export: boolean; approves_own: boolean; on_schedule: boolean;
   approver_id: string | null; start_date: string; days_per_year: number | null; status: "invited" | "joined" | "removed"; invite_expires_at: string; joined_at: string | null; extra_days?: number; extra_from?: number | null;
   first_name?: string | null; last_name?: string | null; company_number?: string | null;
+  /** The name on their own profile, when they have joined and set one; it comes before the name HR typed */
+  profile_first?: string | null; profile_last?: string | null;
 };
 export type HolidayRow = { id: string; holiday_date: string; name: string; region: string | null; source: string };
 export type ClosedRow = { id: string; closed_date: string; part: "full" | "am" | "pm"; name: string };
@@ -101,7 +103,7 @@ export function useLeaveOrg(orgId: string): OrgState {
       const uid = session?.user.id;
       const year = Number(today.slice(0, 4));
       await runJobs(orgId); // adds what is due (closed days, new year, bonus); harmless to repeat
-      const [org, members, holidays, closed, rules, plan, over, free, ledger, reqs, wait, sickRows, sickWait] = await Promise.all([
+      const [org, members, holidays, closed, rules, plan, over, free, ledger, reqs, wait, sickRows, sickWait, names] = await Promise.all([
         supabase.from("leave_orgs").select(ORG_COLS).eq("id", orgId).maybeSingle(),
         supabase.from("leave_members").select(MEMBER_COLS).eq("org_id", orgId).neq("status", "removed").order("created_at", { ascending: true }).limit(500),
         supabase.from("leave_holidays").select("id, holiday_date, name, region, source").eq("org_id", orgId).gte("holiday_date", `${year}-01-01`).order("holiday_date", { ascending: true }).limit(800),
@@ -115,11 +117,13 @@ export function useLeaveOrg(orgId: string): OrgState {
         supabase.rpc("leave_waiting", { p_org: orgId }),
         supabase.from("leave_sick").select(SICK_COLS).eq("org_id", orgId).order("from_date", { ascending: false }).limit(600),
         supabase.rpc("leave_sick_waiting", { p_org: orgId }),
+        supabase.rpc("leave_member_names", { p_org: orgId }), // an error here (SQL not run yet) just means no profile names
       ]);
       if (!alive.current) return;
       if (org.error) return setS((p) => ({ ...p, loading: false, setup: leaveCode(org.error!.message) === "setup" }));
       const o = org.data as unknown as OrgRow | null;
-      const list = (members.data ?? []) as unknown as MemberRow[];
+      const profile = new Map(((names.data ?? []) as { member_id: string; first_name: string | null; last_name: string | null }[]).map((n) => [n.member_id, n]));
+      const list = ((members.data ?? []) as unknown as MemberRow[]).map((m) => ({ ...m, profile_first: profile.get(m.id)?.first_name ?? null, profile_last: profile.get(m.id)?.last_name ?? null }));
       const pl = (plan.data as unknown as PlanRow | null) ?? null;
       const freePlaces = Number((free.data as { free_places?: number } | null)?.free_places ?? FREE_PLACES);
       const allowance = new Map<string, number>(), carried = new Map<string, number>();

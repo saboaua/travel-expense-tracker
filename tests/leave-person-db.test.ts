@@ -24,8 +24,9 @@ async function main() {
     await admin("insert into auth.users (id, email) values ($1, $2)", [u, `${NAMES[u]}@example.com`]);
     await admin("insert into public.profiles (id, email, role) values ($1, $2, 'user')", [u, `${NAMES[u]}@example.com`]);
   }
+  await db.exec("alter table public.profiles add column if not exists last_name text");
   await db.exec("create table public.plan_payments (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id), period text, amount numeric, status text default 'pending', kind text default 'pro', business_plan_id uuid, created_at timestamptz default now())");
-  for (const f of ["1", "2", "3", "4", "5", "7", "8", "9", "9"]) await db.exec(readFileSync(`supabase/migration_leave_${f}.sql`, "utf8")); // the last one twice: safe to run again
+  for (const f of ["1", "2", "3", "4", "5", "7", "8", "9", "10", "10"]) await db.exec(readFileSync(`supabase/migration_leave_${f}.sql`, "utf8")); // the last one twice: safe to run again
   await admin("update leave_settings set free_places = 20 where id = 1");
   const org = (await as(OWNER, "select public.leave_create_org('Harbor', 'AW', 'UTC', false) as id")).rows[0].id as string;
   const add = async (email: string, role: string) => (await as<{ id: string }>(OWNER, "select public.leave_add_member($1, $2, $3, false, false, false, true, null, '2015-01-01'::date, 20, 0, 20) as id", [org, email, role])).rows[0].id;
@@ -58,6 +59,20 @@ async function main() {
     eq("export has the company number", maria?.company_number, "E-1001");
     ok("export has the start date, days and extra days", maria && "start_date" in maria && "days_per_year" in maria && "extra_days" in maria && "status" in maria && "first_name" in maria && "last_name" in maria);
   }
+
+  // ---- the profile name comes first; what HR typed fills in only the gaps
+  await admin("update profiles set first_name = 'Mariana', last_name = null where id = $1", [MARIA]);
+  const names = async (u: string) => (await as<{ member_id: string; first_name: string | null; last_name: string | null }>(u, "select * from public.leave_member_names($1)", [org])).rows;
+  eq("the owner sees the profile name", (await names(OWNER)).find((n) => n.member_id === mariaId), { member_id: mariaId, first_name: "Mariana", last_name: null });
+  ok("people who have not joined have no profile name to show", !(await names(OWNER)).some((n) => n.member_id === tomId));
+  eq("an employee sees only their own", (await names(MARIA)).map((n) => n.member_id), [mariaId]);
+  eq("a stranger sees nothing", (await names(STRANGER)).length, 0);
+  const ex2 = await as<{ leave_export: { people: Record<string, unknown>[] } }>(OWNER, "select public.leave_export($1, 2026)", [org]);
+  const m2 = ex2.rows[0]?.leave_export.people.find((x) => x.email === "maria@example.com");
+  eq("export: profile first name, HR fills the missing last name", [m2?.first_name, m2?.last_name, m2?.name], ["Mariana", "Lopez", "Mariana Lopez"]);
+  await admin("update profiles set first_name = null where id = $1", [MARIA]);
+  const ex3 = await as<{ leave_export: { people: Record<string, unknown>[] } }>(OWNER, "select public.leave_export($1, 2026)", [org]);
+  eq("export: with no profile name, HR's name is used", ex3.rows[0]?.leave_export.people.find((x) => x.email === "maria@example.com")?.name, "Maria Lopez");
   if (fail) process.exit(1);
   console.log("leave person ok");
 }
