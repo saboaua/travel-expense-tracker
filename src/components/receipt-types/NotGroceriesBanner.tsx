@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import type { ReceiptType } from "@/lib/receipt-types";
+import { Button } from "@/components/ui/button";
 
 /** "This does not look like groceries": the best guess is selected; Move it files the receipt there, Keep leaves it. */
 export function NotGroceriesBanner({ types, pick, why, onMove, onKeep }: { types: ReceiptType[]; pick: string; why: string; onMove: (choice: string) => void; onKeep: () => void }) {
@@ -21,7 +22,7 @@ export function NotGroceriesBanner({ types, pick, why, onMove, onKeep }: { types
       </div>
       <div className="flex gap-2">
         <button type="button" data-testid="ng-move" onClick={() => onMove(sel)} className="h-11 flex-1 rounded-xl bg-primary text-sm font-bold text-primary-foreground">Move it</button>
-        <button type="button" data-testid="ng-keep" onClick={onKeep} className="h-11 flex-1 rounded-xl border bg-background text-sm font-semibold">Keep in Groceries</button>
+        <Button type="button" variant="outline" data-testid="ng-keep" onClick={onKeep} className="flex-1">Keep in Groceries</Button>
       </div>
     </div>
   );

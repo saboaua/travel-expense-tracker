@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { makeRowApi, saveRow } from "@/lib/row-outbox";
 import { browserOutbox } from "@/lib/outbox";
 import { compressReceiptImage } from "@/lib/compress-image";
+import { Button } from "@/components/ui/button";
 import {
   FLIGHT_LEGS, clock, isIsoDay, manualFlight, parseFlightNumber, sanitizeFlightScan, tooEarlyToLook,
   type FlightFields, type FlightLeg, type FlightScan, type TripFlight,
@@ -347,10 +348,10 @@ export function AddFlightSheet({
         </div>
 
         <div className="mt-3 space-y-1">
-          <button type="button" data-testid="flight-save" onClick={save} disabled={busy !== ""} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+          <Button type="button" size="xl" block data-testid="flight-save" onClick={save} disabled={busy !== ""}>
             {busy === "save" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             {editing ? "Save changes" : "Save flight"}
-          </button>
+          </Button>
           {!autoEdit && (
             <div className="flex flex-col gap-1 sm:flex-row sm:justify-between">
               <button type="button" data-testid="flight-mode" onClick={() => { setMode(mode === "find" ? "manual" : "find"); setNotice(null); setError(""); }} className="min-h-12 rounded-xl px-3 text-[15px] font-semibold text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">

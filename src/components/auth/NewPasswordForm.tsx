@@ -5,6 +5,7 @@ import { Lock, ShieldCheck } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { PasswordHints, PasswordInput } from "@/components/auth/PasswordInput";
 import { PASSWORD_RULE, friendlyAuthError, passwordFormProblem } from "@/lib/password-policy";
+import { Button } from "@/components/ui/button";
 
 const INPUT = "w-full h-11 pl-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all";
 
@@ -80,9 +81,9 @@ export function NewPasswordForm({ title, subtitle, submitLabel, busyLabel, onSav
           <PasswordHints password={password} confirm={confirm} />
         </div>
         {error && <Alert className="border border-red-100">{error}</Alert>}
-        <button type="submit" disabled={loading} className="w-full h-11 rounded-lg bg-primary hover:bg-primary/90 text-white font-medium text-sm transition-all disabled:opacity-60">
+        <Button type="submit" block disabled={loading}>
           {loading ? busyLabel : submitLabel}
-        </button>
+        </Button>
       </form>
       {footer}
     </>

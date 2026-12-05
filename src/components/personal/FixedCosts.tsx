@@ -325,7 +325,7 @@ export function HomeInsuranceForm() {
                 <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950" role="alertdialog" aria-label={`Remove ${title}`}>
                   <b className="block text-[15px]">Remove {costName({ kind: d.kind, label: cleanName(d.name) })}?</b>
                   <p className="text-[13px] text-muted-foreground">Its payments stop counting in your spending once you save. Months already counted stay as they are.</p>
-                  <div className="flex gap-2"><button type="button" onClick={() => setRemoving(null)} className="min-h-11 flex-1 rounded-xl border bg-background text-sm font-bold">Keep it</button><button type="button" onClick={() => { setItems((all) => all.filter((_, j) => j !== i)); setRemoving(null); }} className="min-h-11 flex-1 rounded-xl bg-red-600 text-sm font-bold text-white" data-testid={`home-ins-remove-confirm-${i + 1}`}>Remove insurance</button></div>
+                  <div className="flex gap-2"><Button type="button" variant="outline" onClick={() => setRemoving(null)} className="flex-1">Keep it</Button><Button type="button" variant="destructive" onClick={() => { setItems((all) => all.filter((_, j) => j !== i)); setRemoving(null); }} className="flex-1" data-testid={`home-ins-remove-confirm-${i + 1}`}>Remove insurance</Button></div>
                 </div>
               )}
               <div><label htmlFor={id("hi-name")} className={label}>Name</label><input id={id("hi-name")} value={d.name} maxLength={24} placeholder="Fire" onChange={(e) => set(i, { name: e.target.value })} className={field} data-testid={id("home-ins-name")} /></div>
@@ -367,7 +367,7 @@ function InsuranceCard({ d, i, chips, onChange, onRemove, removing, onKeep, onCo
         <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950" role="alertdialog" aria-label={`Remove ${title}`}>
           <b className="block text-[15px]">Remove {costName({ kind: d.kind, label: cleanPlate(d.num) })}?</b>
           <p className="text-[13px] text-muted-foreground">Its payments stop counting in your spending once you save. Months already counted stay as they are.</p>
-          <div className="flex gap-2"><button type="button" onClick={onKeep} className="min-h-11 flex-1 rounded-xl border bg-background text-sm font-bold">Keep it</button><button type="button" onClick={onConfirm} className="min-h-11 flex-1 rounded-xl bg-red-600 text-sm font-bold text-white" data-testid={`ins-remove-confirm-${i + 1}`}>Remove insurance</button></div>
+          <div className="flex gap-2"><Button type="button" variant="outline" onClick={onKeep} className="flex-1">Keep it</Button><Button type="button" variant="destructive" onClick={onConfirm} className="flex-1" data-testid={`ins-remove-confirm-${i + 1}`}>Remove insurance</Button></div>
         </div>
       )}
       <div>
@@ -401,7 +401,7 @@ function PlateCard({ d, i, onChange, onRemove, removing, onKeep, onConfirm }: { 
         <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950" role="alertdialog" aria-label={`Remove ${title}`}>
           <b className="block text-[15px]">Remove {costName({ kind: d.kind, label: cleanPlate(d.num) })}?</b>
           <p className="text-[13px] text-muted-foreground">Its payments stop counting in your spending once you save. Months already counted stay as they are.</p>
-          <div className="flex gap-2"><button type="button" onClick={onKeep} className="min-h-11 flex-1 rounded-xl border bg-background text-sm font-bold">Keep it</button><button type="button" onClick={onConfirm} className="min-h-11 flex-1 rounded-xl bg-red-600 text-sm font-bold text-white" data-testid={`plate-remove-confirm-${i + 1}`}>Remove plate</button></div>
+          <div className="flex gap-2"><Button type="button" variant="outline" onClick={onKeep} className="flex-1">Keep it</Button><Button type="button" variant="destructive" onClick={onConfirm} className="flex-1" data-testid={`plate-remove-confirm-${i + 1}`}>Remove plate</Button></div>
         </div>
       )}
       <div>

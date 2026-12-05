@@ -461,9 +461,9 @@ function ProductCard({ p, fmt, cur, isOpen, onToggle, onSeparate, online, online
       {isOpen && (
         <div className="border-t" data-testid="price-detail">
           <div className="px-3.5 pt-3 sm:px-4">
-            <button type="button" onClick={onWatch} data-testid="price-watch-button" className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold hover:bg-accent">
+            <Button type="button" variant="outline" size="sm" onClick={onWatch} data-testid="price-watch-button">
               <Bell className="h-4 w-4" aria-hidden="true" />{watch ? `Watching. ${ruleWords(watch, fmt)}` : "Watch this price"}
-            </button>
+            </Button>
           </div>
           <div className="grid gap-x-8 gap-y-4 px-3.5 pb-4 pt-3 sm:px-4 md:grid-cols-2">
             <div className="min-w-0">

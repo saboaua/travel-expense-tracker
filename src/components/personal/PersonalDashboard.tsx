@@ -7,6 +7,7 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
 import { ArrowDown, ArrowUp, ChevronRight, Crown, Hammer, Plane, Plus, SlidersHorizontal, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn, formatCurrency } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import {
   BASE_CURRENCY,
   DEFAULT_FILTER,
@@ -445,9 +446,9 @@ function FiltersSheet({ filter, set, stores, projects, count, from, to, onReset,
           </div>
         </div>
 
-        <button type="button" onClick={onClose} className="min-h-[52px] rounded-2xl bg-primary text-base font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+        <Button type="button" size="xl" onClick={onClose}>
           Show {plural(count, "receipt")}
-        </button>
+        </Button>
       </div>
     </div>
   );

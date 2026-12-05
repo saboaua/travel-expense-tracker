@@ -243,10 +243,10 @@ export default function EditExpensePage() {
                   <button type="button" onClick={() => { fileInputRef.current?.removeAttribute("capture"); fileInputRef.current?.click(); }} className="flex items-center justify-center gap-2 h-10 rounded-lg border text-sm"><Upload className="h-4 w-4" /> Upload new</button>
                 </div>
                 {shownImage && (
-                  <button type="button" onClick={readAgain} disabled={reading || saving} className="flex w-full items-center justify-center gap-2 h-10 rounded-lg border border-primary/40 bg-primary/5 text-sm font-medium text-primary disabled:opacity-60">
+                  <Button type="button" variant="tint" block onClick={readAgain} disabled={reading || saving}>
                     {reading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanText className="h-4 w-4" />}
                     {reading ? "Reading the receipt…" : "Read receipt again"}
-                  </button>
+                  </Button>
                 )}
                 {readNote && <p className="text-xs text-muted-foreground flex items-start gap-1.5"><ScanText className="h-3.5 w-3.5 mt-0.5 shrink-0" />{readNote}</p>}
                 <input ref={fileInputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) pickFile(file); }} />

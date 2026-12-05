@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, X } from "lucide-react";
 import { currentSubscription, enablePush, healPush, isRegistered, pushSupport } from "@/lib/push-client";
 import { pushState } from "@/lib/push-state";
+import { Button } from "@/components/ui/button";
 
 const DISMISSED = "lifolio:push-banner-dismissed";
 const RECHECK_MS = 60 * 60 * 1000;
@@ -65,7 +66,7 @@ export function PushKeeper() {
           <p className="text-sm font-bold">Alerts are off on this device</p>
           <p className="text-xs text-muted-foreground">You had them on before. Turn them back on to keep getting reminders here.</p>
           {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
-          <button type="button" onClick={turnOn} disabled={busy} data-testid="push-restore-on" className="mt-2 h-10 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-70">Turn alerts back on</button>
+          <Button type="button" onClick={turnOn} disabled={busy} data-testid="push-restore-on" className="mt-2">Turn alerts back on</Button>
         </div>
         <button type="button" onClick={dismiss} aria-label="Not now" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><X className="h-4 w-4" aria-hidden="true" /></button>
       </div>

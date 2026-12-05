@@ -8,6 +8,7 @@ import { guessTarget, targetLabel, type CalendarTarget } from "@/lib/trip-calend
 import { FLIGHT_REMINDERS, flightIcsPath, flightTimes, flightTitle, googleFlightUrl, isFlightReminder, type CalendarFlight, type FlightReminder } from "@/lib/flight-calendar";
 import { clock, shownArrival, shownDeparture } from "@/lib/flights";
 import { Select } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 
 const PREFS = "flight-calendar:prefs";
 const TARGETS: CalendarTarget[] = ["apple", "google", "ics"];
@@ -96,9 +97,9 @@ export function FlightCalendarSheet({ flight, onClose, onAdded }: { flight: Cale
           <p className="text-[13px] text-muted-foreground">The event keeps the time it has now. If the airline changes it, add it again to update the calendar.</p>
         </div>
 
-        <button type="button" data-testid="flight-cal-add" onClick={add} disabled={!times} className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+        <Button type="button" size="xl" block data-testid="flight-cal-add" onClick={add} disabled={!times} className="mt-3">
           <CalendarPlus className="h-5 w-5" aria-hidden="true" />Add to {label}
-        </button>
+        </Button>
       </div>
     </div>
   );

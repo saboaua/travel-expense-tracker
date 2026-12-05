@@ -226,17 +226,17 @@ export function CardForm({ userId, card, waiting, onSaved, onClose }: { userId: 
 
         {hasPhoto && (
           <div className="-mt-1 space-y-2" data-testid="card-reader">
-            <button type="button" onClick={readDetails} disabled={busy || reading} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-primary/40 bg-primary/5 text-sm font-semibold text-primary hover:bg-primary/10 disabled:opacity-60">
+            <Button type="button" variant="tint" block onClick={readDetails} disabled={busy || reading}>
               {reading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
               {reading ? "Reading the card…" : "Read details from photos"}
-            </button>
+            </Button>
             {!reading && !filled.size && !readFail && <p className="text-xs text-muted-foreground">Reads the store name, card number and name from the photos. The photos are only read, not kept by the reader.</p>}
             {filled.size > 0 && <p role="status" data-testid="card-read-ok" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">Filled from the card. Check the details, then save.</p>}
             {readFail && (
               <div role="alert" data-testid="card-read-fail" className="space-y-2 rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:bg-orange-950/30 dark:text-orange-300">
                 <p>{readFail}</p>
                 <div className="flex gap-2">
-                  <button type="button" onClick={readDetails} className="h-11 rounded-lg border border-orange-300 bg-background px-3 font-medium">Try again</button>
+                  <Button type="button" variant="outline" size="sm" onClick={readDetails} className="border-orange-300">Try again</Button>
                   <button type="button" onClick={() => { setReadFail(null); document.getElementById("lc-store")?.focus(); }} className="h-9 rounded-lg px-3 font-medium underline">Type it in</button>
                 </div>
               </div>

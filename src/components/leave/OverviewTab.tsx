@@ -8,6 +8,7 @@ import { nameOf, rangeText } from "@/lib/leave/format";
 import { can } from "@/lib/leave/permissions";
 import { useTeam } from "@/lib/leave/use-team";
 import type { OrgState } from "@/lib/leave/use-leave";
+import { Button } from "@/components/ui/button";
 
 const Stat = ({ label, value, id, big }: { label: string; value: string; id: string; big?: boolean }) => (
   <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className={big ? "text-3xl font-bold tabular-nums" : "text-xl font-semibold tabular-nums"} data-testid={id}>{value}</dd></div>
@@ -43,7 +44,7 @@ export function OverviewTab({ s, go }: { s: OrgState; go: (tab: string) => void 
               {b.extra > 0 && <Stat label="Years of service" value={fmtDays(b.extra)} id="ov-extra" />}
               <Stat label="Sick days confirmed" value={fmtDays(sickDays)} id="ov-sick" />
             </dl>
-            <button type="button" className="min-h-11 w-full rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" onClick={() => go("timeoff")} data-testid="ov-ask">Ask for time off</button>
+            <Button type="button" block onClick={() => go("timeoff")} data-testid="ov-ask">Ask for time off</Button>
           </>
         ) : <p className="text-sm text-muted-foreground">You are not on the vacation schedule, so you have no days to track.</p>}
         {next && <p className="text-sm" data-testid="ov-next"><span className="text-muted-foreground">Next time off: </span>{rangeText(next.from_date, next.from_part, next.to_date, next.to_part)}</p>}

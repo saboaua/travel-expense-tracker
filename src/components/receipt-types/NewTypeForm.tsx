@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cleanTypeInput, TYPE_COLORS, TYPE_ICONS, type ReceiptType } from "@/lib/receipt-types";
 import { saveReceiptType } from "@/lib/receipt-types-data";
 import { TypeIcon } from "@/components/receipt-types/TypeIcon";
+import { Button } from "@/components/ui/button";
 
 /** Name, icon, colour and whether the type gets its own line in the monthly budget. Used in the scan sheet and in Settings. */
 export function NewTypeForm({ existing, editing, onSaved, onCancel }: { existing: ReceiptType[]; editing?: ReceiptType | null; onSaved: (id: string, type: ReceiptType) => void; onCancel: () => void }) {
@@ -62,8 +63,8 @@ export function NewTypeForm({ existing, editing, onSaved, onCancel }: { existing
       )}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       <div className="flex gap-2">
-        <button type="button" onClick={onCancel} className="h-12 flex-1 rounded-xl border text-base font-semibold hover:bg-muted">Cancel</button>
-        <button type="button" onClick={save} disabled={saving} data-testid="nt-save" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-70">{saving && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}{editing ? "Save" : "Create type"}</button>
+        <Button type="button" variant="outline" size="xl" onClick={onCancel} className="flex-1">Cancel</Button>
+        <Button type="button" size="xl" onClick={save} disabled={saving} data-testid="nt-save" className="flex-1">{saving && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}{editing ? "Save" : "Create type"}</Button>
       </div>
     </div>
   );
