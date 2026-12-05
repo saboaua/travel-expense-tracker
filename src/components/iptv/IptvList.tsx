@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAccess } from "@/lib/use-access";
 import Link from "next/link";
@@ -130,7 +131,7 @@ export function IptvList() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4 pb-28 md:p-8">
+    <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
       <BackLink href="/admin/settings">Global Settings</BackLink>
       <h1 className="text-2xl font-bold tracking-tight md:text-3xl">IPTV clients</h1>
       <p className="text-sm text-muted-foreground">Only admins see this page. You add and renew clients here; clients never see each other.</p>

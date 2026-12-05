@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { withColumnFallback } from "@/lib/columns";
 import { getFix, lastFix } from "@/lib/geo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -260,7 +261,7 @@ export function BestStore({ embedded = false }: { embedded?: boolean } = {}) {
   const noReceipts = !loading && inCur.length === 0;
   
   return (
-    <div className={embedded ? "space-y-4" : "mx-auto w-full max-w-2xl space-y-4 p-4 pb-28 md:p-8"}>
+    <div className={embedded ? "space-y-4" : `${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
       {!embedded && (
         <div>
           <Link href="/personal/groceries" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>

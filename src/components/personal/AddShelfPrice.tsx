@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { getFix, lastFix } from "@/lib/geo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -252,7 +253,7 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
       <p className="mt-1 text-sm text-muted-foreground">{shop && sharing ? `${shop.name}` : "Share a price you see in the shop"}</p>
     </>
   );
-  const box = "mx-auto max-w-lg p-4 pb-28 md:p-8";
+  const box = `${PAGE_WIDTH.formColumn} p-4 pb-28 md:p-8`;
 
   if (sharing == null) return <div className={box}>{head}<div className="mt-4 h-40 animate-pulse rounded-2xl bg-muted" aria-hidden="true" /></div>;
 

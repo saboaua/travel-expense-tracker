@@ -1,4 +1,6 @@
 import { PageShell } from "@/components/layout/PageShell";
+import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
 import { ExportMenu } from "@/components/trips/ExportMenu";
 import { AccountingExport } from "@/components/accounting/AccountingExport";
 import { Money } from "@/components/ui/money";
@@ -37,7 +39,7 @@ function Tile({ label, value, sub, wide }: { label: string; value: React.ReactNo
   );
 }
 
-const actionBtn = "inline-flex h-11 md:h-10 items-center justify-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium transition-colors hover:bg-accent";
+const actionBtn = cn(buttonVariants({ variant: "outline" }), "px-3");
 
 export default async function TripDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ docs_failed?: string }> }) {
   const { id } = await params;
@@ -170,7 +172,7 @@ export default async function TripDetailPage({ params, searchParams }: { params:
 
         <div className="space-y-3 p-3 md:p-4">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1.4fr_1fr_1fr]">
-            <Link href={`/trips/${id}/add-expense`} className="col-span-2 inline-flex h-11 md:h-10 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 sm:col-span-1">
+            <Link href={`/trips/${id}/add-expense`} className={cn(buttonVariants(), "col-span-2 px-3 sm:col-span-1")}>
               <Camera className="h-4 w-4" /> Add expense
             </Link>
             <Link href={`/trips/${id}/edit`} className={actionBtn}>

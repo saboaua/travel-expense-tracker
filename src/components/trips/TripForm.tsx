@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { BackLink } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/confirm";
@@ -175,7 +176,7 @@ export function TripForm({ tripId }: { tripId?: string }) {
   };
 
   return (
-    <div className="mx-auto max-w-xl p-4 pb-28 md:p-8">
+    <div className={`${PAGE_WIDTH.formColumn} p-4 pb-28 md:p-8`}>
       <BackLink href={tripId ? `/trips/${tripId}` : "/trips"} className="mb-6">{tripId ? "Trip" : "Trips"}</BackLink>
 
       <Card className="rounded-xl">

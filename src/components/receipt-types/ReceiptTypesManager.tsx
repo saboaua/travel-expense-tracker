@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Plus, Tag } from "lucide-react";
@@ -49,7 +50,7 @@ export function ReceiptTypesManager() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-4 pb-28 md:p-8" data-testid="receipt-types">
+    <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`} data-testid="receipt-types">
       <BackLink href="/personal">Personal</BackLink>
       <div>
         <h1 className="flex items-center gap-3 text-2xl font-bold md:text-3xl"><TileButton id="types" icon={Tag} tone="projects" />Other</h1>

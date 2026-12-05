@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Money } from "@/components/ui/money";
 import { useConfirm } from "@/components/ui/confirm";
@@ -111,7 +112,7 @@ export function ExpenseList({ expenses: saved, currency, tripId }: ExpenseListPr
         <Receipt className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
         <p className="font-medium">No expenses yet</p>
         <p className="mb-4 mt-1 text-sm text-muted-foreground">Take a photo of a receipt and we will read it for you</p>
-        <Link href={`/trips/${tripId}/add-expense`} className="inline-flex h-11 md:h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">
+        <Link href={`/trips/${tripId}/add-expense`} className={buttonVariants()}>
           <Camera className="h-4 w-4" /> Add the first expense
         </Link>
       </div>

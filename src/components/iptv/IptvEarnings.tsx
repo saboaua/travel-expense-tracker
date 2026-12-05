@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BackLink } from "@/components/ui/page-header";
@@ -41,7 +42,7 @@ export function IptvEarnings() {
   const unknown = (rows ?? []).filter((p) => p.status === "paid" && p.paid_amount_awg == null).length;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4 pb-28 md:p-8">
+    <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
       <BackLink href="/admin/iptv">IPTV clients</BackLink>
       <h1 className="text-2xl font-bold tracking-tight md:text-3xl">IPTV earnings</h1>
       <p className="text-sm text-muted-foreground">What clients paid you minus the provider fee. A payment counts on the day it was paid.</p>

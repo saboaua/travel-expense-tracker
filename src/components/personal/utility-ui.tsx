@@ -1,4 +1,5 @@
 import { Check, CircleAlert, Clock, Container, Droplet, Mail, Paperclip, Phone, Receipt, Trash2, Wifi, Zap, type LucideIcon } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { IconTile } from "@/components/ui/icon-tile";
 import { toneStyle, type IconTone } from "@/lib/icon-tones";
@@ -69,7 +70,8 @@ export function SplitBar({ parts, label }: { parts: { kind: string; pct: number 
 
 export { Money } from "@/components/ui/money";
 
+// The tinted ones below are the status colours of a bill; the main action is the app's ordinary primary button
 const BTN = "inline-flex h-11 md:h-10 min-w-[104px] items-center justify-center gap-1.5 rounded-[10px] px-3 text-[13.5px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-export const payBtn = `${BTN} bg-primary text-primary-foreground shadow-sm`;
+export const payBtn = cn(buttonVariants(), "min-w-[104px] px-3");
 export const reviewBtn = `${BTN} border border-primary/25 bg-primary/10 text-primary`;
 export const addAmountBtn = `${BTN} border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100`;

@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BackLink } from "@/components/ui/page-header";
@@ -137,7 +138,7 @@ export function SubscriptionEditor({ customerId, subId }: { customerId: string |
   if (!loaded) return <div className="p-8 text-sm text-muted-foreground">{error || "Loading…"}</div>;
   const back = customerId ? `/admin/iptv/${customerId}` : "/admin/iptv";
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-4 pb-28 md:p-8">
+    <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
       <BackLink href={back}>{customerName || "IPTV clients"}</BackLink>
       <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{isNew ? "New subscription" : [form.plan, form.model].filter(Boolean).join(" · ")}</h1>
       {isNew && customerName && <p className="text-sm text-muted-foreground">For {customerName}. It shows up on their page and on their one link.</p>}

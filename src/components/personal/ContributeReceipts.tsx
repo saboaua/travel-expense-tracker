@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2, ImagePlus, Users } from "lucide-react";
@@ -142,7 +143,7 @@ export function ContributeReceipts() {
       <h1 className="text-2xl font-bold">Contribute receipts</h1>
     </>
   );
-  const box = "mx-auto max-w-lg p-4 pb-28 md:p-8";
+  const box = `${PAGE_WIDTH.formColumn} p-4 pb-28 md:p-8`;
 
   if (sharing == null) return <div className={box}>{head}<div className="mt-4 h-40 animate-pulse rounded-2xl bg-muted" aria-hidden="true" /></div>;
 
