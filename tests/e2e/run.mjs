@@ -52,7 +52,7 @@ fake.seed("currencies", [
   { code: "AWG", name: "Aruban Florin", usd_rate: 0.558659, enabled: true, sort_order: 2 },
   { code: "EUR", name: "Euro", usd_rate: 1.1, enabled: true, sort_order: 3 },
 ]);
-for (const t of ["store_categories", "accounting_settings", "accounting_exports", "profiles", "trips", "expenses", "personal_projects", "personal_expenses", "personal_spends", "house_areas", "quick_spend_categories", "utility_bills", "household_cost_prefs", "iptv_payments", "credit_card_settings", "credit_card_payments", "app_settings", "utility_autopay", "utility_prefs", "personal_budgets", "fixed_costs", "fixed_entries", "savings_plans", "savings_events", "price_checks", "grocery_receipts", "grocery_items", "travel_documents", "loyalty_cards", "security_events", "audit_logs", "support_requests", "subscriptions", "iptv_customers", "iptv_clients", "iptv_renewals", "trip_flights", "trip_papers", "entry_card_details", "trip_entry_cards", "price_imports", "shared_prices", "fuel_fillups", "grocery_price_matches", "grocery_online_matches", "grocery_online_prefs", "online_order_prefs", "price_watches", "store_catalog", "shopping_list_items", "grocery_item_rules", "store_locations", "bill_email_addresses", "bill_email_senders", "bill_email_log", "user_plans", "payment_settings", "plan_payments", "btc_addresses", "btc_wallet", "pro_limits", "business_projects", "business_project_receipts", "ai_scan_usage", "bill_email_held", "supermarket_places", "supermarket_places_removed", "logo_library", "receipt_types", "telegram_notify_prefs"]) fake.table(t);
+for (const t of ["store_categories", "accounting_settings", "accounting_exports", "profiles", "trips", "expenses", "personal_projects", "personal_expenses", "personal_spends", "house_areas", "quick_spend_categories", "utility_bills", "household_cost_prefs", "iptv_payments", "credit_card_settings", "credit_card_payments", "holiday_settings", "holidays", "app_settings", "utility_autopay", "utility_prefs", "personal_budgets", "fixed_costs", "fixed_entries", "savings_plans", "savings_events", "price_checks", "grocery_receipts", "grocery_items", "travel_documents", "loyalty_cards", "security_events", "audit_logs", "support_requests", "subscriptions", "iptv_customers", "iptv_clients", "iptv_renewals", "trip_flights", "trip_papers", "entry_card_details", "trip_entry_cards", "price_imports", "shared_prices", "fuel_fillups", "grocery_price_matches", "grocery_online_matches", "grocery_online_prefs", "online_order_prefs", "price_watches", "store_catalog", "shopping_list_items", "grocery_item_rules", "store_locations", "bill_email_addresses", "bill_email_senders", "bill_email_log", "user_plans", "payment_settings", "plan_payments", "btc_addresses", "btc_wallet", "pro_limits", "business_projects", "business_project_receipts", "ai_scan_usage", "bill_email_held", "supermarket_places", "supermarket_places_removed", "logo_library", "receipt_types", "telegram_notify_prefs"]) fake.table(t);
 
 const PAT = fake.addUser({ email: "pat@example.com", password: "Correct-Horse-1", role: "user", full_name: "Pat Tester" });
 fake.addUser({ email: "newbie@example.com", password: "Temp-Pass-1", role: "user", full_name: "New Person" });
@@ -3196,6 +3196,47 @@ try {
       await ctx.close();
       fake.table("personal_expenses").splice(0); fake.table("personal_expenses").push(...stash);
       for (const t of ["credit_card_payments", "credit_card_settings"]) fake.table(t).splice(0);
+    }
+  });
+
+  await test("holidays: the card shows the next holiday with a countdown on both dashboards, and the holidays page imports, adds and removes", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    ctx.setDefaultTimeout(60_000);
+    const page = await ctx.newPage();
+    const year = new Date().getUTCFullYear();
+    try {
+      await signIn(page, "pat@example.com", "Correct-Horse-1");
+      await page.waitForURL((u) => u.pathname === "/");
+      await page.locator('[data-testid="holiday-card"]:visible').first().waitFor();
+      assert((await page.locator('[data-testid="hol-name"]:visible').first().innerText()).length > 3, "the business dashboard shows the next holiday");
+      await page.waitForFunction(() => /^\d+$/.test(document.querySelector('[data-testid="hol-days"]')?.textContent || ""));
+      assert((await page.locator('[data-testid="hol-next"]:visible').first().locator("li").count()) === 2, "the two holidays after it");
+      assert(fake.table("holidays").some((r) => r.user_id === PAT && r.source === "builtin"), "Aruba's list was filled in by itself");
+      await page.locator('[data-testid="hol-all-btn"]:visible').first().click();
+      assert((await page.locator('[data-testid="hol-all"]:visible').first().locator("li").count()) >= 3, "see all shows the whole list");
+      // the holidays page
+      await page.goto(`${BASE}/personal/holidays`);
+      await page.getByTestId("hol-import").waitFor();
+      await page.getByTestId("hol-import-btn").click();
+      await page.getByTestId("hol-note").waitFor();
+      assert(fake.table("holidays").filter((r) => r.user_id === PAT && String(r.holiday_date).startsWith(`${year + 1}-`)).length === 11, "a year of Aruba holidays is there");
+      const ics = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "DTSTART;VALUE=DATE:20290706", "SUMMARY:Company day", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+      await page.getByTestId("hol-file-input").setInputFiles({ name: "days.ics", mimeType: "text/calendar", buffer: Buffer.from(ics) });
+      await page.getByTestId("hol-file-preview").waitFor();
+      await page.getByTestId("hol-file-add").click();
+      await page.getByText("Company day").first().waitFor();
+      assert(fake.table("holidays").some((r) => r.name === "Company day" && r.source === "file"), "a day from a calendar file");
+      await page.locator("#hol-name").fill("Founders day");
+      await page.locator("#hol-date").fill("2029-08-15");
+      await page.getByTestId("hol-add-btn").click();
+      await page.getByText("Founders day").first().waitFor();
+      assert(fake.table("holidays").some((r) => r.name === "Founders day" && r.source === "manual"), "a day typed in");
+      await page.getByRole("button", { name: "Remove Founders day" }).click();
+      await page.waitForFunction(() => !document.body.innerText.includes("Founders day"));
+      assert(!fake.table("holidays").some((r) => r.name === "Founders day"), "a day can be removed");
+    } finally {
+      await ctx.close();
+      for (const t of ["holidays", "holiday_settings"]) fake.table(t).splice(0);
     }
   });
 

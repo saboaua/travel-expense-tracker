@@ -195,6 +195,8 @@ need_tables(tbl, fix) as (values
   ('iptv_payments','migration_iptv_payments.sql'),
   ('credit_card_settings','migration_credit_card.sql'),
   ('credit_card_payments','migration_credit_card.sql'),
+  ('holiday_settings','migration_holidays.sql'),
+  ('holidays','migration_holidays.sql'),
   ('personal_budgets','migration_budget.sql'),
   ('personal_budget_period','migration_budget_period.sql'),
   ('savings_plans','migration_savings.sql'),

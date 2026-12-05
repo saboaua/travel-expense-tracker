@@ -24,6 +24,7 @@ import type { DashboardProject, DashboardRow } from "@/lib/personal/dashboard";
 
 import { BudgetCard } from "@/components/personal/BudgetCard";
 import { CreditCardCard } from "@/components/personal/CreditCardCard";
+import { HolidayCard } from "@/components/holidays/HolidayCard";
 import { DuePaymentsCard } from "@/components/personal/DuePaymentsCard";
 import { RecapCard } from "@/components/personal/RecapCard";
 import { PricesGlance } from "@/components/personal/PricesGlance";
@@ -194,6 +195,7 @@ export default function PersonalHome({ rows, projects, today, docs, docTotal, ca
           <RecapCard />
           <BudgetCard />
           <CreditCardCard />
+          <HolidayCard />
           <DuePaymentsCard subs={subs} />
           <PricesGlance />
           <ActiveTrips rows={rows} projects={projects} today={today} />

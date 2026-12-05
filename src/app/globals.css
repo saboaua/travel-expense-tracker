@@ -181,3 +181,11 @@ textarea,
   .anim-sheet, .anim-fade, .anim-page { animation: none; }
   .press, .press:active { transition: none; transform: none; }
 }
+
+/* Holiday card: a quiet animation around the next holiday. Only for people who have not asked their phone for less motion */
+@keyframes hol-fall { 0% { transform: translateY(-24px) rotate(0deg); opacity: 0; } 12% { opacity: 0.9; } 100% { transform: translateY(210px) rotate(220deg); opacity: 0; } }
+@keyframes hol-rise { 0% { transform: translateY(210px) scale(0.6); opacity: 0; } 15% { opacity: 0.9; } 100% { transform: translateY(-24px) scale(1.1); opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .hol-fall { animation: hol-fall linear infinite; }
+  .hol-rise { animation: hol-rise linear infinite; }
+}

@@ -27,6 +27,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/session";
 import { TripPlaces } from "@/components/TripPlaces";
 import { PersonalTiles } from "@/components/PersonalTiles";
+import { HolidayCard } from "@/components/holidays/HolidayCard";
 import { summarizePersonal } from "@/lib/personal/summary";
 import { fetchLinkedSpends, withLinkedTotals } from "@/lib/offline-personal";
 import { DashboardViews } from "@/components/DashboardViews";
@@ -246,6 +247,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     <>
       {/* The bell lists everything; only an expired or nearly-expired passport also gets a banner */}
       {passportAlert && passportAlert.level !== "renew" && <PassportBalloon alert={passportAlert} />}
+
+      <HolidayCard />
 
       {/* Active Trips */}
       <Card className="max-md:border-0 max-md:bg-transparent max-md:shadow-none">
