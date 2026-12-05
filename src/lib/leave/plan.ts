@@ -1,0 +1,45 @@
+/** Business plans, feature switches and the places on the schedule. Mirrors the database functions so screens can explain a refusal before it happens. */
+
+export type FeatureKey = "export" | "ai_scans" | "self_approve" | "audit_full";
+export const FEATURES: readonly { key: FeatureKey; label: string; hint: string }[] = [
+  { key: "export", label: "Excel and PDF export", hint: "Download who took what, per person." },
+  { key: "ai_scans", label: "AI receipt scans", hint: "Read receipts with AI instead of on-device text reading only." },
+  { key: "self_approve", label: "Self-approve and mixed modes", hint: "People approve their own requests." },
+  { key: "audit_full", label: "Full audit log", hint: "Every change, with who made it." },
+];
+export const isFeatureKey = (v: unknown): v is FeatureKey => FEATURES.some((f) => f.key === v);
+
+export type PlanRow = { plan: "free" | "paid"; tier?: string | null; seat_limit?: number | null; source: "free" | "paid" | "admin"; ends_on?: string | null };
+export type Override = { feature: FeatureKey; enabled: boolean };
+
+const running = (p: Pick<PlanRow, "ends_on">, today: string) => !p.ends_on || p.ends_on >= today;
+export const paidActive = (p: PlanRow | null | undefined, today: string) => !!p && p.plan === "paid" && running(p, today);
+
+/** What a business can use: a running paid plan has everything, a free one has nothing extra, and an admin switch on one feature wins either way. */
+export function resolveFeatures(plan: PlanRow | null | undefined, overrides: readonly Override[], today: string): Record<FeatureKey, boolean> {
+  const base = paidActive(plan, today);
+  const out = Object.fromEntries(FEATURES.map((f) => [f.key, base])) as Record<FeatureKey, boolean>;
+  for (const o of overrides) if (isFeatureKey(o.feature)) out[o.feature] = o.enabled;
+  return out;
+}
+
+export const FREE_PLACES = 4;
+/** How many people can be on the schedule. A paid plan sets it (or is wide open), an admin grant can raise a free business, else the free number. */
+export function placesLimit(plan: PlanRow | null | undefined, freePlaces: number, today: string): number {
+  if (plan && paidActive(plan, today)) return plan.seat_limit ?? 1000;
+  if (plan && plan.source === "admin" && plan.seat_limit != null && running(plan, today)) return plan.seat_limit;
+  return freePlaces;
+}
+
+export type SeatMember = { role: string; on_schedule: boolean; status: "invited" | "joined" | "removed"; invite_expires_at?: string | null };
+/** People on the schedule who use a place: joined, or invited and not expired. View only people and anyone off the schedule take none. */
+export function placesUsed(members: readonly SeatMember[], now: Date): number {
+  return members.filter((m) => m.on_schedule && m.role !== "view" && (m.status === "joined" || (m.status === "invited" && !!m.invite_expires_at && Date.parse(m.invite_expires_at) > now.getTime()))).length;
+}
+
+export type InviteState = { state: "joined" | "invited" | "expired" | "removed"; daysLeft: number };
+export function inviteState(m: { status: "invited" | "joined" | "removed"; invite_expires_at?: string | null }, now: Date): InviteState {
+  if (m.status !== "invited") return { state: m.status, daysLeft: 0 };
+  const left = m.invite_expires_at ? Math.ceil((Date.parse(m.invite_expires_at) - now.getTime()) / 86_400_000) : 0;
+  return left > 0 ? { state: "invited", daysLeft: left } : { state: "expired", daysLeft: 0 };
+}

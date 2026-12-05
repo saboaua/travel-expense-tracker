@@ -7,8 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAccess } from "@/lib/use-access";
 import { IconTile } from "@/components/ui/icon-tile";
 import type { IconTone } from "@/lib/icon-tones";
-import { PRO_TOOL_COUNT, SUPERMARKET_TOOLS } from "@/lib/admin-tools";
-import { Palette, Coins, Send, Tag, Users, LifeBuoy, CircleHelp, Tv, ShoppingCart, UserPlus, Crown, Images } from "lucide-react";
+import { BRANDING_TOOLS, CATEGORY_TOOLS, CURRENCY_TOOLS, LEAVE_TOOLS, PRO_TOOL_COUNT, SUPERMARKET_TOOLS, TELEGRAM_TOOLS, USER_TOOLS } from "@/lib/admin-tools";
+import { Palette, Coins, Send, Tag, Users, LifeBuoy, CircleHelp, Tv, ShoppingCart, UserPlus, Crown, Images, CalendarDays } from "lucide-react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
 const sections: { href: string; feature: string; title: string; description: string; icon: typeof Palette; tone: IconTone; tools?: number }[] = [
@@ -19,7 +19,7 @@ const sections: { href: string; feature: string; title: string; description: str
     description: "App name, logo and size, primary color, privacy policy, and support email.",
     icon: Palette,
     tone: "brand",
-    tools: 4,
+    tools: BRANDING_TOOLS.length,
   },
   {
     href: "/admin/currencies",
@@ -28,7 +28,7 @@ const sections: { href: string; feature: string; title: string; description: str
     description: "Enable, disable, and order available currencies.",
     icon: Coins,
     tone: "money",
-    tools: 2,
+    tools: CURRENCY_TOOLS.length,
   },
   {
     href: "/admin/categories",
@@ -37,7 +37,7 @@ const sections: { href: string; feature: string; title: string; description: str
     description: "Travel receipts and trip types, grocery items, house areas, and Quick spend.",
     icon: Tag,
     tone: "projects",
-    tools: 4,
+    tools: CATEGORY_TOOLS.length,
   },
   {
     href: "/admin/logos",
@@ -70,7 +70,7 @@ const sections: { href: string; feature: string; title: string; description: str
     description: "Bot token and notification settings.",
     icon: Send,
     tone: "telegram",
-    tools: 2,
+    tools: TELEGRAM_TOOLS.length,
   },
   {
     href: "/admin/iptv",
@@ -88,6 +88,15 @@ const sections: { href: string; feature: string; title: string; description: str
     icon: Crown,
     tone: "badges",
     tools: PRO_TOOL_COUNT,
+  },
+  {
+    href: "/admin/leave",
+    feature: "admin.only",
+    title: "Vacation & sick leave",
+    description: "Which businesses use it, their plan and places, and the features you switch on for one business.",
+    icon: CalendarDays,
+    tone: "people",
+    tools: LEAVE_TOOLS.length,
   },
   {
     href: "/admin/supermarkets",
@@ -113,7 +122,7 @@ const sections: { href: string; feature: string; title: string; description: str
     description: "Create users, create roles and choose what each role can use.",
     icon: Users,
     tone: "people",
-    tools: 2,
+    tools: USER_TOOLS.length,
   },
 ];
 

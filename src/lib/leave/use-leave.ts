@@ -1,0 +1,117 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { leaveCode } from "@/lib/leave/errors";
+import { balanceOf, type LedgerLine } from "@/lib/leave/allowance";
+import type { Role } from "@/lib/leave/permissions";
+import { FREE_PLACES, placesLimit, placesUsed, resolveFeatures, type FeatureKey, type PlanRow } from "@/lib/leave/plan";
+import { todayISO } from "@/lib/utils";
+
+export type OrgRow = { id: string; owner_id: string; name: string; country: string; timezone: string; approval_mode: "approvers" | "self" | "mixed"; default_days: number; carry_limit: number | null; notify_push: boolean; notify_email: boolean };
+export type MemberRow = {
+  id: string; org_id: string; user_id: string | null; email: string; role: Role; can_approve: boolean; can_export: boolean; approves_own: boolean; on_schedule: boolean;
+  approver_id: string | null; start_date: string; days_per_year: number | null; status: "invited" | "joined" | "removed"; invite_expires_at: string; joined_at: string | null;
+};
+export type HolidayRow = { id: string; holiday_date: string; name: string; region: string | null; source: string };
+export type ClosedRow = { id: string; closed_date: string; part: "full" | "am" | "pm"; name: string };
+export type NoticeRule = { id: string; event: string; role: "approver" | "hr" | "owner" | null; member_id: string | null };
+
+export const ORG_COLS = "id, owner_id, name, country, timezone, approval_mode, default_days, carry_limit, notify_push, notify_email";
+export const MEMBER_COLS = "id, org_id, user_id, email, role, can_approve, can_export, approves_own, on_schedule, approver_id, start_date, days_per_year, status, invite_expires_at, joined_at";
+
+let claimed: Promise<unknown> | null = null;
+/** Links the signed-in person to invites sent to their email. Asked once per page load. */
+export const claimInvites = () => (claimed ??= Promise.resolve(createClient().rpc("leave_claim_invites")).catch(() => null));
+
+export type MyOrg = { org: OrgRow; me: MemberRow; left: number | null; plan: PlanRow | null };
+
+/** The businesses the signed-in person belongs to, with their days left this year. `setup` is true when the migration has not been run. */
+export function useMyOrgs() {
+  const [state, setState] = useState<{ loading: boolean; setup: boolean; orgs: MyOrg[] }>({ loading: true, setup: false, orgs: [] });
+  const reload = useCallback(async () => {
+    try {
+      const supabase = createClient();
+      await claimInvites();
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session?.user.id;
+      if (!uid) return setState({ loading: false, setup: false, orgs: [] });
+      const mine = await supabase.from("leave_members").select(MEMBER_COLS).eq("user_id", uid).eq("status", "joined").limit(50);
+      if (mine.error) return setState({ loading: false, setup: leaveCode(mine.error.message) === "setup", orgs: [] });
+      const members = (mine.data ?? []) as unknown as MemberRow[];
+      if (!members.length) return setState({ loading: false, setup: false, orgs: [] });
+      const ids = members.map((m) => m.org_id);
+      const year = Number(todayISO().slice(0, 4));
+      const [orgs, plans, ledger] = await Promise.all([
+        supabase.from("leave_orgs").select(ORG_COLS).in("id", ids),
+        supabase.from("leave_org_plans").select("org_id, plan, tier, seat_limit, source, ends_on").in("org_id", ids),
+        supabase.from("leave_ledger").select("member_id, kind, days").in("member_id", members.map((m) => m.id)).eq("year", year).limit(2000),
+      ]);
+      const orgRows = (orgs.data ?? []) as unknown as OrgRow[];
+      const planRows = (plans.data ?? []) as unknown as (PlanRow & { org_id: string })[];
+      const lines = (ledger.data ?? []) as unknown as (LedgerLine & { member_id: string })[];
+      const out: MyOrg[] = members.flatMap((me) => {
+        const org = orgRows.find((o) => o.id === me.org_id);
+        if (!org) return [];
+        const mine = lines.filter((l) => l.member_id === me.id).map((l) => ({ kind: l.kind, days: Number(l.days) }));
+        return [{ org, me, left: me.on_schedule && me.role !== "view" ? balanceOf(mine).left : null, plan: planRows.find((p) => p.org_id === org.id) ?? null }];
+      });
+      setState({ loading: false, setup: false, orgs: out.sort((a, b) => a.org.name.localeCompare(b.org.name)) });
+    } catch { setState({ loading: false, setup: false, orgs: [] }); }
+  }, []);
+  useEffect(() => { void reload(); }, [reload]);
+  return { ...state, reload };
+}
+
+export type OrgState = {
+  loading: boolean; setup: boolean; missing: boolean; today: string; org: OrgRow | null; me: MemberRow | null; members: MemberRow[]; holidays: HolidayRow[]; closed: ClosedRow[]; rules: NoticeRule[];
+  plan: PlanRow | null; features: Record<FeatureKey, boolean>; used: number; limit: number; allowance: Map<string, number>; carried: Map<string, number>; reload: () => Promise<void>;
+};
+const NO_FEATURES: Record<FeatureKey, boolean> = { export: false, ai_scans: false, self_approve: false, audit_full: false };
+
+/** Everything one business page needs. People, notices and balances come back only for the owner and HR; the database decides. */
+export function useLeaveOrg(orgId: string): OrgState {
+  const [today] = useState(() => todayISO());
+  const [s, setS] = useState<Omit<OrgState, "reload">>({
+    loading: true, setup: false, missing: false, today, org: null, me: null, members: [], holidays: [], closed: [], rules: [], plan: null, features: NO_FEATURES, used: 0, limit: FREE_PLACES, allowance: new Map(), carried: new Map(),
+  });
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const reload = useCallback(async () => {
+    try {
+      const supabase = createClient();
+      await claimInvites();
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session?.user.id;
+      const year = Number(today.slice(0, 4));
+      const [org, members, holidays, closed, rules, plan, over, free, ledger] = await Promise.all([
+        supabase.from("leave_orgs").select(ORG_COLS).eq("id", orgId).maybeSingle(),
+        supabase.from("leave_members").select(MEMBER_COLS).eq("org_id", orgId).neq("status", "removed").order("created_at", { ascending: true }).limit(500),
+        supabase.from("leave_holidays").select("id, holiday_date, name, region, source").eq("org_id", orgId).gte("holiday_date", `${year}-01-01`).order("holiday_date", { ascending: true }).limit(800),
+        supabase.from("leave_closed_days").select("id, closed_date, part, name").eq("org_id", orgId).gte("closed_date", `${year}-01-01`).order("closed_date", { ascending: true }).limit(400),
+        supabase.from("leave_notify_rules").select("id, event, role, member_id").eq("org_id", orgId).limit(200),
+        supabase.from("leave_org_plans").select("plan, tier, seat_limit, source, ends_on").eq("org_id", orgId).maybeSingle(),
+        supabase.from("leave_org_features").select("feature, enabled").eq("org_id", orgId),
+        supabase.from("leave_settings").select("free_places").eq("id", 1).maybeSingle(),
+        supabase.from("leave_ledger").select("member_id, kind, days").eq("org_id", orgId).eq("year", year).in("kind", ["allowance", "carry"]).limit(1000),
+      ]);
+      if (!alive.current) return;
+      if (org.error) return setS((p) => ({ ...p, loading: false, setup: leaveCode(org.error!.message) === "setup" }));
+      const o = org.data as unknown as OrgRow | null;
+      const list = (members.data ?? []) as unknown as MemberRow[];
+      const pl = (plan.data as unknown as PlanRow | null) ?? null;
+      const freePlaces = Number((free.data as { free_places?: number } | null)?.free_places ?? FREE_PLACES);
+      const allowance = new Map<string, number>(), carried = new Map<string, number>();
+      for (const l of (ledger.data ?? []) as unknown as { member_id: string; kind: string; days: number }[]) (l.kind === "allowance" ? allowance : carried).set(l.member_id, Number(l.days));
+      const me = list.find((m) => m.user_id === uid && m.status === "joined") ?? null;
+      setS({
+        loading: false, setup: false, missing: !o || !me, today, org: o, me, members: list,
+        holidays: ((holidays.data ?? []) as unknown as HolidayRow[]), closed: ((closed.data ?? []) as unknown as ClosedRow[]), rules: ((rules.data ?? []) as unknown as NoticeRule[]),
+        plan: pl, features: resolveFeatures(pl, (over.data ?? []) as unknown as { feature: FeatureKey; enabled: boolean }[], today),
+        used: placesUsed(list, new Date()), limit: placesLimit(pl, freePlaces, today), allowance, carried,
+      });
+    } catch { if (alive.current) setS((p) => ({ ...p, loading: false })); }
+  }, [orgId, today]);
+  useEffect(() => { void reload(); }, [reload]);
+  return { ...s, reload };
+}

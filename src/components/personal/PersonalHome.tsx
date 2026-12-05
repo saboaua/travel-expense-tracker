@@ -25,6 +25,7 @@ import type { DashboardProject, DashboardRow } from "@/lib/personal/dashboard";
 import { BudgetCard } from "@/components/personal/BudgetCard";
 import { CreditCardCard } from "@/components/personal/CreditCardCard";
 import { HolidayCard } from "@/components/holidays/HolidayCard";
+import { LeaveCards } from "@/components/leave/LeaveCards";
 import { DuePaymentsCard } from "@/components/personal/DuePaymentsCard";
 import { RecapCard } from "@/components/personal/RecapCard";
 import { PricesGlance } from "@/components/personal/PricesGlance";
@@ -191,6 +192,7 @@ export default function PersonalHome({ rows, projects, today, docs, docTotal, ca
       <TrialBanner />
       <KeepHandy testId="keep-handy" />
       <HolidayCard />
+      <LeaveCards />
       <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6 lg:space-y-0">
         <div className="min-w-0 space-y-4">
           <RecapCard />

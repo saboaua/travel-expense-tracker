@@ -1,0 +1,62 @@
+import { NextResponse } from "next/server";
+import { getBrand } from "@/lib/brand-icon";
+import { sendEmail } from "@/lib/email";
+import { escapeHtml } from "@/lib/telegram-notify";
+import { dbError, leaveError, withLeaveUser } from "@/lib/leave/server";
+import { isRole } from "@/lib/leave/permissions";
+import { proRate } from "@/lib/leave/allowance";
+import { isIsoDate } from "@/lib/leave/days";
+import { todayISO } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+
+type Body = { orgId?: unknown; email?: unknown; role?: unknown; canApprove?: unknown; canExport?: unknown; approvesOwn?: unknown; onSchedule?: unknown; approverId?: unknown; start?: unknown; days?: unknown; carried?: unknown };
+const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+const num = (v: unknown, max: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v * 2) / 2 : null);
+
+async function mail(to: string, org: string, by: string | null, origin: string) {
+  const app = (await getBrand().then((b) => b.appName, () => null)) || "the app";
+  const url = `${origin}/business/leave`;
+  const text = `${by ? `${by} added you` : "You were added"} to ${org} for vacation and sick leave in ${app}. Sign in with this email address within 14 days to join: ${url}`;
+  const html = `<p>${escapeHtml(by ? `${by} added you` : "You were added")} to <b>${escapeHtml(org)}</b> for vacation and sick leave in ${escapeHtml(app)}.</p><p>Sign in with this email address within 14 days to join: <a href="${escapeHtml(url).replace(/"/g, "&quot;")}">${escapeHtml(url)}</a></p>`;
+  return sendEmail({ to, subject: `${app}: you were added to ${org}`, text, html });
+}
+
+/** Adds a person to a business, or sends their invite again. The database checks who may do it and how many places are left. */
+export async function POST(request: Request) {
+  return withLeaveUser(request, "invite", 60, async ({ supabase, userId }) => {
+    const b = (await request.json().catch(() => null)) as (Body & { resend?: unknown; memberId?: unknown }) | null;
+    if (!b) return leaveError(null);
+    const origin = new URL(request.url).origin;
+    const { data: me } = await supabase.from("profiles").select("first_name, full_name").eq("id", userId).maybeSingle();
+    const by = (me as { first_name?: string | null; full_name?: string | null } | null)?.first_name || (me as { full_name?: string | null } | null)?.full_name || null;
+
+    if (b.resend) {
+      if (!uuid(b.memberId)) return leaveError("not_found");
+      const { data: m } = await supabase.from("leave_members").select("email, org_id").eq("id", b.memberId).maybeSingle();
+      if (!m) return leaveError("not_found");
+      const r = await supabase.rpc("leave_resend_invite", { p_member: b.memberId });
+      if (r.error) return dbError(r.error.message);
+      const { data: o } = await supabase.from("leave_orgs").select("name").eq("id", (m as { org_id: string }).org_id).maybeSingle();
+      const sent = await mail((m as { email: string }).email, (o as { name?: string } | null)?.name ?? "your business", by, origin);
+      return NextResponse.json({ ok: true, emailed: sent.ok }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    if (!uuid(b.orgId) || typeof b.email !== "string" || !isRole(b.role) || b.role === "owner") return leaveError("bad_role");
+    const start = isIsoDate(b.start) ? b.start : todayISO();
+    const days = b.days == null ? null : num(b.days, 100);
+    const carried = b.carried == null ? 0 : num(b.carried, 100);
+    if ((b.days != null && days == null) || carried == null) return leaveError(null);
+    const year = Number(start.slice(0, 4));
+    const allowance = days == null ? null : proRate(days, start, year);
+    const r = await supabase.rpc("leave_add_member", {
+      p_org: b.orgId, p_email: b.email, p_role: b.role, p_can_approve: b.canApprove === true, p_can_export: b.canExport === true, p_approves_own: b.approvesOwn === true,
+      p_on_schedule: b.onSchedule !== false, p_approver: uuid(b.approverId) ? b.approverId : null, p_start: start, p_allowance: allowance, p_carried: carried, p_days_per_year: days,
+    });
+    if (r.error) return dbError(r.error.message);
+    const { data: o } = await supabase.from("leave_orgs").select("name").eq("id", b.orgId).maybeSingle();
+    const sent = await mail(b.email.trim().toLowerCase(), (o as { name?: string } | null)?.name ?? "your business", by, origin);
+    return NextResponse.json({ ok: true, id: r.data, emailed: sent.ok }, { headers: { "Cache-Control": "no-store" } });
+  });
+}
+export const GET = () => NextResponse.json({ error: "bad_action" }, { status: 405 });

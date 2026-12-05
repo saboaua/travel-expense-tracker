@@ -48,6 +48,7 @@ export const EXPORT_TABLES: { table: string; owner: string; bucket?: string; col
   { table: "accounting_settings", owner: "user_id", cols: "user_id, program, credit_code, credit_name, accounts, updated_at", order: "user_id" },
   { table: "accounting_exports", owner: "user_id", cols: "source, ref, program, exported_at", order: "ref" },
   { table: "business_project_receipts", owner: "user_id", bucket: "receipts", cols: "id, project_id, merchant, amount, currency, exchange_rate, amount_usd, category, expense_date, notes, receipt_path, created_at" },
+  { table: "leave_members", owner: "user_id", cols: "org_id, email, role, can_approve, can_export, approves_own, on_schedule, start_date, status, invited_at, joined_at, removed_at, created_at" },
 ];
 
 /** Only files inside my own folder are ever fetched, whatever a row says. */

@@ -7,5 +7,26 @@ export const SUPERMARKET_TOOLS = [
   { id: "community", href: "/admin/supermarkets/community", title: "Community Prices Import", sub: "Add prices from Excel, they show as Confirmed", tone: "shop" as IconTone },
 ] as const;
 
-/** The tools inside Global Settings > Pro plan (shown as the count on its card). */
-export const PRO_TOOL_COUNT = 5;
+/**
+ * What each Global Settings card counts. Every card's number is the length of its list here, so nothing is typed twice.
+ * tests/admin-tools.test.ts reads each page and fails when a page has a section this list does not know about.
+ */
+export const BRANDING_TOOLS = ["logo", "name-color", "documents", "contact"] as const;
+export const CURRENCY_TOOLS = ["available", "add"] as const;
+export const CATEGORY_TOOLS = ["travel", "groceries", "house", "quick"] as const;
+export const TELEGRAM_TOOLS = ["settings", "how"] as const;
+export const USER_TOOLS = ["users", "roles"] as const;
+/** The parts of the Pro plan menu. */
+export const PRO_TOOLS = ["people", "payments", "limits", "trial", "accounting"] as const;
+export const PRO_TOOL_COUNT = PRO_TOOLS.length;
+
+/**
+ * The tools inside Global Settings > Vacation & sick leave, in the order they are listed. The card's count and the page's sections both come from
+ * this list, so adding a tool here updates the count and forces the page to show it.
+ */
+export const LEAVE_TOOLS = [
+  { id: "plans", title: "Business plans", sub: "Plan, places and end date for each business" },
+  { id: "features", title: "Feature switches", sub: "Turn export, AI scans and more on for one business" },
+  { id: "free", title: "Free plan limits", sub: "How many people a free business can have" },
+] as const;
+export type LeaveToolId = (typeof LEAVE_TOOLS)[number]["id"];
