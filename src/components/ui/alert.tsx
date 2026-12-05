@@ -8,6 +8,9 @@ const VARIANTS = {
   info: "bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-200",
 } as const;
 
+/** Every alert look (listed in the style guide at /admin/ui). */
+export const ALERT_VARIANTS = Object.keys(VARIANTS) as (keyof typeof VARIANTS)[];
+
 type AlertProps = React.HTMLAttributes<HTMLDivElement> & { variant?: keyof typeof VARIANTS };
 
 /** The one message box for errors, confirmations and warnings. */

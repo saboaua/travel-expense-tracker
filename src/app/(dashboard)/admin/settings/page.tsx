@@ -8,7 +8,7 @@ import { useAccess } from "@/lib/use-access";
 import { IconTile } from "@/components/ui/icon-tile";
 import type { IconTone } from "@/lib/icon-tones";
 import { BRANDING_TOOLS, CATEGORY_TOOLS, CURRENCY_TOOLS, LEAVE_TOOLS, PRO_TOOL_COUNT, SUPERMARKET_TOOLS, TELEGRAM_TOOLS, USER_TOOLS } from "@/lib/admin-tools";
-import { Palette, Coins, Send, Tag, Users, LifeBuoy, CircleHelp, Tv, ShoppingCart, UserPlus, Crown, Images, CalendarDays } from "lucide-react";
+import { Palette, Coins, Send, Tag, Users, LifeBuoy, CircleHelp, Tv, ShoppingCart, UserPlus, Crown, Images, CalendarDays, SwatchBook } from "lucide-react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
 const sections: { href: string; feature: string; title: string; description: string; icon: typeof Palette; tone: IconTone; tools?: number }[] = [
@@ -46,6 +46,14 @@ const sections: { href: string; feature: string; title: string; description: str
     description: "Company logos offered when someone adds a subscription.",
     icon: Images,
     tone: "subscriptions",
+  },
+  {
+    href: "/admin/ui",
+    feature: "admin.only",
+    title: "Style guide",
+    description: "Every shared button and control with its states, to check a design change in one place.",
+    icon: SwatchBook,
+    tone: "brand",
   },
   {
     href: "/admin/help",
