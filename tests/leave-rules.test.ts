@@ -83,8 +83,8 @@ eq([inviteState({ status: "invited", invite_expires_at: "2026-12-16T12:00:00Z" }
 
 // allowance
 eq([proRate(20, "2026-01-01", 2026), proRate(20, "2025-06-01", 2026), proRate(20, "2027-01-01", 2026), proRate(20, "2026-07-01", 2026), proRate(24, "2026-12-01", 2026)], [20, 20, 0, 10, 2], "pro-rated allowance, to the half day");
-eq(balanceOf([{ kind: "allowance", days: 20 }, { kind: "carry", days: 3 }, { kind: "bonus", days: 1 }, { kind: "taken", days: 8.5 }, { kind: "closed", days: 1 }]).left, 14.5, "balance 20 + 3 + 1 - 8.5 - 1 = 14.5");
-eq(balanceOf([{ kind: "allowance", days: 20 }, { kind: "taken", days: 3 }], 2.5).available, 14.5, "available holds pending days back");
+eq(balanceOf([{ kind: "allowance", days: 20 }, { kind: "carry", days: 3 }, { kind: "bonus", days: 1 }, { kind: "taken", days: -8.5 }, { kind: "closed", days: -1 }]).left, 14.5, "balance 20 + 3 + 1 - 8.5 - 1 = 14.5");
+eq(balanceOf([{ kind: "allowance", days: 20 }, { kind: "taken", days: -3 }], 2.5).available, 14.5, "available holds pending days back");
 eq(balanceOf([{ kind: "allowance", days: 10 }, { kind: "giveback", days: 1 }, { kind: "adjust", days: -2 }]).left, 9, "give-backs and adjustments");
 
 console.log(failed ? `${failed} FAILED` : "all passed");

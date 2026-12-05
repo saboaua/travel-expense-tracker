@@ -1,0 +1,117 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Tabs } from "@/components/ui/tabs";
+import { eachDay, requestLines, type DayPart } from "@/lib/leave/days";
+import { longDate } from "@/lib/holidays/format";
+import { PART_WORD } from "@/lib/leave/format";
+import { useTeam, type TeamRow } from "@/lib/leave/use-team";
+import type { OrgState } from "@/lib/leave/use-leave";
+import { cn } from "@/lib/utils";
+
+const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const pad = (n: number) => String(n).padStart(2, "0");
+const iso = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
+type Away = { id: string; who: string; part: DayPart; status: TeamRow["status"] };
+
+/** Who is away, for the whole business. A compact month with dots and the chosen day listed below, or an agenda of what is coming. Names show in the cells on a wide screen. */
+export function TeamCalendar({ s }: { s: OrgState }) {
+  const [now] = useState(() => ({ y: Number(s.today.slice(0, 4)), m: Number(s.today.slice(5, 7)) - 1 }));
+  const [cur, setCur] = useState(now);
+  const [view, setView] = useState<"month" | "agenda">("month");
+  const [picked, setPicked] = useState<string>(s.today);
+  const first = iso(cur.y, cur.m, 1);
+  const daysIn = new Date(Date.UTC(cur.y, cur.m + 1, 0)).getUTCDate();
+  const last = iso(cur.y, cur.m, daysIn);
+  const agendaTo = useMemo(() => { const d = new Date(`${s.today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 90); return d.toISOString().slice(0, 10); }, [s.today]);
+  const range = view === "month" ? { from: first, to: last } : { from: s.today, to: agendaTo };
+  const team = useTeam(s.org!.id, range.from, range.to);
+  const holidays = useMemo(() => new Map(s.holidays.map((h) => [h.holiday_date, h.name] as const)), [s.holidays]);
+  const closed = useMemo(() => new Map(s.closed.map((c) => [c.closed_date, c.part] as const)), [s.closed]);
+  const holidaySet = useMemo(() => new Set(holidays.keys()), [holidays]);
+
+  // every away day -> who is away and for which part
+  const byDay = useMemo(() => {
+    const m = new Map<string, Away[]>();
+    for (const r of team.rows) {
+      for (const l of requestLines(r.from_date, r.from_part, r.to_date, r.to_part, holidaySet, closed)) {
+        if (l.why === "weekend" || l.why === "holiday") continue;
+        m.set(l.date, [...(m.get(l.date) ?? []), { id: r.request_id, who: r.who, part: l.part, status: r.status }]);
+      }
+    }
+    return m;
+  }, [team.rows, holidaySet, closed]);
+
+  const lead = (new Date(Date.UTC(cur.y, cur.m, 1)).getUTCDay() + 6) % 7;
+  const cells: (string | null)[] = [...Array<null>(lead).fill(null), ...Array.from({ length: daysIn }, (_, i) => iso(cur.y, cur.m, i + 1))];
+  const step = (n: number) => setCur((c) => { const d = new Date(Date.UTC(c.y, c.m + n, 1)); return { y: d.getUTCFullYear(), m: d.getUTCMonth() }; });
+  const canBack = cur.y > now.y || cur.m > 0;
+  const dayList = byDay.get(picked) ?? [];
+  const agenda = useMemo(() => eachDay(s.today, agendaTo).filter((d) => byDay.has(d) || holidays.has(d) || closed.has(d)), [s.today, agendaTo, byDay, holidays, closed]);
+
+  return (
+    <div className="space-y-3" data-testid="leave-team-calendar">
+      <Tabs label="Calendar view" value={view} onChange={(v) => setView(v as typeof view)} size="sm" fullWidth options={[{ id: "month", label: "Month" }, { id: "agenda", label: "Agenda" }]} semantics="group" />
+      {team.failed && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" data-testid="tc-failed">The calendar could not load. Run the latest SQL file, then reload.</p>}
+      {view === "month" ? (
+        <>
+          <div className="rounded-2xl border bg-card p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <button type="button" className="flex h-11 w-11 items-center justify-center rounded-lg disabled:opacity-30" disabled={!canBack} onClick={() => step(-1)} aria-label="Previous month" data-testid="tc-prev"><ChevronLeft className="h-5 w-5" /></button>
+              <b className="text-[15px]" data-testid="tc-title">{MONTHS[cur.m]} {cur.y}</b>
+              <button type="button" className="flex h-11 w-11 items-center justify-center rounded-lg" onClick={() => step(1)} aria-label="Next month" data-testid="tc-next"><ChevronRight className="h-5 w-5" /></button>
+            </div>
+            <div className="grid grid-cols-7 gap-px text-center text-xs text-muted-foreground" aria-hidden="true">{WEEK.map((w) => <span key={w} className="py-1">{w}</span>)}</div>
+            <div className="grid grid-cols-7 gap-1" role="grid" aria-label={`${MONTHS[cur.m]} ${cur.y}`}>
+              {cells.map((d, i) => {
+                if (!d) return <span key={`b${i}`} />;
+                const away = byDay.get(d) ?? [];
+                const hol = holidays.get(d), shut = closed.get(d), off = i % 7 >= 5;
+                const day = Number(d.slice(8));
+                return (
+                  <button key={d} type="button" role="gridcell" aria-selected={d === picked} onClick={() => setPicked(d)} data-testid="tc-day" data-date={d} data-away={away.length}
+                    aria-label={`${longDate(d)}${hol ? `, ${hol}` : ""}${shut ? ", company closed" : ""}${away.length ? `, ${away.length} away` : ""}`}
+                    className={cn("flex min-h-12 flex-col items-center gap-1 rounded-lg p-1 text-sm transition-colors md:min-h-20 md:items-stretch md:p-1.5", off && "text-muted-foreground", hol && "bg-amber-50 dark:bg-amber-950/40", shut && "bg-slate-100 dark:bg-slate-800", d === picked ? "ring-2 ring-primary" : "hover:bg-muted", d === s.today && "font-bold")}>
+                    <span className="md:text-left">{day}</span>
+                    <span className="flex flex-wrap justify-center gap-0.5 md:hidden">{away.slice(0, 3).map((a) => <i key={a.id + d} className={cn("h-1.5 w-1.5 rounded-full", a.status === "approved" ? "bg-primary" : "border border-primary")} />)}</span>
+                    <span className="hidden space-y-0.5 text-left md:block">
+                      {away.slice(0, 2).map((a) => <span key={a.id + d} className={cn("block truncate rounded px-1 text-[11px] leading-4", a.status === "approved" ? "bg-primary/15 text-foreground" : "border border-dashed border-primary/60 text-muted-foreground")}>{a.who}{a.part !== "full" ? ` ${a.part}` : ""}</span>)}
+                      {away.length > 2 && <span className="block px-1 text-[11px] text-muted-foreground">+{away.length - 2} more</span>}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-primary" />Away</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-primary" />Waiting for an answer</span><span><i className="mr-1 inline-block h-2 w-2 rounded bg-amber-200" />Holiday</span><span><i className="mr-1 inline-block h-2 w-2 rounded bg-slate-300" />Company closed</span></p>
+          </div>
+          <section className="rounded-2xl border bg-card px-4" data-testid="tc-list">
+            <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">{longDate(picked)}</b></div>
+            {holidays.get(picked) && <p className="border-b py-2 text-sm">Holiday: {holidays.get(picked)}</p>}
+            {closed.has(picked) && <p className="border-b py-2 text-sm">Company closed ({PART_WORD[closed.get(picked)!].toLowerCase()})</p>}
+            {dayList.length === 0 ? <p className="py-4 text-sm text-muted-foreground" data-testid="tc-none">No one is away.</p> : (
+              <ul className="divide-y">{dayList.map((a) => <li key={a.id} className="flex min-h-12 items-center justify-between gap-2 py-2 text-sm" data-testid="tc-away"><span>{a.who}</span><span className="text-xs text-muted-foreground">{a.part === "full" ? "Whole day" : PART_WORD[a.part]}{a.status === "pending" ? " · waiting" : ""}</span></li>)}</ul>
+            )}
+          </section>
+        </>
+      ) : (
+        <section className="rounded-2xl border bg-card px-4" data-testid="tc-agenda">
+          <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">Next 90 days</b></div>
+          {agenda.length === 0 ? <p className="py-4 text-sm text-muted-foreground" data-testid="tc-agenda-empty">Nothing coming up.</p> : (
+            <ul className="divide-y">
+              {agenda.map((d) => (
+                <li key={d} className="py-2 text-sm" data-testid="tc-agenda-day">
+                  <b className="block">{longDate(d)}</b>
+                  {holidays.get(d) && <span className="block text-xs text-muted-foreground">Holiday: {holidays.get(d)}</span>}
+                  {closed.has(d) && <span className="block text-xs text-muted-foreground">Company closed ({PART_WORD[closed.get(d)!].toLowerCase()})</span>}
+                  {(byDay.get(d) ?? []).map((a) => <span key={a.id} className="block text-sm">{a.who}{a.part !== "full" ? ` · ${PART_WORD[a.part].toLowerCase()}` : ""}{a.status === "pending" ? " · waiting" : ""}</span>)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

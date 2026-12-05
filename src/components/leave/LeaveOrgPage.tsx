@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { Back, Title } from "@/components/personal/FixedCosts";
 import { Tabs } from "@/components/ui/tabs";
-import { CalendarTab } from "@/components/leave/CalendarTab";
+import { ApprovalsTab } from "@/components/leave/ApprovalsTab";
+import { ManageTab } from "@/components/leave/ManageTab";
 import { Msg } from "@/components/leave/parts";
-import { NoticesTab } from "@/components/leave/NoticesTab";
 import { OverviewTab } from "@/components/leave/OverviewTab";
-import { PeopleTab } from "@/components/leave/PeopleTab";
-import { SettingsTab } from "@/components/leave/SettingsTab";
+import { TeamCalendar } from "@/components/leave/TeamCalendar";
+import { TimeOffTab } from "@/components/leave/TimeOffTab";
 import { leaveMessage } from "@/lib/leave/errors";
 import { ROLE_LABEL, can } from "@/lib/leave/permissions";
 import { useLeaveOrg } from "@/lib/leave/use-leave";
@@ -19,12 +19,15 @@ export function LeaveOrgPage({ id }: { id: string }) {
   const s = useLeaveOrg(id);
   const [tab, setTab] = useState("overview");
   const staff = !!s.me && can(s.me, "manage_people");
+  const asks = !!s.me && can(s.me, "request") && s.me.on_schedule;
+  const answers = !!s.me && can(s.me, "approve");
   const options = useMemo(() => [
     { id: "overview", label: "Overview" },
-    ...(staff ? [{ id: "people", label: "People" }] : []),
-    { id: "calendar", label: "Holidays" },
-    ...(staff ? [{ id: "notices", label: "Notices" }, { id: "settings", label: "Settings" }] : []),
-  ], [staff]);
+    ...(asks ? [{ id: "timeoff", label: "Time off" }] : []),
+    ...(answers ? [{ id: "approvals", label: "Approvals", count: s.waiting > 0 ? s.waiting : undefined }] : []),
+    { id: "calendar", label: "Calendar" },
+    ...(staff ? [{ id: "manage", label: "Manage" }] : []),
+  ], [asks, answers, staff, s.waiting]);
   const active = options.some((o) => o.id === tab) ? tab : "overview";
 
   return (
@@ -37,11 +40,11 @@ export function LeaveOrgPage({ id }: { id: string }) {
           <Title title={s.org.name} sub={`${ROLE_LABEL[s.me.role]}${staff ? ` · ${s.used} of ${s.limit} places used` : ""}`} />
           <Tabs options={options} value={active} onChange={setTab} label="Business sections" fullWidth />
           <div role="tabpanel" aria-label={options.find((o) => o.id === active)?.label as string}>
-            {active === "overview" && <OverviewTab s={s} />}
-            {active === "people" && staff && <PeopleTab s={s} />}
-            {active === "calendar" && <CalendarTab s={s} />}
-            {active === "notices" && staff && <NoticesTab s={s} />}
-            {active === "settings" && staff && <SettingsTab s={s} />}
+            {active === "overview" && <OverviewTab s={s} go={setTab} />}
+            {active === "timeoff" && asks && <TimeOffTab s={s} />}
+            {active === "approvals" && answers && <ApprovalsTab s={s} />}
+            {active === "calendar" && <TeamCalendar s={s} />}
+            {active === "manage" && staff && <ManageTab s={s} />}
           </div>
         </>
       )}

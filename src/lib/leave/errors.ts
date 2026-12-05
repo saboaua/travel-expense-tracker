@@ -10,9 +10,15 @@ const MESSAGES: Record<string, string> = {
   too_many: "You can own up to three businesses.",
   not_found: "That person is no longer in this business.",
   feature_off: "Self-approve and mixed modes are part of a business plan.",
+  not_enough: "That is more days than are left. Ask for fewer, or ask HR.",
+  overlap: "You already have time off on one of those days.",
+  bad_dates: "Check the dates. On a longer request the first day is a full day or afternoon, and the last is a full day or morning.",
+  no_days: "Those days are weekends, holidays or company closed days, so nothing would come off.",
+  not_pending: "That request was already answered or cancelled.",
+  past_date: "Pick a date from today on. HR can enter earlier days.",
   not_signed_in: "Sign in again to continue.",
   no_email: "Your account has no email address.",
-  setup: "Vacation and sick leave is not set up yet. Run supabase/migration_leave_1.sql in the Supabase SQL Editor, then reload this page.",
+  setup: "Vacation and sick leave is not set up yet. Run the latest supabase/migration_leave SQL files in the Supabase SQL Editor, then reload this page.",
 };
 
 /** The code inside a Postgres error message ("places_full"), or null. */

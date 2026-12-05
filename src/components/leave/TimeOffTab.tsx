@@ -1,0 +1,130 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Chip, Field, Msg, Panel } from "@/components/leave/parts";
+import { useConfirm } from "@/components/ui/confirm";
+import { balanceOf } from "@/lib/leave/allowance";
+import { fmtDays, isIsoDate, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
+import { nameOf, rangeText, STATUS_WORD } from "@/lib/leave/format";
+import { can } from "@/lib/leave/permissions";
+import { leaveMessage } from "@/lib/leave/errors";
+import type { OrgState, RequestRow } from "@/lib/leave/use-leave";
+import { cn } from "@/lib/utils";
+
+const WHY: Record<string, string> = { weekend: "weekend", holiday: "holiday", closed: "company closed" };
+export const postRequest = async (body: Record<string, unknown>): Promise<{ ok: true; status?: string } | { ok: false; error: string }> => {
+  try {
+    const r = await fetch("/api/leave/requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = (await r.json().catch(() => ({}))) as { error?: string; status?: string };
+    return r.ok ? { ok: true, status: j.status } : { ok: false, error: j.error ?? leaveMessage(null) };
+  } catch { return { ok: false, error: "Could not reach the server. Check your connection and try again." }; }
+};
+const TONE = { pending: "warn", approved: "good", declined: "plain", cancelled: "plain" } as const;
+
+/** Ask for time off: pick the days, see what comes off before sending. Then your requests, with cancel while it is still possible. */
+export function TimeOffTab({ s }: { s: OrgState }) {
+  const me = s.me!;
+  const confirm = useConfirm();
+  const staff = can(me, "enter_vacation_for_others");
+  const [forId, setForId] = useState(me.id);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [fromPart, setFromPart] = useState<DayPart>("full");
+  const [toPart, setToPart] = useState<DayPart>("full");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [okMsg, setOkMsg] = useState<string | null>(null);
+  const single = !!from && (!to || to === from);
+  const end = to || from;
+  const holidays = useMemo(() => new Set(s.holidays.map((h) => h.holiday_date)), [s.holidays]);
+  const closed = useMemo(() => new Map(s.closed.map((c) => [c.closed_date, c.part] as const)), [s.closed]);
+  const pendingDays = s.requests.filter((r) => r.member_id === me.id && r.status === "pending").reduce((n, r) => n + r.days, 0);
+  const bal = balanceOf(s.mine, pendingDays);
+  const ready = isIsoDate(from) && isIsoDate(end) && validParts(from, fromPart, end, single ? fromPart : toPart);
+  const lines = useMemo(() => (ready ? requestLines(from, fromPart, end, single ? fromPart : toPart, holidays, closed) : []), [ready, from, end, fromPart, toPart, single, holidays, closed]);
+  const days = totalHalves(lines) / 2;
+  const people = s.members.filter((m) => m.status !== "removed" && m.on_schedule && m.role !== "view");
+  const own = forId === me.id;
+  const left = own ? bal.available : null;
+  const mine = s.requests.filter((r) => r.member_id === me.id);
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    if (!ready) return setError("Pick the first and last day.");
+    setBusy(true); setError(null); setOkMsg(null);
+    const r = await postRequest({ action: "submit", orgId: s.org!.id, from, to: end, fromPart, toPart: single ? fromPart : toPart, note: note.trim() || undefined, memberId: own ? undefined : forId });
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setOkMsg(r.status === "approved" ? "Saved and approved." : "Sent. You will hear when it is answered.");
+    setFrom(""); setTo(""); setNote(""); setFromPart("full"); setToPart("full");
+    await s.reload();
+  }
+  async function cancel(r: RequestRow) {
+    const yes = await confirm({ title: "Cancel this request?", message: r.status === "approved" ? `${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}. The days go back on your balance.` : rangeText(r.from_date, r.from_part, r.to_date, r.to_part), confirmLabel: "Cancel request", destructive: true });
+    if (!yes) return;
+    setBusy(true); setError(null); setOkMsg(null);
+    const res = await postRequest({ action: "cancel", requestId: r.id });
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    await s.reload();
+  }
+
+  return (
+    <div className="space-y-3" data-testid="leave-timeoff">
+      <Msg error={error} note={okMsg} testId="timeoff" />
+      <form onSubmit={send}>
+        <Panel title="Ask for time off" hint={left == null ? undefined : `${fmtDays(bal.available)} days available${pendingDays ? `, ${fmtDays(pendingDays)} already waiting` : ""}.`} testId="leave-request-form">
+          {staff && people.length > 1 && (
+            <Field id="to-for" label="For"><Select id="to-for" value={forId} onChange={(e) => setForId(e.target.value)} className="h-12" data-testid="to-for">{people.map((m) => <option key={m.id} value={m.id}>{m.id === me.id ? "Me" : nameOf(m.email)}</option>)}</Select></Field>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Field id="to-from" label={single ? "Day" : "First day"}><Input id="to-from" type="date" value={from} min={own ? s.today : undefined} onChange={(e) => { setFrom(e.target.value); if (to && e.target.value > to) setTo(e.target.value); }} className="h-12" data-testid="to-from" /></Field>
+            <Field id="to-to" label="Last day (if longer)"><Input id="to-to" type="date" value={to} min={from || (own ? s.today : undefined)} onChange={(e) => { setTo(e.target.value); if (e.target.value && e.target.value !== from) { if (fromPart === "am") setFromPart("full"); if (toPart === "pm") setToPart("full"); } }} className="h-12" data-testid="to-to" /></Field>
+          </div>
+          {single ? (
+            <Field id="to-part" label="Part of the day"><Select id="to-part" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12" data-testid="to-part"><option value="full">Whole day</option><option value="am">Morning</option><option value="pm">Afternoon</option></Select></Field>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <Field id="to-fpart" label="First day"><Select id="to-fpart" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12" data-testid="to-fpart"><option value="full">Whole day</option><option value="pm">Afternoon only</option></Select></Field>
+              <Field id="to-tpart" label="Last day"><Select id="to-tpart" value={toPart} onChange={(e) => setToPart(e.target.value as DayPart)} className="h-12" data-testid="to-tpart"><option value="full">Whole day</option><option value="am">Morning only</option></Select></Field>
+            </div>
+          )}
+          <Field id="to-note" label="Note (optional)"><Input id="to-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="to-note" /></Field>
+          {ready && (
+            <div className="rounded-xl bg-muted p-3 text-sm" data-testid="to-preview" aria-live="polite">
+              <b className="block text-[15px]" data-testid="to-days">{fmtDays(days)} {days === 1 ? "day" : "days"} will come off</b>
+              <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                {lines.filter((l) => l.halves === 0 || l.part !== "full").map((l) => <li key={l.date}>{rangeText(l.date, l.part, l.date, l.part)}{l.halves === 0 ? `: not counted (${WHY[l.why]})` : l.halves === 1 ? ": half a day" : ""}</li>)}
+              </ul>
+              {left != null && days > left && <p className="mt-1 text-xs font-semibold text-red-700 dark:text-red-300">That is more than the {fmtDays(left)} days available.</p>}
+            </div>
+          )}
+          <Button type="submit" className="h-11 w-full" disabled={busy || !ready} data-testid="to-send">{own || !staff ? "Send request" : "Save for them"}</Button>
+        </Panel>
+      </form>
+      <section className="rounded-2xl border bg-card px-4" data-testid="leave-my-requests">
+        <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">Your requests</b></div>
+        {mine.length === 0 ? <p className="py-4 text-sm text-muted-foreground" data-testid="to-empty">Nothing yet. Pick the days above to ask for time off.</p> : (
+          <ul className="divide-y">
+            {mine.map((r) => (
+              <li key={r.id} className="flex min-h-14 flex-wrap items-center gap-2 py-2 text-sm" data-testid="to-row">
+                <span className="min-w-0 flex-1">
+                  <span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}</span>
+                  <span className="block text-xs text-muted-foreground">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}{r.decision_note ? ` · ${r.decision_note}` : ""}</span>
+                </span>
+                <Chip tone={TONE[r.status]}>{STATUS_WORD[r.status]}</Chip>
+                {(r.status === "pending" || (r.status === "approved" && r.from_date >= s.today)) && (
+                  <button type="button" className={cn("min-h-11 px-2 text-sm font-semibold text-primary")} disabled={busy} onClick={() => void cancel(r)} aria-label={`Cancel ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}`} data-testid="to-cancel">Cancel</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

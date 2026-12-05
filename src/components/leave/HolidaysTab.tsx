@@ -19,7 +19,7 @@ const REASON: Record<string, string> = {
 const PART_LABEL = { full: "Whole day", am: "Morning", pm: "Afternoon" } as const;
 
 /** Holidays (never taken off anyone's days) and company closed days (taken off everyone once). Everyone reads them; the owner and HR change them. */
-export function CalendarTab({ s }: { s: OrgState }) {
+export function HolidaysTab({ s }: { s: OrgState }) {
   const staff = can(s.me!, "manage_calendar");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
