@@ -35,6 +35,9 @@ import { TypeActions } from "@/components/receipt-types/TypeActions";
 import { PaidTag, StoreTile } from "@/components/personal/PaidIcon";
 import type { Filter, PaidWith } from "@/lib/paid-with";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
+import { ALL_CURRENCIES, convertToLocal, type Converted } from "@/lib/personal/all-currencies";
+import { BASE_CURRENCY } from "@/lib/personal/dashboard";
+import { useCurrencies } from "@/lib/use-currencies";
 
 type Receipt = ReceiptLite & { store: string; prices_only?: boolean | null; paid_with?: PaidWith | null };
 
@@ -64,6 +67,7 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
   const { data, loading, error, savedAt, userId, reload } = useCachedQuery<Overview>((uid) => overviewKey(uid), (sb) => fetchOverview(sb, today), []);
   const { items: pending } = useOutbox(userId);
   const confirm = useConfirm();
+  const rateTable = useCurrencies();
   const [removeError, setRemoveError] = useState<string | null>(null);
   /** Swipe, Delete: asks first, then deletes like the receipt page does (and waits for a connection when there is none) */
   const removeReceipt = async (rid: string) => {
@@ -91,7 +95,7 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
   );
   const inArea = useMemo(() => new Set(allReceipts.map((r) => r.id)), [allReceipts]);
   // Receipts kept only for their prices are listed, but never counted in the totals, categories or top items
-  const receipts = useMemo(() => allReceipts.filter(isSpending), [allReceipts]);
+  const currencyRates = useMemo(() => Object.fromEntries(rateTable.filter((c) => c.usd_rate && c.usd_rate > 0).map((c) => [c.code.toUpperCase(), Number(c.usd_rate)])), [rateTable]);
   // The overview brings the lines of this month and the one before; an older month loads its lines when it is opened
   const [older, setOlder] = useState<Record<string, ItemLite[]>>({});
   const [olderFailed, setOlderFailed] = useState<string | null>(null);
@@ -104,17 +108,18 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
       .catch(() => { if (live) setOlderFailed(month); });
     return () => { live = false; };
   }, [itemsReady, userId, month]);
-  const items = useMemo(() => overviewItemsWithWaiting([...(data?.items ?? []), ...Object.values(older).flat()], pending).filter((x) => inArea.has(x.receipt_id)), [data, older, pending, inArea]);
-  const withItems = useMemo(() => new Set(items.map((x) => x.receipt_id)), [items]);
+  const rawItems = useMemo(() => overviewItemsWithWaiting([...(data?.items ?? []), ...Object.values(older).flat()], pending).filter((x) => inArea.has(x.receipt_id)), [data, older, pending, inArea]);
+  const withItems = useMemo(() => new Set(rawItems.map((x) => x.receipt_id)), [rawItems]);
   const waitingReceipts = useMemo(() => waitingRowIds(pending, "grocery_receipts"), [pending]);
   // A receipt that has not reached the server has no page of its own yet
   const unsent = useMemo(() => new Set(pending.filter((i) => isRowSave(i) && i.table === "grocery_receipts" && i.isNew).map((i) => i.id)), [pending]);
   // Start on the month of the latest receipt, and on the most used currency
+  const spendingRaw = useMemo(() => allReceipts.filter(isSpending), [allReceipts]);
   const mostUsed = useMemo(() => {
     const counts = new Map<string, number>();
-    receipts.forEach((x) => counts.set(x.currency, (counts.get(x.currency) || 0) + 1));
+    spendingRaw.forEach((x) => counts.set(x.currency, (counts.get(x.currency) || 0) + 1));
     return [...counts.entries()].sort((p, q) => q[1] - p[1])[0]?.[0] ?? null;
-  }, [receipts]);
+  }, [spendingRaw]);
   const currency = picked ?? mostUsed;
   const setCurrency = setPicked;
   useEffect(() => {
@@ -125,17 +130,27 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
 
   const currencies = useMemo(() => [...new Set(allReceipts.map((r) => r.currency))], [allReceipts]);
   const cur = currency || "USD";
-  const totals = useMemo(() => monthlyTotals(receipts, cur), [receipts, cur]);
+  // "All" adds every receipt up in the local currency; one currency shows its own receipts as they were paid
+  const everything = cur === ALL_CURRENCIES;
+  const calc = cur === ALL_CURRENCIES ? BASE_CURRENCY : cur;
+  const local = useMemo(() => convertToLocal(allReceipts, rawItems, currencyRates), [allReceipts, rawItems, currencyRates]);
+  const scope = everything ? local.receipts : allReceipts;
+  // Receipts kept only for their prices are listed, but never counted in the totals, categories or top items
+  const receipts = useMemo(() => scope.filter(isSpending), [scope]);
+  const items = everything ? local.items : rawItems;
+  const totals = useMemo(() => monthlyTotals(receipts, calc), [receipts, calc]);
   const thisMonth = totals.find((t) => t.month === month);
   const prevMonth = totals.find((t) => t.month === shift(month, -1));
   const change = thisMonth && prevMonth ? percentChange(thisMonth.total, prevMonth.total) : null;
 
-  const cats = useMemo(() => categoryTotals(receipts, items, month, cur), [receipts, items, month, cur]);
+  const cats = useMemo(() => categoryTotals(receipts, items, month, calc), [receipts, items, month, calc]);
   const itemised = cats.reduce((s, c) => s + c.total, 0);
   const unitemised = thisMonth ? Math.round((thisMonth.total - itemised) * 100) / 100 : 0;
   const catRows = [...cats.map((c) => ({ label: c.category, value: c.total })), ...(itemsReady && unitemised > 0.01 ? [{ label: "Tax / not itemised", value: unitemised }] : [])];
-  const top = useMemo(() => topItems(receipts, items, month, cur), [receipts, items, month, cur]);
-  const monthReceipts = allReceipts.filter((r) => r.currency === cur && monthOf(r.purchase_date) === month);
+  const top = useMemo(() => topItems(receipts, items, month, calc), [receipts, items, month, calc]);
+  const monthReceipts = scope.filter((r) => (everything || r.currency === cur) && monthOf(r.purchase_date) === month);
+  /** What a receipt was paid in: its own currency, even when the page adds everything up in the local one */
+  const paidIn = (r: Receipt) => (everything ? (r as Converted<Receipt>).original : { total: r.total, currency: r.currency });
   const [paidFilter, setPaidFilter] = useState<Filter>(NO_FILTER);
   const shownReceipts = applyPaidFilter(monthReceipts, paidFilter);
   const trend = totals.slice(-6).map((t) => ({ label: monthLabel(t.month).split(" ")[0], value: t.total }));
@@ -201,9 +216,10 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
               <span className="min-w-[10rem] text-center text-sm font-semibold">{monthLabel(month)}</span>
               <Button variant="outline" size="icon" onClick={() => setMonth(shift(month, 1))} disabled={month >= monthOf(todayISO())} aria-label="Next month"><ChevronRight className="h-4 w-4" /></Button>
             </div>
-            {currencies.length > 1 && (
-              <Select className="w-auto min-w-fit px-2" value={cur} onChange={(e) => setCurrency(e.target.value)} aria-label="Currency">
-                {currencies.map((c) => <option key={c}>{c}</option>)}
+            {(currencies.length > 1 || currencies.some((c) => c !== BASE_CURRENCY)) && (
+              <Select className="w-auto min-w-fit px-2" value={cur} onChange={(e) => setCurrency(e.target.value)} aria-label="Currency" data-testid="currency-pick">
+                <option value={ALL_CURRENCIES}>All ({BASE_CURRENCY})</option>
+                {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
               </Select>
             )}
           </div>
@@ -211,10 +227,11 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
           <Card data-testid="month-summary">
             <CardContent className="p-5">
               <p className="text-sm text-muted-foreground">Spent this month</p>
-              <p className="mt-1 text-3xl font-bold md:text-4xl"><Money amount={thisMonth?.total || 0} currency={cur} /></p>
+              <p className="mt-1 text-3xl font-bold md:text-4xl"><Money amount={thisMonth?.total || 0} currency={calc} /></p>
+              {everything && <p className="mt-1 text-xs text-muted-foreground" data-testid="all-note">Every receipt this month, converted to {BASE_CURRENCY}{local.skipped > 0 ? `. ${local.skipped} receipt${local.skipped !== 1 ? "s" : ""} in a currency with no rate ${local.skipped !== 1 ? "are" : "is"} left out` : ""}.</p>}
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                 <span className="rounded-full bg-muted px-2.5 py-1 font-semibold text-muted-foreground">{thisMonth?.count || 0} receipt{(thisMonth?.count || 0) !== 1 ? "s" : ""}</span>
-                {thisMonth && <span className="rounded-full bg-muted px-2.5 py-1 font-semibold text-muted-foreground">Average <Money amount={thisMonth.total / thisMonth.count} currency={cur} /> {shopping ? "per receipt" : "per shop"}</span>}
+                {thisMonth && <span className="rounded-full bg-muted px-2.5 py-1 font-semibold text-muted-foreground">Average <Money amount={thisMonth.total / thisMonth.count} currency={calc} /> {shopping ? "per receipt" : "per shop"}</span>}
                 {change != null && <span className={`rounded-full border px-2.5 py-1 font-bold ${change > 0 ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300" : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"}`}>{change > 0 ? `${change}% more` : change < 0 ? `${Math.abs(change)}% less` : "Same"} than last month</span>}
                 {change == null && <span className="text-muted-foreground">No data last month</span>}
               </div>
@@ -222,17 +239,17 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
           </Card>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1">
-            <Card><CardHeader><CardTitle className="text-base">{shopping ? "By category" : "Spending by category"}</CardTitle></CardHeader><CardContent>{itemsReady ? <Bars rows={catRows} currency={cur} /> : <p className="text-sm text-muted-foreground" data-testid="items-loading" role="status">{olderFailed === month ? "This month's lines are not saved on this phone. Connect to see them." : "Loading this month's lines…"}</p>}</CardContent></Card>
-            <Card><CardHeader><CardTitle className="text-base">Last months</CardTitle></CardHeader><CardContent><Bars rows={trend} currency={cur} /></CardContent></Card>
+            <Card><CardHeader><CardTitle className="text-base">{shopping ? "By category" : "Spending by category"}</CardTitle></CardHeader><CardContent>{itemsReady ? <Bars rows={catRows} currency={calc} /> : <p className="text-sm text-muted-foreground" data-testid="items-loading" role="status">{olderFailed === month ? "This month's lines are not saved on this phone. Connect to see them." : "Loading this month's lines…"}</p>}</CardContent></Card>
+            <Card><CardHeader><CardTitle className="text-base">Last months</CardTitle></CardHeader><CardContent><Bars rows={trend} currency={calc} /></CardContent></Card>
           </div>
 
           {itemsReady && top.length > 0 && (
-            <Card><CardHeader><CardTitle className="text-base">Where the money went (top items)</CardTitle></CardHeader><CardContent><Bars rows={top.map((t) => ({ label: `${t.name} (${t.count}x)`, value: t.total }))} currency={cur} /></CardContent></Card>
+            <Card><CardHeader><CardTitle className="text-base">Where the money went (top items)</CardTitle></CardHeader><CardContent><Bars rows={top.map((t) => ({ label: `${t.name} (${t.count}x)`, value: t.total }))} currency={calc} /></CardContent></Card>
           )}
 
           </div>
           <div className="min-w-0 space-y-6">
-          <CardsThisMonth receipts={monthReceipts} month={month} currency={cur} label={typed ? rtype?.name ?? "Receipts" : shopping ? "Shopping" : "Groceries"} withSubs={shopping} />
+          <CardsThisMonth receipts={monthReceipts} month={month} currency={calc} label={typed ? rtype?.name ?? "Receipts" : shopping ? "Shopping" : "Groceries"} withSubs={shopping} />
           <Card>
             <CardHeader><CardTitle className="text-base">Receipts in {monthLabel(month)}</CardTitle></CardHeader>
             <CardContent className="space-y-2">
@@ -242,7 +259,7 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
                 <ReceiptRow key={r.id} id={r.id} base={base} store={r.store} unsent={unsent.has(r.id)} onDelete={removeReceipt}>
                   <StoreTile />
                   <div className="min-w-0 flex-1"><p className="font-medium">{r.store}</p><p className="text-xs text-muted-foreground">{formatDate(r.purchase_date)}{itemsReady && isTotalOnly(r, withItems) && <span className="ml-1.5 inline-flex items-center whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold leading-none text-muted-foreground" data-testid="total-only-tag">Total only</span>}{r.prices_only && <span className="ml-1.5 inline-flex items-center whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold leading-none text-muted-foreground" data-testid="prices-only-tag">Prices only</span>}{waitingReceipts.has(r.id) && <span className="ml-1 inline-flex items-center gap-0.5 text-amber-600"><CloudOff className="inline h-3 w-3" aria-hidden="true" /> Waiting to sync</span>}</p></div>
-                  <div className="flex shrink-0 flex-col items-end pl-3"><p className={`whitespace-nowrap font-semibold ${r.prices_only ? "text-muted-foreground" : ""}`}><Money amount={r.total} currency={cur} /></p><PaidTag paid={r.paid_with} /></div>
+                  <div className="flex shrink-0 flex-col items-end pl-3"><p className={`whitespace-nowrap font-semibold ${r.prices_only ? "text-muted-foreground" : ""}`}><Money amount={paidIn(r).total} currency={paidIn(r).currency} /></p>{everything && paidIn(r).currency !== BASE_CURRENCY && <p className="whitespace-nowrap text-xs text-muted-foreground">≈ <Money amount={r.total} currency={BASE_CURRENCY} /></p>}<PaidTag paid={r.paid_with} /></div>
                 </ReceiptRow>
               ))}
             </CardContent>
