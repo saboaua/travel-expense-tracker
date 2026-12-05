@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -24,8 +25,16 @@ export function Tabs({ options, value, onChange, label, size = "md", fullWidth =
   panelPrefix?: string;
   className?: string;
 }) {
+  // Too many tabs for the width: the track scrolls sideways instead of running off the screen, and the chosen tab is kept in view
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const t = ref.current;
+    const on = t?.querySelector<HTMLElement>('[aria-selected="true"], [aria-pressed="true"], [aria-current="page"]');
+    if (!t || !on || t.scrollWidth <= t.clientWidth) return;
+    t.scrollTo({ left: on.offsetLeft - (t.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [value]);
   const item = cn(
-    "flex flex-1 items-center justify-center gap-2 whitespace-nowrap font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    "flex shrink-0 flex-1 items-center justify-center gap-2 whitespace-nowrap font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
     size === "lg" && "min-h-12 rounded-xl px-6 text-[15px] sm:flex-none",
     size === "md" && "min-h-11 md:min-h-9 rounded-lg px-3.5 text-sm font-medium sm:flex-none",
     size === "sm" && "min-h-11 md:min-h-8 rounded-md px-3 text-xs font-medium sm:flex-none"
@@ -38,11 +47,11 @@ export function Tabs({ options, value, onChange, label, size = "md", fullWidth =
       {o.count !== undefined && <span className="text-xs font-normal opacity-70">{o.count}</span>}
     </>
   );
-  const track = cn("flex rounded-2xl bg-muted p-1", size !== "lg" && "rounded-xl", fullWidth ? "w-full" : "w-full sm:inline-flex sm:w-auto", size === "sm" && "w-auto p-0.5", className);
+  const track = cn("relative flex max-w-full overflow-x-auto overscroll-x-contain rounded-2xl bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", size !== "lg" && "rounded-xl", fullWidth ? "w-full" : "w-full sm:inline-flex sm:w-auto", size === "sm" && "w-auto p-0.5", className);
 
   if (semantics === "nav") {
     return (
-      <nav aria-label={label} className={track}>
+      <nav ref={ref as React.RefObject<HTMLElement>} aria-label={label} className={track}>
         {options.map((o) => {
           const on = o.id === value;
           return <Link key={o.id} href={o.href ?? "#"} aria-current={on ? "page" : undefined} className={cn(item, tone(on))}>{inner(o, on)}</Link>;
@@ -51,7 +60,7 @@ export function Tabs({ options, value, onChange, label, size = "md", fullWidth =
     );
   }
   return (
-    <div role={semantics === "tabs" ? "tablist" : "group"} aria-label={label} className={track}>
+    <div ref={ref as React.RefObject<HTMLDivElement>} role={semantics === "tabs" ? "tablist" : "group"} aria-label={label} className={track}>
       {options.map((o) => {
         const on = o.id === value;
         return (
