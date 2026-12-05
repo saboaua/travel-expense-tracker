@@ -29,6 +29,7 @@ const NOT_EXPORTED = new Set([
   "plan_payments", // payments for Pro, kept for the books
   "ai_scan_usage", // monthly AI scan counter, resets by itself
   "bill_email_held", // bills waiting for Pro, added when Pro comes on
+  "leave_owner_plans", // the Business Pro plan you paid for, not data you entered
   "user_plans", // the plan an admin switched on for you, not data you entered
   "telegram_ask_usage", // a daily question counter, resets by itself and holds no questions
   "receipt_uploads", // receipts waiting for review: temporary, photos are deleted within days and only prices already shared remain

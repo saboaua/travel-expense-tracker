@@ -6,12 +6,12 @@ export type PayMethod = "aruba_bank" | "cmb" | "cash" | "other" | "bitcoin";
 export type PayStatus = "pending" | "confirmed" | "rejected" | "expired";
 export type BankAccount = { bank: string; name: string; number: string; currency: string };
 export type PaymentSettings = { currency: string; monthly_price: number; yearly_price: number; accounts: BankAccount[]; instructions: string; btc_enabled: boolean; btc_quote_minutes: number; btc_confirmations: number };
-export type PlanPayment = { id: string; user_id: string; period: PayPeriod; amount: number; currency: string; method: PayMethod; reference: string; note: string | null; status: PayStatus; paid_on: string | null; created_at: string; btc_address?: string | null; btc_amount?: number | null; btc_rate_usd?: number | null; expires_at?: string | null; txid?: string | null; claimed_at?: string | null };
+export type PlanPayment = { id: string; user_id: string; period: PayPeriod; amount: number; currency: string; method: PayMethod; reference: string; note: string | null; status: PayStatus; paid_on: string | null; created_at: string; btc_address?: string | null; btc_amount?: number | null; btc_rate_usd?: number | null; expires_at?: string | null; txid?: string | null; claimed_at?: string | null; kind?: "pro" | "business"; business_plan_id?: string | null };
 
 export const PAYMENT_BASE_SETTINGS_COLS = "currency, monthly_price, yearly_price, accounts, instructions";
 export const PAYMENT_SETTINGS_COLS = PAYMENT_BASE_SETTINGS_COLS + ", btc_enabled, btc_quote_minutes, btc_confirmations";
 export const PAYMENT_BASE_COLS = "id, user_id, period, amount, currency, method, reference, note, status, paid_on, created_at";
-export const PAYMENT_COLS = PAYMENT_BASE_COLS + ", btc_address, btc_amount, btc_rate_usd, expires_at, txid, claimed_at";
+export const PAYMENT_COLS = PAYMENT_BASE_COLS + ", btc_address, btc_amount, btc_rate_usd, expires_at, txid, claimed_at, kind, business_plan_id";
 export const METHOD_LABEL: Record<PayMethod, string> = { aruba_bank: "Aruba Bank", cmb: "CMB", cash: "Cash", other: "Other", bitcoin: "Bitcoin" };
 export const isMethod = (v: unknown): v is PayMethod => v === "aruba_bank" || v === "cmb" || v === "cash" || v === "other" || v === "bitcoin";
 export const isPayPeriod = (v: unknown): v is PayPeriod => v === "monthly" || v === "yearly";

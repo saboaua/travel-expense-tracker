@@ -2,23 +2,28 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Briefcase, ChevronRight } from "lucide-react";
+import { Briefcase, ChevronRight, Crown, Plus } from "lucide-react";
+import { AccordionSection } from "@/components/ui/accordion";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { Back, Title } from "@/components/personal/FixedCosts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Msg, Panel, RoleBadge } from "@/components/leave/parts";
+import { Chip, Field, Msg, RoleBadge } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { COUNTRIES } from "@/lib/holidays/countries";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
-import { useMyOrgs } from "@/lib/leave/use-leave";
+import { useMyBusinessPlan, useMyOrgs } from "@/lib/leave/use-leave";
+import { canStartBusiness } from "@/lib/leave/business-plans";
+import { formatDate } from "@/lib/utils";
 import { fmtDays } from "@/lib/leave/days";
 
 /** The businesses you belong to for vacation and sick leave, and a way to start your own. */
 export function LeaveHome() {
   const { loading, setup, orgs, reload } = useMyOrgs();
+  const mine = useMyBusinessPlan();
+  const canStart = canStartBusiness({ cap: mine.plan.cap, owned: Math.max(mine.plan.owned, orgs.filter((o) => o.org.owner_id === o.me.user_id).length) });
   const [name, setName] = useState("");
   const [country, setCountry] = useState("AW");
   const [onSchedule, setOnSchedule] = useState(true);
@@ -34,16 +39,27 @@ export function LeaveHome() {
     setBusy(false);
     if (r.error) return setError(leaveMessage(leaveCode(r.error.message)));
     setName("");
-    await reload();
+    await Promise.all([reload(), mine.reload()]);
   }
 
   return (
-    <div className={`${PAGE_WIDTH.formColumn} space-y-3 p-4 pb-28 md:p-8`}>
+    <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
       <Back href="/business" text="Business" />
       <Title title="Vacation & sick leave" sub="Who is away, who approves, and how many days are left" />
       {setup && <Msg error={leaveMessage("setup")} testId="leave-setup" />}
       {loading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : !setup && (
         <>
+          {!mine.loading && (mine.plan.running || mine.plan.locked.length > 0) && (
+            <div className="flex items-center gap-3 rounded-2xl border bg-card p-4" data-testid="leave-plan">
+              <Crown className="h-6 w-6 shrink-0 text-amber-600" aria-hidden="true" />
+              <div className="min-w-0 flex-1 text-sm">
+                {mine.plan.running
+                  ? <><b className="block">Business Pro: {mine.plan.plan_name}</b><span className="text-muted-foreground">{mine.plan.owned} of {mine.plan.cap} businesses{mine.plan.ends_on ? `, until ${formatDate(mine.plan.ends_on)}` : ""}</span></>
+                  : <><b className="block">Your Business Pro plan ended</b><span className="text-muted-foreground">{mine.plan.locked.length} business{mine.plan.locked.length === 1 ? " is" : "es are"} read only until you renew.</span></>}
+              </div>
+              <Link href="/business/leave/plans" className="inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold hover:border-primary/50" data-testid="leave-plan-link">{mine.plan.running ? "Manage" : "Renew"}</Link>
+            </div>
+          )}
           {orgs.length === 0 ? (
             <EmptyState icon={Briefcase} tone="projects" title="No business yet" testId="leave-empty">Start one below, or sign in with the email address you were invited on.</EmptyState>
           ) : (
@@ -51,22 +67,29 @@ export function LeaveHome() {
               {orgs.map(({ org, me, left }) => (
                 <li key={org.id}>
                   <Link href={`/business/leave/${org.id}`} className="flex min-h-16 items-center gap-3 rounded-2xl border bg-card p-4 transition-colors hover:border-primary/50" data-testid="leave-org-link">
-                    <span className="min-w-0 flex-1"><b className="block truncate text-[15px]">{org.name}</b><span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground"><RoleBadge role={me.role} />{left != null && <span>{fmtDays(left)} days left</span>}</span></span>
+                    <span className="min-w-0 flex-1"><b className="block truncate text-[15px]">{org.name}</b><span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground"><RoleBadge role={me.role} />{mine.plan.locked.includes(org.id) && <Chip tone="warn">Read only</Chip>}{left != null && <span>{fmtDays(left)} days left</span>}</span></span>
                     <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-          <form onSubmit={create} className="contents">
-            <Panel title="Start a business" hint="You become its owner. Then add your people by email." testId="leave-create">
+          <AccordionSection id="start" title="Start a business" icon={<Plus />} tone="projects" summary={canStart ? "You become its owner. Then add your people by email." : "The free plan has one business. A Business Pro plan adds more."} defaultOpen={orgs.length === 0 && canStart}>
+            {canStart ? (
+            <form onSubmit={create} className="space-y-3" data-testid="leave-create">
               <Msg error={error} />
               <Field id="leave-name" label="Business name"><Input id="leave-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="h-12" data-testid="leave-name" /></Field>
               <Field id="leave-country" label="Country for national holidays"><Select id="leave-country" value={country} onChange={(e) => setCountry(e.target.value)} className="h-12">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</Select></Field>
               <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={onSchedule} onChange={(e) => setOnSchedule(e.target.checked)} className="h-5 w-5" data-testid="leave-me-on" /> Include me on the vacation schedule</label>
               <Button type="submit" className="h-11 w-full" disabled={busy} data-testid="leave-create-btn">Create business</Button>
-            </Panel>
-          </form>
+            </form>
+            ) : (
+            <div className="space-y-3 text-sm" data-testid="leave-upgrade">
+              <p className="leading-relaxed">The free plan has one business. To start another, get a Business Pro plan. It covers all your businesses, with more people in each.</p>
+              <Link href="/business/leave/plans" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 font-bold text-primary-foreground" data-testid="leave-upgrade-btn"><Crown className="h-4 w-4" aria-hidden="true" />See Business Pro plans</Link>
+            </div>
+            )}
+          </AccordionSection>
         </>
       )}
     </div>

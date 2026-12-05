@@ -17,6 +17,10 @@ type Props = {
   pending: PlanPayment | null;
   confirmations: number;
   onChanged: () => void;
+  /** A Business Pro plan being bought; the amount is then that plan's price. Leave out for personal Pro. */
+  planId?: string;
+  /** What is being bought, for the payment note and the wording. Default "Pro". */
+  product?: string;
 };
 
 async function post(url: string, body: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
@@ -28,7 +32,7 @@ async function post(url: string, body: Record<string, unknown>): Promise<{ ok: b
 }
 
 /** The Bitcoin tab on the Get Pro page: ask for an amount, pay it, say you paid, wait. */
-export function BitcoinPay({ period, pending, confirmations, onChanged }: Props) {
+export function BitcoinPay({ period, pending, confirmations, onChanged, planId, product = "Pro" }: Props) {
   const { appName } = useBrand();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +53,7 @@ export function BitcoinPay({ period, pending, confirmations, onChanged }: Props)
     return () => clearInterval(t);
   }, [quoting]);
 
-  const uri = live?.btc_address && live.btc_amount != null ? bip21(live.btc_address, Number(live.btc_amount), `${appName} Pro`) : "";
+  const uri = live?.btc_address && live.btc_amount != null ? bip21(live.btc_address, Number(live.btc_amount), `${appName} ${product}`) : "";
   useEffect(() => {
     let off = false;
     if (!uri || !quoting) { setQr(""); return; }
@@ -67,7 +71,7 @@ export function BitcoinPay({ period, pending, confirmations, onChanged }: Props)
   const copy = async (what: "address" | "amount", text: string) => {
     try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(null), 2000); } catch { /* the text is on screen to copy by hand */ }
   };
-  const confirmText = confirmations > 0 ? `We turn Pro on after the network shows ${confirmations} confirmation${confirmations === 1 ? "" : "s"}, usually within an hour.` : "We turn Pro on as soon as the network shows your payment.";
+  const confirmText = confirmations > 0 ? `We turn ${product} on after the network shows ${confirmations} confirmation${confirmations === 1 ? "" : "s"}, usually within an hour.` : `We turn ${product} on as soon as the network shows your payment.`;
 
   if (waiting && live) {
     return (
@@ -93,7 +97,7 @@ export function BitcoinPay({ period, pending, confirmations, onChanged }: Props)
           <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-200"><Clock className="h-5 w-5" aria-hidden="true" /></span>
             <div><p className="font-semibold">The Bitcoin price changed</p><p className="text-sm text-muted-foreground">The amount was only valid for a short time. Get a new amount to pay.</p></div></div>
           {error && <Alert>{error}</Alert>}
-          <Button className="min-h-[48px] w-full" onClick={() => run("/api/pro/bitcoin", { period: live.period })} disabled={busy} data-testid="btc-renew"><RotateCcw className="h-4 w-4" aria-hidden="true" />Get a new amount</Button>
+          <Button className="min-h-[48px] w-full" onClick={() => run("/api/pro/bitcoin", { period: live.period, planId })} disabled={busy} data-testid="btc-renew"><RotateCcw className="h-4 w-4" aria-hidden="true" />Get a new amount</Button>
         </CardContent></Card>
         <Card><CardContent className="space-y-2 py-4 text-sm">
           <p className="font-semibold">Already sent it?</p>
@@ -143,7 +147,7 @@ export function BitcoinPay({ period, pending, confirmations, onChanged }: Props)
         <p className="text-muted-foreground">We work out the exact amount for the plan you chose and keep it for a short time, so the price cannot move while you pay. You get an address and a QR code.</p>
       </CardContent></Card>
       {error && <Alert>{error}</Alert>}
-      <Button className="min-h-[52px] w-full text-[15px]" onClick={() => run("/api/pro/bitcoin", { period })} disabled={busy} data-testid="btc-get"><Bitcoin className="h-5 w-5" aria-hidden="true" />Show the Bitcoin amount</Button>
+      <Button className="min-h-[52px] w-full text-[15px]" onClick={() => run("/api/pro/bitcoin", { period, planId })} disabled={busy} data-testid="btc-get"><Bitcoin className="h-5 w-5" aria-hidden="true" />Show the Bitcoin amount</Button>
     </div>
   );
 }

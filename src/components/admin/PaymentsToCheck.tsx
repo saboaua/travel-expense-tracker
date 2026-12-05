@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Money } from "@/components/ui/money";
 import { explorerAddress, explorerTx, formatBtc } from "@/lib/bitcoin";
 
-type Pending = { id: string; name: string; period: "monthly" | "yearly"; amount: number; currency: string; reference: string; created_at: string; method?: string; btc_address?: string | null; btc_amount?: number | null; btc_rate_usd?: number | null; txid?: string | null };
+type Pending = { id: string; name: string; product?: string; kind?: string; period: "monthly" | "yearly"; amount: number; currency: string; reference: string; created_at: string; method?: string; btc_address?: string | null; btc_amount?: number | null; btc_rate_usd?: number | null; txid?: string | null };
 
 /** Payments people say they made, waiting for the admin to confirm or reject. Confirming switches Pro on. */
 export function PaymentsToCheck() {
@@ -25,7 +25,7 @@ export function PaymentsToCheck() {
     const res = await fetch("/api/admin/payments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action }) });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) return setError(json.error || "Could not save.");
-    setNotice(action === "confirm" ? "Payment confirmed. Pro is on." : "Payment rejected.");
+    setNotice(action === "confirm" ? (pending.find((x) => x.id === id)?.kind === "business" ? "Payment confirmed. Business Pro is on." : "Payment confirmed. Pro is on.") : "Payment rejected.");
     load();
   };
   return (
@@ -38,7 +38,7 @@ export function PaymentsToCheck() {
           <Card><CardContent className="divide-y p-0">
             {pending.map((p) => (
               <div key={p.id} className="space-y-3 p-4" data-testid="pay-request">
-                <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{p.name}</p><p className="text-sm text-muted-foreground">{p.method === "bitcoin" ? "Bitcoin · " : ""}{p.period === "yearly" ? "Yearly" : "Monthly"} · {p.reference}</p></div><Money amount={Number(p.amount)} currency={p.currency} className="text-base" /></div>
+                <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{p.name}</p><p className="text-sm text-muted-foreground">{p.kind === "business" ? `${p.product} · ` : ""}{p.method === "bitcoin" ? "Bitcoin · " : ""}{p.period === "yearly" ? "Yearly" : "Monthly"} · {p.reference}</p></div><Money amount={Number(p.amount)} currency={p.currency} className="text-base" /></div>
                 {p.method === "bitcoin" && p.btc_address && (
                   <dl className="space-y-1 rounded-xl bg-muted p-3 text-sm" data-testid="pay-btc">
                     <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Amount</dt><dd className="font-bold" data-testid="pay-btc-amount">{formatBtc(Number(p.btc_amount))} BTC{p.btc_rate_usd ? <span className="font-normal text-muted-foreground"> at USD {Number(p.btc_rate_usd).toLocaleString("en-US", { maximumFractionDigits: 0 })}</span> : null}</dd></div>

@@ -49,7 +49,7 @@ export default function GetProPage() {
       if (cfg.error || !cfg.data) return setState("setup");
       const s = cfg.data as unknown as PaymentSettings;
       setSettings({ ...s, monthly_price: Number(s.monthly_price), yearly_price: Number(s.yearly_price), accounts: Array.isArray(s.accounts) ? s.accounts : [] });
-      const rows = ((pays.data ?? []) as unknown as PlanPayment[]);
+      const rows = ((pays.data ?? []) as unknown as PlanPayment[]).filter((r) => r.kind !== "business");
       setPending(rows.find((r) => r.status === "pending") ?? null);
       setRejected(rows[0]?.status === "rejected");
       try { const r = await fetch("/api/pro/bitcoin"); const j = r.ok ? await r.json() : null; setBtc({ available: !!j?.available, confirmations: Number(j?.confirmations) || 0 }); } catch { setBtc({ available: false, confirmations: 0 }); }

@@ -6,6 +6,7 @@ import { leaveCode } from "@/lib/leave/errors";
 import { balanceOf, type LedgerLine } from "@/lib/leave/allowance";
 import type { Role } from "@/lib/leave/permissions";
 import { FREE_PLACES, placesLimit, placesUsed, resolveFeatures, type FeatureKey, type PlanRow } from "@/lib/leave/plan";
+import { NO_PLAN, type MyBusinessPlan } from "@/lib/leave/business-plans";
 import { todayISO } from "@/lib/utils";
 
 export type OrgRow = { id: string; owner_id: string; name: string; country: string; timezone: string; approval_mode: "approvers" | "self" | "mixed"; default_days: number; carry_limit: number | null; notify_push: boolean; notify_email: boolean };
@@ -135,4 +136,19 @@ export function useLeaveOrg(orgId: string): OrgState {
   }, [orgId, today]);
   useEffect(() => { void reload(); }, [reload]);
   return { ...s, reload };
+}
+
+/** What the signed-in owner has bought: how many businesses they may own, and which are read only because a plan ended. Without the migration this is the free plan. */
+export function useMyBusinessPlan() {
+  const [state, setState] = useState<{ loading: boolean; plan: MyBusinessPlan }>({ loading: true, plan: NO_PLAN });
+  const reload = useCallback(async () => {
+    try {
+      const { data, error } = await createClient().rpc("leave_my_plan");
+      if (error || !data) return setState({ loading: false, plan: NO_PLAN });
+      const j = data as Partial<MyBusinessPlan>;
+      setState({ loading: false, plan: { ...NO_PLAN, ...j, locked: Array.isArray(j.locked) ? j.locked : [] } });
+    } catch { setState({ loading: false, plan: NO_PLAN }); }
+  }, []);
+  useEffect(() => { reload(); }, [reload]);
+  return { ...state, reload };
 }

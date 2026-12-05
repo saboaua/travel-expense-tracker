@@ -12,11 +12,14 @@ import { TeamCalendar } from "@/components/leave/TeamCalendar";
 import { TimeOffTab } from "@/components/leave/TimeOffTab";
 import { leaveMessage } from "@/lib/leave/errors";
 import { ROLE_LABEL, can } from "@/lib/leave/permissions";
-import { useLeaveOrg } from "@/lib/leave/use-leave";
+import { useLeaveOrg, useMyBusinessPlan } from "@/lib/leave/use-leave";
+import Link from "next/link";
 
 /** One business: your days, the people, holidays and closed days, who is told, settings. The owner and HR see everything; others see their own part. */
 export function LeaveOrgPage({ id }: { id: string }) {
   const s = useLeaveOrg(id);
+  const plan = useMyBusinessPlan();
+  const locked = plan.plan.locked.includes(id);
   const [tab, setTab] = useState("overview");
   const staff = !!s.me && can(s.me, "manage_people");
   const asks = !!s.me && can(s.me, "request") && s.me.on_schedule;
@@ -38,6 +41,13 @@ export function LeaveOrgPage({ id }: { id: string }) {
       ) : (
         <>
           <Title title={s.org.name} sub={`${ROLE_LABEL[s.me.role]}${staff ? ` · ${s.used} of ${s.limit} places used` : ""}`} />
+          {locked && (
+            <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-50" data-testid="leave-locked">
+              <p className="font-semibold">This business is read only</p>
+              <p>{leaveMessage("plan_ended")} Your first business keeps working on the free plan.</p>
+              <Link href="/business/leave/plans" className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-bold text-primary-foreground" data-testid="leave-locked-renew">Renew Business Pro</Link>
+            </div>
+          )}
           <Tabs options={options} value={active} onChange={setTab} label="Business sections" fullWidth />
           <div role="tabpanel" aria-label={options.find((o) => o.id === active)?.label as string}>
             {active === "overview" && <OverviewTab s={s} go={setTab} />}

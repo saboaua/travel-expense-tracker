@@ -5,6 +5,7 @@ import { logAudit } from "@/lib/audit";
 import { isMissingColumn } from "@/lib/columns";
 import { PAYMENT_BASE_COLS, PAYMENT_COLS, renewedEndsOn, type PlanPayment } from "@/lib/payments";
 import { todayISO } from "@/lib/utils";
+import { BUSINESS_PLAN_COLS, type BusinessPlan } from "@/lib/leave/business-plans";
 
 export const dynamic = "force-dynamic";
 const MISSING = "Payments are not set up yet. Run supabase/migration_pro_payments.sql in the Supabase SQL Editor.";
@@ -22,7 +23,10 @@ export async function GET() {
   const { data: people } = ids.length ? await ctx.admin.from("profiles").select("id, email, full_name, first_name, last_name").in("id", ids) : { data: [] };
   const who = new Map((people ?? []).map((p) => [p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" ") || (p.full_name as string) || (p.email as string) || "Unknown"]));
   // A Bitcoin quote nobody has said they paid yet is not for the admin to check; expired quotes are not history either
-  const rows = (data ?? []).filter((p) => p.status !== "expired" && !(p.method === "bitcoin" && p.status === "pending" && !p.claimed_at)).map((p) => ({ ...p, name: who.get(p.user_id as string) ?? "Unknown" }));
+  const planIds = [...new Set((data ?? []).map((p) => p.business_plan_id as string | null | undefined).filter((v): v is string => !!v))];
+  const { data: plans } = planIds.length ? await ctx.admin.from("leave_business_plans").select("id, name").in("id", planIds) : { data: [] };
+  const planName = new Map((plans ?? []).map((p) => [p.id as string, p.name as string]));
+  const rows = (data ?? []).filter((p) => p.status !== "expired" && !(p.method === "bitcoin" && p.status === "pending" && !p.claimed_at)).map((p) => ({ ...p, name: who.get(p.user_id as string) ?? "Unknown", product: p.kind === "business" ? `Business Pro${planName.get(p.business_plan_id as string) ? `: ${planName.get(p.business_plan_id as string)}` : ""}` : "Pro" }));
   return NextResponse.json({ pending: rows.filter((r) => r.status === "pending").reverse(), history: rows.filter((r) => r.status !== "pending").slice(0, 30) });
 }
 
@@ -48,6 +52,21 @@ export async function POST(request: Request) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     await logAudit({ actorId: ctx.me.id, actorEmail: ctx.me.email, action: "payment.rejected", entityType: "user", entityId: pay.user_id, details: { amount: pay.amount, reference: pay.reference, method: pay.method, txid: pay.txid ?? undefined } }).catch(() => {});
     return NextResponse.json({ ok: true });
+  }
+
+  if (pay.kind === "business") {
+    // Business Pro: the owner gets the plan's limits as they are today; paying again before it ends adds time
+    const { data: planRow } = pay.business_plan_id ? await ctx.admin.from("leave_business_plans").select(BUSINESS_PLAN_COLS).eq("id", pay.business_plan_id).maybeSingle() : { data: null };
+    const plan = planRow as unknown as BusinessPlan | null;
+    if (!plan) return NextResponse.json({ error: "That plan was removed. Reject this payment, or add the plan again and ask the person to pay again." }, { status: 409 });
+    const { data: owned } = await ctx.admin.from("leave_owner_plans").select("ends_on").eq("user_id", pay.user_id).maybeSingle();
+    const until = renewedEndsOn(pay.period, today, owned?.ends_on ?? null);
+    const { error: ownErr } = await ctx.admin.from("leave_owner_plans").upsert({ user_id: pay.user_id, plan_id: plan.id, plan_name: plan.name, businesses: plan.businesses, seats: plan.seats, period: pay.period, ends_on: until, source: "paid", updated_at: new Date().toISOString(), updated_by: ctx.me.id }, { onConflict: "user_id" });
+    if (ownErr) return NextResponse.json({ error: ownErr.message }, { status: 500 });
+    const { error: payErr } = await ctx.admin.from("plan_payments").update({ status: "confirmed", paid_on: today, ...decided }).eq("id", id);
+    if (payErr) return NextResponse.json({ error: payErr.message }, { status: 500 });
+    await logAudit({ actorId: ctx.me.id, actorEmail: ctx.me.email, action: "payment.confirmed", entityType: "user", entityId: pay.user_id, details: { product: "business_pro", plan: plan.name, amount: pay.amount, period: pay.period, endsOn: until, reference: pay.reference, method: pay.method } });
+    return NextResponse.json({ ok: true, endsOn: until });
   }
 
   const { data: current } = await ctx.admin.from("user_plans").select("ends_on").eq("user_id", pay.user_id).maybeSingle();
