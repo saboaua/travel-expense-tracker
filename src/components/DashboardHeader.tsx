@@ -39,6 +39,7 @@ export function DashboardHeader({ firstName, initials, avatarUrl, activeCount, s
   const simple = welcome === "simple";
   const [greeting, setGreeting] = useState("Welcome back");
   const [today, setToday] = useState("");
+  const [todayLong, setTodayLong] = useState("");
   const [online, setOnline] = useState(true);
   // Follows the Personal / Business tab below; Personal is the default, like the tabs
   const [view, setView] = useState<"personal" | "business">("personal");
@@ -46,6 +47,7 @@ export function DashboardHeader({ firstName, initials, avatarUrl, activeCount, s
   useEffect(() => {
     setGreeting(greetingFor(new Date().getHours()));
     setToday(new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }));
+    setTodayLong(new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }));
     const sync = () => setOnline(navigator.onLine);
     sync();
     try {
@@ -84,7 +86,10 @@ export function DashboardHeader({ firstName, initials, avatarUrl, activeCount, s
             </span>
             <span className={`absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-card ${online ? "bg-emerald-500" : "bg-slate-400"}`} />
           </Link>
-          {simple ? <div className="min-w-0 flex-1" /> : <div className="min-w-0 flex-1">
+          {simple ? <div className="min-w-0 flex-1" data-testid="simple-greeting">
+            <p className="truncate text-xs text-muted-foreground" suppressHydrationWarning>{todayLong}</p>
+            <h1 className="truncate text-lg font-bold md:text-xl">Hello{name ? `, ${name}` : ""}</h1>
+          </div> : <div className="min-w-0 flex-1">
             <p className="text-xs text-muted-foreground md:hidden" data-testid="greeting-date" suppressHydrationWarning>{today}</p>
             <h1 className="truncate text-xl font-bold md:text-2xl">
               {greeting}
