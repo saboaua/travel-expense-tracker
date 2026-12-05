@@ -3209,6 +3209,7 @@ try {
       await page.waitForURL((u) => u.pathname === "/");
       await page.locator('[data-testid="holiday-card"]:visible').first().waitFor();
       assert((await page.locator('[data-testid="hol-name"]:visible').first().innerText()).length > 3, "the business dashboard shows the next holiday");
+      assert((await page.locator('[data-testid="holiday-card"]:visible').count()) === 1, "the card shows once on the personal dashboard");
       await page.waitForFunction(() => /^\d+$/.test(document.querySelector('[data-testid="hol-days"]')?.textContent || ""));
       assert((await page.locator('[data-testid="hol-next"]:visible').first().locator("li").count()) === 2, "the two holidays after it");
       assert(fake.table("holidays").some((r) => r.user_id === PAT && r.source === "builtin"), "Aruba's list was filled in by itself");
