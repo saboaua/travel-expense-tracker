@@ -36,7 +36,7 @@ export function LeaveOrgPage({ id }: { id: string }) {
   const active = options.some((o) => o.id === tab) ? tab : "overview";
 
   return (
-    <div className={`${PAGE_WIDTH.formColumn} space-y-3 p-4 pb-28 md:p-8`}>
+    <div className={`${PAGE_WIDTH.formColumnSide} space-y-3 p-4 pb-28 md:p-8`}>
       <Back href="/business/leave" text="Vacation & sick leave" />
       {s.loading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : s.setup ? <Msg error={leaveMessage("setup")} testId="leave-setup" /> : s.missing || !s.org || !s.me ? (
         <p className="rounded-2xl border bg-card p-4 text-sm" data-testid="leave-missing">You are not part of this business. If you were invited, sign in with the email address the invite was sent to.</p>
@@ -51,7 +51,7 @@ export function LeaveOrgPage({ id }: { id: string }) {
             </div>
           )}
           <Tabs options={options} value={active} onChange={setTab} label="Business sections" fullWidth />
-          <div role="tabpanel" aria-label={options.find((o) => o.id === active)?.label as string}>
+          <div role="tabpanel" className={active === "calendar" ? "md:!max-w-none" : undefined} data-testid="leave-panel" aria-label={options.find((o) => o.id === active)?.label as string}>
             {active === "overview" && <OverviewTab s={s} go={setTab} />}
             {active === "timeoff" && asks && <TimeOffTab s={s} />}
             {active === "approvals" && answers && <ApprovalsTab s={s} />}

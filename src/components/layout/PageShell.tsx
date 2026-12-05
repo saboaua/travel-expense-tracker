@@ -9,6 +9,8 @@ export const PAGE_WIDTH = {
   form: "mx-auto w-full max-w-4xl",
   /** A form that is one column: the same form width, with the content kept to a readable 672 px at the left edge. */
   formColumn: "mx-auto w-full max-w-4xl [&>*]:max-w-2xl",
+  /** The same 672 px column, with room beside it for a side panel (a calendar and the day picked in it). */
+  formColumnSide: "mx-auto w-full max-w-5xl [&>*]:max-w-2xl",
 } as const;
 
 export type PageSize = "wide" | "form";

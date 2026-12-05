@@ -53,29 +53,29 @@ export function TeamCalendar({ s }: { s: OrgState }) {
   const agenda = useMemo(() => eachDay(s.today, agendaTo).filter((d) => byDay.has(d) || holidays.has(d) || closed.has(d)), [s.today, agendaTo, byDay, holidays, closed]);
 
   return (
-    <div className="space-y-3" data-testid="leave-team-calendar">
-      <Tabs label="Calendar view" value={view} onChange={(v) => setView(v as typeof view)} size="sm" fullWidth options={[{ id: "month", label: "Month" }, { id: "agenda", label: "Agenda" }]} semantics="group" />
-      {team.failed && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" data-testid="tc-failed">The calendar could not load. Run the latest SQL file, then reload.</p>}
+    <div className={cn("space-y-3", view === "month" && "md:grid md:grid-cols-[minmax(0,42rem)_minmax(0,1fr)] md:items-start md:gap-x-4 md:gap-y-3 md:space-y-0")} data-testid="leave-team-calendar">
+      <Tabs className={view === "month" ? "md:col-start-1" : undefined} label="Calendar view" value={view} onChange={(v) => setView(v as typeof view)} size="sm" fullWidth options={[{ id: "month", label: "Month" }, { id: "agenda", label: "Agenda" }]} semantics="group" />
+      {team.failed && <p role="alert" className="md:col-span-2 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" data-testid="tc-failed">The calendar could not load. Run the latest SQL file, then reload.</p>}
       {view === "month" ? (
         <>
-          <div className="rounded-2xl border bg-card p-3">
+          <div className="rounded-2xl border bg-card p-3 md:col-start-1 md:p-4">
             <div className="mb-2 flex items-center justify-between">
               <button type="button" className="flex h-11 w-11 items-center justify-center rounded-lg disabled:opacity-30" disabled={!canBack} onClick={() => step(-1)} aria-label="Previous month" data-testid="tc-prev"><ChevronLeft className="h-5 w-5" /></button>
               <b className="text-[15px]" data-testid="tc-title">{MONTHS[cur.m]} {cur.y}</b>
               <button type="button" className="flex h-11 w-11 items-center justify-center rounded-lg" onClick={() => step(1)} aria-label="Next month" data-testid="tc-next"><ChevronRight className="h-5 w-5" /></button>
             </div>
-            <div className="grid grid-cols-7 gap-px text-center text-xs text-muted-foreground" aria-hidden="true">{WEEK.map((w) => <span key={w} className="py-1">{w}</span>)}</div>
-            <div className="grid grid-cols-7 gap-1" role="grid" aria-label={`${MONTHS[cur.m]} ${cur.y}`}>
+            <div className="grid grid-cols-7 gap-px text-center text-xs text-muted-foreground md:gap-1 md:text-left md:font-medium" aria-hidden="true">{WEEK.map((w) => <span key={w} className="py-1 md:px-2">{w}</span>)}</div>
+            <div className="grid grid-cols-7 gap-1 md:gap-1.5" role="grid" aria-label={`${MONTHS[cur.m]} ${cur.y}`}>
               {cells.map((d, i) => {
-                if (!d) return <span key={`b${i}`} />;
+                if (!d) return <span key={`b${i}`} className="hidden rounded-lg bg-muted/30 md:block" aria-hidden="true" />;
                 const away = byDay.get(d) ?? [];
                 const hol = holidays.get(d), shut = closed.get(d), off = i % 7 >= 5;
                 const day = Number(d.slice(8));
                 return (
                   <button key={d} type="button" role="gridcell" aria-selected={d === picked} onClick={() => setPicked(d)} data-testid="tc-day" data-date={d} data-away={away.length}
                     aria-label={`${longDate(d)}${hol ? `, ${hol}` : ""}${shut ? ", company closed" : ""}${away.length ? `, ${away.length} away` : ""}`}
-                    className={cn("flex min-h-12 flex-col items-center gap-1 rounded-lg p-1 text-sm transition-colors md:min-h-20 md:items-stretch md:p-1.5", off && "text-muted-foreground", hol && "bg-amber-50 dark:bg-amber-950/40", shut && "bg-slate-100 dark:bg-slate-800", d === picked ? "ring-2 ring-primary" : "hover:bg-muted", d === s.today && "font-bold")}>
-                    <span className="md:text-left">{day}</span>
+                    className={cn("flex min-h-12 flex-col items-center gap-1 rounded-lg p-1 text-sm transition-colors md:min-h-24 md:items-stretch md:border md:p-2", off ? "text-muted-foreground md:bg-muted/30" : "md:bg-card", hol && "bg-amber-50 dark:bg-amber-950/40", shut && "bg-slate-100 dark:bg-slate-800", d === picked ? "ring-2 ring-primary" : "hover:bg-muted", d === s.today && "font-bold")}>
+                    <span className={cn("md:text-left", d === s.today && "md:flex md:h-6 md:w-6 md:items-center md:justify-center md:rounded-full md:bg-primary md:text-xs md:text-primary-foreground")}>{day}</span>
                     <span className="flex flex-wrap justify-center gap-0.5 md:hidden">{away.slice(0, 3).map((a) => <i key={a.id + d} className={cn("h-1.5 w-1.5 rounded-full", a.status === "approved" ? "bg-primary" : "border border-primary")} />)}</span>
                     <span className="hidden space-y-0.5 text-left md:block">
                       {away.slice(0, 2).map((a) => <span key={a.id + d} className={cn("block truncate rounded px-1 text-[11px] leading-4", a.status === "approved" ? "bg-primary/15 text-foreground" : "border border-dashed border-primary/60 text-muted-foreground")}>{a.who}{a.part !== "full" ? ` ${a.part}` : ""}</span>)}
@@ -87,7 +87,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
             </div>
             <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-primary" />Away</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-primary" />Waiting for an answer</span><span><i className="mr-1 inline-block h-2 w-2 rounded bg-amber-200" />Holiday</span><span><i className="mr-1 inline-block h-2 w-2 rounded bg-slate-300" />Company closed</span></p>
           </div>
-          <section className="rounded-2xl border bg-card px-4" data-testid="tc-list">
+          <section className="rounded-2xl border bg-card px-4 md:sticky md:top-4 md:col-start-2 md:row-span-2 md:row-start-1" data-testid="tc-list">
             <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">{longDate(picked)}</b></div>
             {holidays.get(picked) && <p className="border-b py-2 text-sm">Holiday: {holidays.get(picked)}</p>}
             {closed.has(picked) && <p className="border-b py-2 text-sm">Company closed ({PART_WORD[closed.get(picked)!].toLowerCase()})</p>}
