@@ -18,6 +18,7 @@ import {
   FREQUENCIES, REMINDER_DAYS, blankSubscription, computeExpiry, frequencyLabel, isDay, validateCustomer, validateSubscription, type SubscriptionInput,
 } from "@/lib/iptv";
 import { Select } from "@/components/ui/select";
+import { Tabs } from "@/components/ui/tabs";
 
 const label = "text-xs font-semibold uppercase tracking-wider text-muted-foreground";
 const field = "flex flex-col gap-1.5 text-sm font-medium";
@@ -147,11 +148,7 @@ export function SubscriptionEditor({ customerId, subId }: { customerId: string |
         <>
           <h2 className={label}>Who is it for</h2>
           <Card className="space-y-3.5 p-4">
-            <div role="group" aria-label="Who is it for" className="flex gap-1 rounded-xl bg-muted p-1">
-              {([["existing", "Existing client"], ["new", "New client"]] as const).map(([k, l]) => (
-                <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)} disabled={k === "existing" && customers.length === 0} className={cn("min-h-11 flex-1 rounded-lg text-sm disabled:opacity-40", mode === k ? "bg-background font-semibold shadow-sm" : "text-muted-foreground")}>{l}</button>
-              ))}
-            </div>
+            <Tabs label="Who is it for" semantics="group" fullWidth value={mode} onChange={(k) => setMode(k as typeof mode)} options={[{ id: "existing", label: "Existing client", disabled: customers.length === 0 }, { id: "new", label: "New client" }]} />
             {mode === "existing" ? (
               <label className={field}>Client
                 <Select value={pick} onChange={(e) => setPick(e.target.value)} className="w-auto h-12 rounded-lg border border-input bg-background px-3 text-base">
@@ -189,9 +186,7 @@ export function SubscriptionEditor({ customerId, subId }: { customerId: string |
         <label className={field}>Date subscribed<Input type="date" value={form.date_subscribed} onChange={(e) => set("date_subscribed", e.target.value)} /></label>
         <div>
           <span className="mb-1.5 block text-sm font-medium">Frequency</span>
-          <div role="group" aria-label="Frequency" className="flex gap-1 rounded-xl bg-muted p-1">
-            {FREQUENCIES.map((f) => <button key={f.key} type="button" aria-pressed={form.frequency === f.key} onClick={() => set("frequency", f.key)} className={cn("min-h-11 flex-1 rounded-lg text-sm", form.frequency === f.key ? "bg-background font-semibold shadow-sm" : "text-muted-foreground")}>{f.label}</button>)}
-          </div>
+          <Tabs label="Frequency" semantics="group" fullWidth value={form.frequency} onChange={(k) => set("frequency", k as typeof form.frequency)} options={FREQUENCIES.map((f) => ({ id: f.key, label: f.label }))} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className={field}>Renewal date<Input type="date" value={renewalDate} disabled aria-describedby="renewal-help" /></label>

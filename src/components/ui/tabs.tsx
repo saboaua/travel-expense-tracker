@@ -6,13 +6,13 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toneStyle, type IconTone } from "@/lib/icon-tones";
 
-export type TabOption = { id: string; label: React.ReactNode; icon?: LucideIcon; count?: number; href?: string; /** Colors the icon with its feature's color */ iconTone?: IconTone };
+export type TabOption = { id: string; label: React.ReactNode; icon?: LucideIcon; count?: number; href?: string; /** Colors the icon with its feature's color */ iconTone?: IconTone; disabled?: boolean };
 
 /**
  * The one tab control: a soft track with a raised selected tab. `lg` switches between views (Business / Personal,
  * Trips / Reports); `md` filters a list (All / Needs attention) and can show counts. With `href` the tabs are links.
  */
-export function Tabs({ options, value, onChange, label, size = "md", fullWidth = false, wrap = false, semantics = "tabs", idPrefix = "tab", panelPrefix, className }: {
+export function Tabs({ options, value, onChange, label, size = "md", fullWidth = false, wrap = false, semantics = "tabs", idPrefix = "tab", panelPrefix, testIdPrefix, className }: {
   options: TabOption[];
   value: string;
   onChange?: (id: string) => void;
@@ -25,6 +25,8 @@ export function Tabs({ options, value, onChange, label, size = "md", fullWidth =
   /** Tab ids are `${idPrefix}-${option id}`; with `panelPrefix` each tab also points at the panel `${panelPrefix}-${option id}` */
   idPrefix?: string;
   panelPrefix?: string;
+  /** Each tab gets data-testid `${testIdPrefix}-${option id}` */
+  testIdPrefix?: string;
   className?: string;
 }) {
   // Too many tabs for the width: the track scrolls sideways instead of running off the screen, and the chosen tab is kept in view
@@ -41,6 +43,8 @@ export function Tabs({ options, value, onChange, label, size = "md", fullWidth =
     size === "md" && "min-h-11 md:min-h-9 rounded-lg px-3.5 text-sm font-medium max-sm:px-1.5 max-sm:text-[13px] sm:flex-none",
     size === "sm" && "min-h-11 md:min-h-8 rounded-md px-3 text-xs font-medium max-sm:px-2 sm:flex-none"
   );
+  // fullWidth: every tab shares the row on desktop too, instead of shrinking to its label
+  const stretch = fullWidth ? "sm:flex-1" : "";
   const tone = (on: boolean) => (on ? "bg-raised text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground");
   const inner = (o: TabOption, on: boolean) => (
     <>
@@ -71,7 +75,9 @@ export function Tabs({ options, value, onChange, label, size = "md", fullWidth =
             type="button"
             {...(semantics === "tabs" ? { role: "tab", "aria-selected": on, id: `${idPrefix}-${o.id}`, ...(panelPrefix ? { "aria-controls": `${panelPrefix}-${o.id}` } : {}) } : { "aria-pressed": on })}
             onClick={() => onChange?.(o.id)}
-            className={cn(item, tone(on))}
+            disabled={o.disabled}
+            data-testid={testIdPrefix ? `${testIdPrefix}-${o.id}` : undefined}
+            className={cn(item, tone(on), stretch, "disabled:opacity-40")}
           >
             {inner(o, on)}
           </button>

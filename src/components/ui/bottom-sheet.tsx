@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /**
  * The one popup of the app: a sheet that slides up from the bottom of the phone, over the bottom menu, with a handle, a title and a
@@ -51,7 +52,7 @@ export function BottomSheet({ title, onClose, children, testId, tall = false }: 
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" aria-hidden="true" />
           <div className="mb-3 flex items-center gap-2">
             <h2 className="flex-1 text-lg font-bold">{title}</h2>
-            <button type="button" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted" aria-label="Close"><X className="h-5 w-5" /></button>
+            <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close" className="shrink-0 text-muted-foreground"><X className="h-5 w-5" /></Button>
           </div>
         </div>
         {children}

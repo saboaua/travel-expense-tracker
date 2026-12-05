@@ -68,7 +68,7 @@ export function PushKeeper() {
           {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
           <Button type="button" onClick={turnOn} disabled={busy} data-testid="push-restore-on" className="mt-2">Turn alerts back on</Button>
         </div>
-        <button type="button" onClick={dismiss} aria-label="Not now" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><X className="h-4 w-4" aria-hidden="true" /></button>
+        <Button type="button" variant="ghost" size="icon" onClick={dismiss} aria-label="Not now" className="shrink-0 text-muted-foreground"><X className="h-4 w-4" aria-hidden="true" /></Button>
       </div>
     </div>
   );

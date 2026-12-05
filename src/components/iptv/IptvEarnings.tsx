@@ -6,8 +6,8 @@ import Link from "next/link";
 import { BackLink } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
-import { cn } from "@/lib/utils";
 import { earnings, num, pendingAmount, type IptvPayment } from "@/lib/iptv-money";
+import { Tabs } from "@/components/ui/tabs";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const awg = (v: number) => `AWG ${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -50,9 +50,7 @@ export function IptvEarnings() {
       {!rows && !error && <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>}
       {rows && (
         <>
-          <div role="group" aria-label="Group by" className="flex gap-1 rounded-xl bg-muted p-1">
-            {(["month", "year"] as const).map((k) => <button key={k} type="button" aria-pressed={by === k} onClick={() => setBy(k)} data-testid={`earn-${k}`} className={cn("min-h-11 flex-1 rounded-lg text-sm", by === k ? "bg-background font-semibold shadow-sm" : "text-muted-foreground")}>{k === "month" ? "Month" : "Year"}</button>)}
-          </div>
+          <Tabs label="Group by" semantics="group" fullWidth testIdPrefix="earn" value={by} onChange={(k) => setBy(k as "month" | "year")} options={[{ id: "month", label: "Month" }, { id: "year", label: "Year" }]} />
           <Card className="space-y-1 p-4" data-testid="earn-total">
             <p className="text-sm text-muted-foreground">Profit, all time</p>
             <p className="text-3xl font-bold" data-testid="earn-profit">{awg(view.total.profit)}</p>

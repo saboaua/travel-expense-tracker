@@ -25,6 +25,8 @@ import {
   type Sub, type SubInput,
 } from "@/lib/subscriptions";
 import { Select } from "@/components/ui/select";
+import { ToggleChip } from "@/components/ui/chip";
+import { Tabs } from "@/components/ui/tabs";
 
 const FILTERS = ["All", "Yearly", "Paused"] as const;
 const blank = (today: string): SubInput => ({ name: "", price: "", currency: "USD", cycle: "monthly", next_payment: today, category: "", trial_ends: "", split_count: "1", remind_days: "3", cancel_url: "", notes: "" });
@@ -226,10 +228,10 @@ export function SubscriptionsView() {
           <h2 className={label}>All my subscriptions</h2>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter">
             {FILTERS.map((f) => (
-              <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={cn("min-h-11 rounded-full border px-4 text-sm", filter === f ? "border-primary bg-primary font-semibold text-primary-foreground" : "bg-card")}>{f}</button>
+              <ToggleChip key={f} on={filter === f} onClick={() => setFilter(f)}>{f}</ToggleChip>
             ))}
             {categories.map((c) => (
-              <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(category === c ? null : c)} className={cn("min-h-11 rounded-full border px-4 text-sm", category === c ? "border-primary bg-primary font-semibold text-primary-foreground" : "bg-card")}>{c}</button>
+              <ToggleChip key={c} on={category === c} onClick={() => setCategory(category === c ? null : c)}>{c}</ToggleChip>
             ))}
           </div>
           {shown.length === 0 ? (
@@ -277,9 +279,7 @@ export function SubscriptionsView() {
             </div>
             <div>
               <span className="mb-1.5 block text-sm font-medium">Billed</span>
-              <div role="group" aria-label="Billed" className="flex gap-1 rounded-xl bg-muted p-1">
-                {CYCLES.map((c) => <button key={c.key} type="button" aria-pressed={form.cycle === c.key} onClick={() => set("cycle", c.key)} className={cn("min-h-11 flex-1 rounded-lg text-sm", form.cycle === c.key ? "bg-background font-semibold shadow-sm" : "text-muted-foreground")}>{c.label}</button>)}
-              </div>
+              <Tabs label="Billed" semantics="group" fullWidth value={form.cycle} onChange={(k) => set("cycle", k as typeof form.cycle)} options={CYCLES.map((c) => ({ id: c.key, label: c.label }))} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <label className={field}>Next payment<Input type="date" value={form.next_payment} onChange={(e) => set("next_payment", e.target.value)} /></label>

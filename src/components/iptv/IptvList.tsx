@@ -14,6 +14,7 @@ import { cn, todayISO } from "@/lib/utils";
 import { ProviderCard } from "@/components/iptv/ProviderCard";
 import { earnings, latestByClient, num, type IptvPayment } from "@/lib/iptv-money";
 import { REMINDER_DAYS, contactUrl, daysLabel, daysLeft, frequencyLabel, groupClients, renewalMessage, summary, urgencyOf } from "@/lib/iptv";
+import { ToggleChip } from "@/components/ui/chip";
 
 type Sub = { id: string; customer_id: string; plan: string; model: string | null; order_no: string | null; mac: string | null; device_id: string | null; location: string | null; frequency: string; expire_date: string };
 type Customer = { id: string; name: string; contact: string | null };
@@ -153,7 +154,7 @@ export function IptvList() {
 
       <Input type="search" aria-label="Search clients" placeholder="Search name, MAC, order or ID" value={q} onChange={(e) => setQ(e.target.value)} className="h-12" />
       <div className="flex flex-wrap gap-2" role="group" aria-label="Sort and filter">
-        {SORTS.map((s) => <button key={s} type="button" aria-pressed={sort === s} onClick={() => setSort(s)} className={cn("min-h-11 rounded-full border px-4 text-sm", sort === s ? "border-primary bg-primary font-semibold text-primary-foreground" : "bg-card")}>{s}</button>)}
+        {SORTS.map((s) => <ToggleChip key={s} on={sort === s} onClick={() => setSort(s)}>{s}</ToggleChip>)}
       </div>
 
       {rows && rows.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No clients yet. Add the first one below.</p>}

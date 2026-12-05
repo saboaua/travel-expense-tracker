@@ -6,6 +6,7 @@ import type { ReceiptType } from "@/lib/receipt-types";
 import { TypeIcon } from "@/components/receipt-types/TypeIcon";
 import { NewTypeForm } from "@/components/receipt-types/NewTypeForm";
 import type { ScanOption } from "@/lib/scan-destination";
+import { Button } from "@/components/ui/button";
 
 const ICON = { trip: Briefcase, project: Hammer, ptrip: Globe, grocery: ShoppingCart, shopping: ShoppingBag, type: MoreHorizontal, document: FileText } as const;
 
@@ -59,9 +60,9 @@ export function ScanSheet({
               </p>
             )}
           </div>
-          <button type="button" onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted" aria-label="Cancel">
+          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Cancel" className="shrink-0 text-muted-foreground">
             <X className="h-5 w-5" />
-          </button>
+          </Button>
         </div>
 
         {view === "new" && types && (
