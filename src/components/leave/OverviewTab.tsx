@@ -1,9 +1,11 @@
 "use client";
 
+import { ExportPanel } from "@/components/leave/ExportPanel";
 import { Chip, Panel, RoleBadge } from "@/components/leave/parts";
 import { balanceOf } from "@/lib/leave/allowance";
 import { fmtDays } from "@/lib/leave/days";
 import { nameOf, rangeText } from "@/lib/leave/format";
+import { can } from "@/lib/leave/permissions";
 import { useTeam } from "@/lib/leave/use-team";
 import type { OrgState } from "@/lib/leave/use-leave";
 
@@ -51,6 +53,7 @@ export function OverviewTab({ s, go }: { s: OrgState; go: (tab: string) => void 
           <ul className="space-y-1 text-sm">{away.map((r) => <li key={r.request_id} data-testid="ov-away-row">{r.who}{r.from_part !== "full" && r.from_date === r.to_date ? ` (${r.from_part === "am" ? "morning" : "afternoon"})` : ""}</li>)}</ul>
         )}
       </Panel>
+      {can(me, "export") && <ExportPanel s={s} />}
       <Panel title={s.org!.name}><p className="text-sm text-muted-foreground">{modeText}</p></Panel>
     </div>
   );

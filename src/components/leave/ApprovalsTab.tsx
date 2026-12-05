@@ -7,6 +7,8 @@ import { Chip, Msg } from "@/components/leave/parts";
 import { postRequest } from "@/components/leave/TimeOffTab";
 import { postSick } from "@/components/leave/SickPanel";
 import { can } from "@/lib/leave/permissions";
+import { createClient } from "@/lib/supabase/client";
+import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { fmtDays } from "@/lib/leave/days";
 import { nameOf, rangeText, STATUS_WORD } from "@/lib/leave/format";
 import type { OrgState, RequestRow, SickRow } from "@/lib/leave/use-leave";
@@ -27,6 +29,14 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
   const decides = (r: RequestRow) => { const t = s.members.find((m) => m.id === r.member_id); return me.role === "owner" || (can(me, "approve") && !!t && (!t.approver_id || t.approver_id === me.id)); };
   const confirms = (r: SickRow) => { const t = s.members.find((m) => m.id === r.member_id); return me.role === "owner" || (r.member_id !== me.id && (me.role === "hr" || (me.role === "approver" && !!t && (!t.approver_id || t.approver_id === me.id)))); };
   const sickWaiting = s.sick.filter((r) => r.status === "reported" && (r.member_id !== me.id || me.role === "owner")).sort((a, b) => a.from_date.localeCompare(b.from_date));
+  const confirmedSick = s.sick.filter((r) => r.status === "confirmed" && (me.role === "owner" || (me.role === "hr" && r.member_id !== me.id))).slice(0, 10);
+  async function reopen(r: SickRow) {
+    setBusy(r.id); setError(null);
+    const { error: err } = await createClient().rpc("leave_reopen_sick", { p_sick: r.id });
+    setBusy(null);
+    if (err) setError(leaveMessage(leaveCode(err.message)));
+    await s.reload();
+  }
   async function confirmSick(r: SickRow, yes: boolean) {
     setBusy(r.id); setError(null);
     const res = await postSick({ action: "confirm", sickId: r.id, confirm: yes });
@@ -97,6 +107,20 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
           </ul>
         )}
       </section>
+      {confirmedSick.length > 0 && (
+        <section className="rounded-2xl border bg-card px-4" data-testid="ap-sick-confirmed">
+          <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">Confirmed sick leave</b></div>
+          <p className="py-2 text-xs text-muted-foreground">Confirmed by mistake? Reopen it. A bonus day taken back for it comes back.</p>
+          <ul className="divide-y">
+            {confirmedSick.map((r) => (
+              <li key={r.id} className="flex min-h-12 items-center gap-2 py-2 text-sm" data-testid="ap-sick-confirmed-row">
+                <span className="min-w-0 flex-1"><span className="block truncate">{nameOf(s.members.find((m) => m.id === r.member_id)?.email)}</span><span className="block text-xs text-muted-foreground">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}</span></span>
+                <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" disabled={busy === r.id} onClick={() => void reopen(r)} aria-label={`Reopen sick leave for ${nameOf(s.members.find((m) => m.id === r.member_id)?.email)}`} data-testid="ap-sick-reopen">Reopen</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {done.length > 0 && (
         <section className="rounded-2xl border bg-card px-4" data-testid="ap-history">
           <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">Answered</b></div>

@@ -26,7 +26,7 @@ async function main() {
     await admin("insert into auth.users (id, email) values ($1, $2)", [u, `${NAMES[u]}@example.com`]);
     await admin("insert into public.profiles (id, email, role) values ($1, $2, 'user')", [u, `${NAMES[u]}@example.com`]);
   }
-  for (const f of ["1", "2", "3", "3"]) await db.exec(readFileSync(`supabase/migration_leave_${f}.sql`, "utf8")); // the last one twice: safe to run again
+  for (const f of ["1", "2", "3", "4", "4"]) await db.exec(readFileSync(`supabase/migration_leave_${f}.sql`, "utf8")); // the last one twice: safe to run again
 
   await admin("update leave_settings set free_places = 20 where id = 1");
   const org = (await as(OWNER, "select public.leave_create_org('Harbor Consulting', 'AW', 'America/Aruba', false) as id")).rows[0].id as string;
@@ -125,6 +125,29 @@ async function main() {
   eq("it is not part of what carries (carry is worked out first)", await sum(hrId, 2027, "carry"), 10);
   await as(OWNER, "update leave_orgs set carry_limit = null where id = $1", [org]);
   eq("the bonus stays out of the carry with no limit too", await sum(piaId, 2027, "carry"), 10);
+
+  // ---- undoing a confirmed sick report gives the bonus back, unless other sick days cover the half
+  const s3 = await sick(HR, "2026-05-18", "full", "2026-05-18", "full", mariaId); // second confirmed report in the same half
+  ok("a colleague cannot reopen one", code(await as(JON, "select public.leave_reopen_sick($1)", [s2.rows[0].id]), "not_allowed"));
+  ok("an approver cannot either", code(await as(PIA, "select public.leave_reopen_sick($1)", [s2.rows[0].id]), "not_allowed"));
+  ok("HR reopens the first", !(await as(HR, "select public.leave_reopen_sick($1)", [s2.rows[0].id])).error);
+  eq("another confirmed report still covers the half, so the bonus stays taken back", await sum(mariaId, 2026, "bonus"), 1);
+  ok("HR reopens the second", !(await as(HR, "select public.leave_reopen_sick($1)", [s3.rows[0]?.id])).error);
+  eq("nothing covers the half now: the bonus comes back", await sum(mariaId, 2026, "bonus"), 2);
+  ok("reopening twice is refused", code(await as(HR, "select public.leave_reopen_sick($1)", [s3.rows[0].id]), "not_pending"));
+
+  // ---- export: owner, HR and the Can export extra, and only with the feature
+  ok("export is part of a plan", code(await as(OWNER, "select public.leave_export($1, 2026)", [org]), "export_off"));
+  await admin("insert into leave_org_features (org_id, feature, enabled, source) values ($1, 'export', true, 'admin')", [org]);
+  const ex = await as<{ leave_export: { people: { name: string; left: number; sick: number | null }[]; sick_included: boolean; sick: unknown[] } }>(HR, "select public.leave_export($1, 2026)", [org]);
+  ok("HR exports", !ex.error);
+  eq("one row per person on the schedule", ex.rows[0]?.leave_export.people.map((p) => p.name).sort(), ["ana", "jon", "kim", "maria", "pia", "tom", "zed"]);
+  eq("sick days are included for HR", ex.rows[0]?.leave_export.sick_included, true);
+  ok("a plain employee cannot export", code(await as(JON, "select public.leave_export($1, 2026)", [org]), "not_allowed"));
+  await as(OWNER, "select public.leave_update_member($1, null, null, true, null, null, null, false, null, null, null, null)", [jonId]);
+  const jx = await as<{ leave_export: { sick_included: boolean; sick: unknown[]; people: { sick: number | null }[] } }>(JON, "select public.leave_export($1, 2026)", [org]);
+  ok("with the Can export extra an employee can", !jx.error);
+  eq("but gets no sick leave", [jx.rows[0]?.leave_export.sick_included, jx.rows[0]?.leave_export.sick, jx.rows[0]?.leave_export.people.every((p) => p.sick === null)], [false, [], true]);
 
   // ---- who can run the jobs
   ok("a stranger cannot run them", code(await as(STRANGER, "select public.leave_run_jobs($1)", [org]), "not_allowed"));

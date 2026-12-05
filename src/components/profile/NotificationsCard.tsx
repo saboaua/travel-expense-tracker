@@ -113,6 +113,7 @@ export function NotificationsCard() {
       { key: "reminders", title: "Subscription payments", hint: "Before a payment is due, in the days you chose.", example: "\u201cNetflix is due in 3 days (Nov 14).\u201d" },
       { key: "documents", title: "Document expiry", hint: "Passport, visa and ID, well before they expire.", example: "\u201cYour passport expires in 60 days (Jan 9, 2027).\u201d", isNew: true },
       { key: "householdList", title: "Shared list", hint: "When someone in your household adds to the shared list. One message every 30 minutes at most. It says who, never what.", example: "\u201cMaria added to the shared list.\u201d", isNew: true },
+      { key: "leave", title: "Vacation and sick leave", hint: "A request waits for your answer, or one of yours is answered. It never includes dates, names or reasons.", example: "\u201cA request for time off is waiting for your answer.\u201d", isNew: true },
       { key: "priceDrops", title: "Price drops", hint: "When a product you watch gets cheaper. One message a morning at most. It names the product and store, never the price.", example: "\u201cGouda 500g is cheaper at Super Food Plaza now.\u201d", isNew: true },
       { key: "summary", title: "Weekly summary", hint: "Telegram only. A short summary every Monday.", example: "\u201cYour week: 3 trips coming up, 2 documents to renew.\u201d" },
     ] },

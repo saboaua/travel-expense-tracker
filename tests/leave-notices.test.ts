@@ -1,3 +1,5 @@
+import { DEFAULT_PUSH_PREFS, PUSH_PREF_KEYS } from "../src/lib/push-prefs";
+import { pushMessage } from "../src/lib/push-text";
 import { noticeRecipients, noticeText, onlySickViewers, type NoticeMember } from "../src/lib/leave/notices";
 
 let failed = 0;
@@ -22,5 +24,12 @@ for (const k of ["requested", "approved", "declined", "sick_reported", "sick_con
   eq(/\d/.test(t.text), false, `${k}: no dates or amounts`);
   eq(t.text.includes("Vifolio"), true, `${k}: uses the app name it is given`);
 }
+for (const item of ["requested", "approved", "declined", "sick_reported", "sick_confirmed"]) {
+  const m = pushMessage("leave", { item }, "details", "2026-12-05");
+  eq(/\d/.test(m.body) || /@/.test(m.body), false, `phone alert ${item}: no dates, names or amounts`);
+  eq(m.body === pushMessage("leave", { item }, "private", "2026-12-05").body, false, `phone alert ${item}: details wording differs from private`);
+}
+eq(pushMessage("leave", { item: "other" }, "details").body, pushMessage("leave", undefined, "private").body, "unknown item falls back to the generic text");
+eq([(PUSH_PREF_KEYS as readonly string[]).includes("leave"), DEFAULT_PUSH_PREFS.leave], [true, true], "the leave alert switch exists and is on");
 if (failed) { console.error(`${failed} failed`); process.exit(1); }
 console.log("leave notices ok");
