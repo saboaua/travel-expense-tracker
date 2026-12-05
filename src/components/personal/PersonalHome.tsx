@@ -190,12 +190,13 @@ export default function PersonalHome({ rows, projects, today, docs, docTotal, ca
     <div className="space-y-4">
       <TrialBanner />
       <KeepHandy testId="keep-handy" />
+      <HolidayCard />
+      <HolidayCard />
       <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6 lg:space-y-0">
         <div className="min-w-0 space-y-4">
           <RecapCard />
           <BudgetCard />
           <CreditCardCard />
-          <HolidayCard />
           <DuePaymentsCard subs={subs} />
           <PricesGlance />
           <ActiveTrips rows={rows} projects={projects} today={today} />
