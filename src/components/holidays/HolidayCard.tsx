@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronRight, ChevronUp, Cloud, Cross, Crown, Drama, Egg, Flag, Gift, Hammer, Lightbulb, PartyPopper, Snowflake, Star, TreePine, type LucideIcon } from "lucide-react";
 import { useHolidays } from "@/lib/holidays/use-holidays";
+import { useDisplayPrefs } from "@/lib/use-display-prefs";
 import { bridgeTip, countdown, longWeekend, themeOf, upcoming, type HolidayEffect, type HolidayIcon } from "@/lib/holidays/card";
 import { dayMonth, daysUntil, inDays, longDate, shortDate } from "@/lib/holidays/format";
 import { cn } from "@/lib/utils";
@@ -54,7 +55,13 @@ function Timer({ date }: { date: string }) {
 }
 
 /** The next national holiday with a live countdown, the two after it, and the whole list. For the personal and the business dashboard. */
+/** The next-holiday hero card. Hidden when the person switched it off in their profile. */
 export function HolidayCard() {
+  const { holidayCard } = useDisplayPrefs();
+  return holidayCard ? <HolidayCardView /> : null;
+}
+
+function HolidayCardView() {
   const h = useHolidays();
   const hid = useId();
   const [all, setAll] = useState(false);

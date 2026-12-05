@@ -19,6 +19,7 @@ import { HomePlaceCard } from "@/components/profile/HomePlaceCard";
 import { SharingCard } from "@/components/profile/SharingCard";
 import { NotificationsCard } from "@/components/profile/NotificationsCard";
 import { AppLockCard } from "@/components/profile/AppLockCard";
+import { DisplayCard } from "@/components/profile/DisplayCard";
 import { YourDataCard } from "@/components/profile/YourDataCard";
 import { CommunityCard } from "@/components/profile/CommunityCard";
 import { EntryCardLink } from "@/components/profile/EntryCardLink";
@@ -267,6 +268,8 @@ export default function ProfilePage() {
       <EntryCardLink />
 
       <HomePlaceCard />
+
+      <DisplayCard />
 
       <NotificationsCard />
 

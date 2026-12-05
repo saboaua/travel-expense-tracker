@@ -12,6 +12,7 @@ import { TeamCalendar } from "@/components/leave/TeamCalendar";
 import { TimeOffTab } from "@/components/leave/TimeOffTab";
 import { leaveMessage } from "@/lib/leave/errors";
 import { ROLE_LABEL, can } from "@/lib/leave/permissions";
+import { sectionsFor } from "@/lib/leave/sections";
 import { useLeaveOrg, useMyBusinessPlan } from "@/lib/leave/use-leave";
 import Link from "next/link";
 
@@ -22,6 +23,7 @@ export function LeaveOrgPage({ id }: { id: string }) {
   const locked = plan.plan.locked.includes(id);
   const [tab, setTab] = useState("overview");
   const staff = !!s.me && can(s.me, "manage_people");
+  const manages = !!s.me && sectionsFor(s.me.role, s.org?.hr_sections).length > 0;
   const asks = !!s.me && can(s.me, "request") && s.me.on_schedule;
   const answers = !!s.me && (can(s.me, "approve") || can(s.me, "confirm_sick"));
   const options = useMemo(() => [
@@ -29,8 +31,8 @@ export function LeaveOrgPage({ id }: { id: string }) {
     ...(asks ? [{ id: "timeoff", label: "Time off" }] : []),
     ...(answers ? [{ id: "approvals", label: "Approvals", count: s.waiting + s.sickWaiting > 0 ? s.waiting + s.sickWaiting : undefined }] : []),
     { id: "calendar", label: "Calendar" },
-    ...(staff ? [{ id: "manage", label: "Manage" }] : []),
-  ], [asks, answers, staff, s.waiting, s.sickWaiting]);
+    ...(manages ? [{ id: "manage", label: "Manage" }] : []),
+  ], [asks, answers, manages, s.waiting, s.sickWaiting]);
   const active = options.some((o) => o.id === tab) ? tab : "overview";
 
   return (
@@ -54,7 +56,7 @@ export function LeaveOrgPage({ id }: { id: string }) {
             {active === "timeoff" && asks && <TimeOffTab s={s} />}
             {active === "approvals" && answers && <ApprovalsTab s={s} />}
             {active === "calendar" && <TeamCalendar s={s} />}
-            {active === "manage" && staff && <ManageTab s={s} />}
+            {active === "manage" && manages && <ManageTab s={s} />}
           </div>
         </>
       )}

@@ -40,6 +40,7 @@ export function OverviewTab({ s, go }: { s: OrgState; go: (tab: string) => void 
               <Stat label="Taken" value={fmtDays(b.taken)} id="ov-taken" />
               <Stat label="Company closed" value={fmtDays(b.closed)} id="ov-closed" />
               <Stat label="Bonus days" value={fmtDays(b.bonus)} id="ov-bonus" />
+              {b.extra > 0 && <Stat label="Years of service" value={fmtDays(b.extra)} id="ov-extra" />}
               <Stat label="Sick days confirmed" value={fmtDays(sickDays)} id="ov-sick" />
             </dl>
             <button type="button" className="min-h-11 w-full rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground" onClick={() => go("timeoff")} data-testid="ov-ask">Ask for time off</button>

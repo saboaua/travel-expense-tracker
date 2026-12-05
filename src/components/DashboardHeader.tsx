@@ -8,6 +8,7 @@ import type { HomePlace, ScanOption } from "@/lib/scan-destination";
 import { NotificationBell } from "@/components/NotificationBell";
 import type { AppNotification } from "@/lib/notifications";
 import { VIEW_EVENT } from "@/components/DashboardViews";
+import { useDisplayPrefs } from "@/lib/use-display-prefs";
 
 type Props = {
   firstName: string | null;
@@ -34,6 +35,8 @@ function greetingFor(hour: number) {
 }
 
 export function DashboardHeader({ firstName, initials, avatarUrl, activeCount, scanOptions, home = null, notifications = [], canUseTrips = true, weather, hasPersonalView = false }: Props) {
+  const { welcome } = useDisplayPrefs();
+  const simple = welcome === "simple";
   const [greeting, setGreeting] = useState("Welcome back");
   const [today, setToday] = useState("");
   const [online, setOnline] = useState(true);
@@ -81,7 +84,7 @@ export function DashboardHeader({ firstName, initials, avatarUrl, activeCount, s
             </span>
             <span className={`absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-card ${online ? "bg-emerald-500" : "bg-slate-400"}`} />
           </Link>
-          <div className="min-w-0 flex-1">
+          {simple ? <div className="min-w-0 flex-1" /> : <div className="min-w-0 flex-1">
             <p className="text-xs text-muted-foreground md:hidden" data-testid="greeting-date" suppressHydrationWarning>{today}</p>
             <h1 className="truncate text-xl font-bold md:text-2xl">
               {greeting}
@@ -97,7 +100,7 @@ export function DashboardHeader({ firstName, initials, avatarUrl, activeCount, s
                 </>
               )}
             </p>
-          </div>
+          </div>}
           <div className="flex shrink-0 items-center gap-2 md:order-3 md:gap-3">
             <span data-testid="connection" data-online={online} className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${online ? "text-primary" : "text-amber-600 dark:text-amber-400"}`} title={online ? "Online: your receipts and trips are saved to the cloud as you go" : "You are offline: showing what is saved on this device. New expenses wait and are sent when you reconnect."}>
               {online ? <Cloud className="h-4 w-4" aria-hidden="true" /> : <Smartphone className="h-4 w-4" aria-hidden="true" />}
@@ -106,7 +109,7 @@ export function DashboardHeader({ firstName, initials, avatarUrl, activeCount, s
             <NotificationBell notifications={notifications} />
           </div>
           {/* Empty when there is no weather to show, so it takes no room */}
-          <div className="basis-full empty:hidden md:order-2 md:basis-auto">{weather}</div>
+          {!simple && <div className="basis-full empty:hidden md:order-2 md:basis-auto">{weather}</div>}
         </div>
 
         <ScanLauncher options={scanOptions} home={home} showNewTrip={canUseTrips && !personal} />

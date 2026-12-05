@@ -11,15 +11,15 @@ export function proRate(daysPerYear: number, startISO: string, year: number): nu
   return Math.round((daysPerYear * left / total) * 2) / 2;
 }
 
-export type LedgerKind = "allowance" | "carry" | "bonus" | "taken" | "closed" | "adjust" | "giveback";
+export type LedgerKind = "allowance" | "carry" | "bonus" | "taken" | "closed" | "adjust" | "giveback" | "extra";
 /** One ledger line as the database keeps it: signed, so a taken day is negative and a give-back is positive. */
 export type LedgerLine = { kind: LedgerKind; days: number };
 
 /** The balance breakdown for one person and year. `left` is simply the sum of the lines; taken and closed are shown as positive amounts. */
 export function balanceOf(lines: readonly LedgerLine[], pending = 0) {
   const sum = (k: LedgerKind) => lines.filter((l) => l.kind === k).reduce((n, l) => n + l.days, 0);
-  const given = sum("allowance"), carried = sum("carry"), bonus = sum("bonus"), adjust = sum("adjust"), giveback = sum("giveback");
+  const given = sum("allowance"), carried = sum("carry"), bonus = sum("bonus"), adjust = sum("adjust"), giveback = sum("giveback"), extra = sum("extra");
   const taken = -sum("taken"), closed = -sum("closed");
   const left = lines.reduce((n, l) => n + l.days, 0);
-  return { given, carried, bonus, taken, closed, adjust, giveback, pending, left, available: left - pending };
+  return { given, carried, bonus, extra, taken, closed, adjust, giveback, pending, left, available: left - pending };
 }

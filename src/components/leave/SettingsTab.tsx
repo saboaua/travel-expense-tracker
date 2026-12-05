@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { SECTIONS, cleanSections, type SectionId } from "@/lib/leave/sections";
 import { Field, Msg, Panel } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
@@ -23,6 +25,8 @@ export function SettingsTab({ s }: { s: OrgState }) {
   const [mode, setMode] = useState<string>(org.approval_mode);
   const [days, setDays] = useState(String(org.default_days));
   const [limit, setLimit] = useState(org.carry_limit == null ? "" : String(org.carry_limit));
+  const owner = s.me?.role === "owner";
+  const [hr, setHr] = useState<SectionId[]>(cleanSections(org.hr_sections));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -35,7 +39,7 @@ export function SettingsTab({ s }: { s: OrgState }) {
     if (d == null || Number.isNaN(d)) return setError("Default days must be a number from 0 to 100.");
     if (c != null && Number.isNaN(c)) return setError("The carry-forward limit must be a number from 0 to 100, or empty for no limit.");
     setBusy(true); setError(null); setNote(null);
-    const r = await createClient().from("leave_orgs").update({ name: n.slice(0, 80), approval_mode: mode, default_days: d, carry_limit: c }).eq("id", org.id);
+    const r = await createClient().from("leave_orgs").update({ name: n.slice(0, 80), approval_mode: mode, default_days: d, carry_limit: c, ...(owner ? { hr_sections: hr } : {}) }).eq("id", org.id);
     setBusy(false);
     if (r.error) return setError(leaveMessage(leaveCode(r.error.message)));
     setNote("Saved.");
@@ -51,13 +55,25 @@ export function SettingsTab({ s }: { s: OrgState }) {
       <Panel title="How requests are approved" hint="Day counts and balance checks apply in every mode.">
         <Field id="ls-mode" label="Approval"><Select id="ls-mode" value={mode} onChange={(e) => setMode(e.target.value)} className="h-12" data-testid="ls-mode">{MODES.map((m) => <option key={m.id} value={m.id} disabled={m.paid && !s.features.self_approve && org.approval_mode !== m.id}>{m.label}{m.paid && !s.features.self_approve ? " (business plan)" : ""}</option>)}</Select></Field>
       </Panel>
-      <Panel title="Days" hint="Used for new people. Each person's own days can be changed under People.">
+      <Panel title="Days" hint="Used for new people. Each person's own days can be changed under Staff.">
         <div className="grid grid-cols-2 gap-2">
           <Field id="ls-days" label="Days a year"><Input id="ls-days" inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} className="h-12" data-testid="ls-days" /></Field>
           <Field id="ls-limit" label="Carry-forward limit"><Input id="ls-limit" inputMode="decimal" value={limit} placeholder="No limit" onChange={(e) => setLimit(e.target.value)} className="h-12" data-testid="ls-limit" /></Field>
         </div>
         <p className="text-xs text-muted-foreground">Unused days carry into the new year on 1 January. Leave the limit empty to carry them all.</p>
       </Panel>
+      {owner && (
+        <Panel title="What HR can open" hint="You always have every part. Switch a part off and HR no longer sees it under Manage, and the database refuses what it would change." testId="ls-hr">
+          <ul className="divide-y">
+            {SECTIONS.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 py-1">
+                <span className="min-w-0 flex-1"><b className="block text-sm">{p.label}</b><span className="block text-xs text-muted-foreground">{p.hint}</span></span>
+                <Switch checked={hr.includes(p.id)} onChange={(v) => setHr((cur) => (v ? [...cur, p.id] : cur.filter((x) => x !== p.id)))} label={`HR can open ${p.label}`} testId={`ls-hr-${p.id}`} />
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
       <Button type="submit" className="h-11 w-full" disabled={busy} data-testid="ls-save">Save settings</Button>
     </form>
   );

@@ -12,6 +12,7 @@ import { fmtDays } from "@/lib/leave/days";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { ASSIGNABLE_ROLES, ROLE_LABEL, ROLES, can, canEditBalanceOf, canManage, isRole, type Role } from "@/lib/leave/permissions";
 import { inviteState } from "@/lib/leave/plan";
+import { canSection } from "@/lib/leave/sections";
 import type { MemberRow, OrgState } from "@/lib/leave/use-leave";
 
 const nameOf = (m: Pick<MemberRow, "email">) => m.email;
@@ -133,7 +134,7 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
   const [days, setDays] = useState(m.days_per_year == null ? "" : String(m.days_per_year));
   const [carried, setCarried] = useState(String(s.carried.get(m.id) ?? 0));
   const [busy, setBusy] = useState(false);
-  const balanceOk = canEditBalanceOf(mine, same);
+  const balanceOk = canEditBalanceOf(mine, same) && canSection(mine.role, s.org?.hr_sections, "staff");
   const roles = ASSIGNABLE_ROLES.filter((r) => r !== "hr" || mine.role === "owner");
   const approvers = s.members.filter((a) => a.id !== m.id && (a.role === "owner" || a.role === "approver" || a.can_approve || a.role === "hr"));
 
@@ -168,7 +169,7 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
           <Field id={`e-days-${m.id}`} label="Days a year"><Input id={`e-days-${m.id}`} inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} className="h-12" /></Field>
           <Field id={`e-carry-${m.id}`} label={`Carried in to ${year}`}><Input id={`e-carry-${m.id}`} inputMode="decimal" value={carried} onChange={(e) => setCarried(e.target.value)} className="h-12" /></Field>
         </div>
-      ) : <p className="text-xs text-muted-foreground">Only the owner can change your own days.</p>}
+      ) : <p className="text-xs text-muted-foreground">Days are changed in Staff{mine.role === "owner" ? "" : ", by the owner or by HR for others"}.</p>}
       <Button className="h-11 w-full" disabled={busy} onClick={() => void save()} data-testid="lp-save">Save</Button>
     </div>
   );
