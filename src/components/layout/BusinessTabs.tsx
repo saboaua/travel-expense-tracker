@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { FileText, FolderKanban, Plane } from "lucide-react";
+import { FileText, FolderKanban, LayoutGrid, Plane } from "lucide-react";
 import { Tabs } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAccess } from "@/lib/use-access";
@@ -12,13 +12,14 @@ export function BusinessHeader({ title = "Trips", description = "Plan business t
 }
 
 /**
- * Switch between the business sections (Trips, Projects, Reports), with the page's main action beside it (below it on a phone).
+ * Switch between the business sections (Overview, Trips, Projects, Reports), with the page's main action beside it (below it on a phone).
  * `title` and `description` name the section for screen readers: the visible heading is the name of the section (Trips, Projects or Business reports).
  */
 export function BusinessTabs({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
   const pathname = usePathname();
   const { perms, loaded } = useAccess(pathname);
   const tabs = [
+    { href: "/business", label: "Overview", icon: LayoutGrid, iconTone: "travel" as const, on: perms.has("trips") || perms.has("reports") || perms.has("leave") },
     { href: "/trips", label: "Trips", icon: Plane, iconTone: "travel" as const, on: perms.has("trips") },
     { href: "/projects", label: "Projects", icon: FolderKanban, iconTone: "projects" as const, on: perms.has("trips") },
     { href: "/reports", label: "Reports", icon: FileText, iconTone: "reports" as const, on: perms.has("reports") },

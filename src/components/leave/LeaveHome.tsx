@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Briefcase, ChevronRight } from "lucide-react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
-import { Title } from "@/components/personal/FixedCosts";
+import { Back, Title } from "@/components/personal/FixedCosts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -39,6 +39,7 @@ export function LeaveHome() {
 
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-3 p-4 pb-28 md:p-8`}>
+      <Back href="/business" text="Business" />
       <Title title="Vacation & sick leave" sub="Who is away, who approves, and how many days are left" />
       {setup && <Msg error={leaveMessage("setup")} testId="leave-setup" />}
       {loading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : !setup && (

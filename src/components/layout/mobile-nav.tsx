@@ -53,7 +53,7 @@ export function MobileNav() {
   const personalShown = personalEnabled && perms.has("personal");
   const mainItems: { href: string; label: string; icon: typeof Home; tone: IconTone }[] = role === IPTV_CLIENT_ROLE ? [{ href: "/my-subscription", label: "My subscription", icon: Tv, tone: "subscriptions" as const }] : [
     ...baseItems.slice(0, 1),
-    ...(perms.has("trips") || perms.has("reports") ? [{ href: perms.has("trips") ? "/trips" : "/reports", label: "Business", icon: Briefcase, tone: "travel" as const }] : []),
+    ...(perms.has("trips") || perms.has("reports") || perms.has("leave") ? [{ href: "/business", label: "Business", icon: Briefcase, tone: "travel" as const }] : []),
     ...baseItems.slice(1).filter((i) => (i.feature === null || perms.has(i.feature)) && (personalEnabled || i.href !== "/personal")),
     // Documents live inside Personal; a role that has Documents but not Personal still gets its own tab
     ...(perms.has("documents") && !personalShown ? [{ href: "/documents", label: "Docs", icon: FolderOpen, tone: "documents" as const }] : []),
@@ -133,7 +133,7 @@ export function MobileNav() {
       <nav className="relative z-50 shrink-0 border-t bg-background pb-[calc(env(safe-area-inset-bottom)*0.3)] md:hidden print:hidden">
         <div className="flex items-center justify-around h-16">
           {mainItems.map((item, index) => {
-            const isActive = item.label === "Business" ? pathname.startsWith("/trips") || pathname.startsWith("/reports") || pathname.startsWith("/projects") : pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href)) || (item.href === "/personal" && pathname.startsWith("/documents"));
+            const isActive = item.label === "Business" ? pathname.startsWith("/business") || pathname.startsWith("/trips") || pathname.startsWith("/reports") || pathname.startsWith("/projects") : pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href)) || (item.href === "/personal" && pathname.startsWith("/documents"));
             const Icon = item.icon;
             return (
               <Fragment key={item.href}>

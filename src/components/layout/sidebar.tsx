@@ -39,8 +39,8 @@ export function Sidebar() {
 
   const userNav = role === IPTV_CLIENT_ROLE ? [{ href: "/my-subscription", label: "My subscription", icon: Tv, tone: "subscriptions" as IconTone }] : [
     { href: "/", label: "Dashboard", icon: Home, tone: "home" as IconTone },
-    // Trips and Reports share one Business link; the switch between them is at the top of each page
-    ...(perms.has("trips") || perms.has("reports") ? [{ href: perms.has("trips") ? "/trips" : "/reports", label: "Business", icon: Briefcase, tone: "travel" as IconTone }] : []),
+    // One Business link opens the Business page; Trips, Projects, Reports and Vacation & sick leave are listed there and switched at the top of each page
+    ...(perms.has("trips") || perms.has("reports") || perms.has("leave") ? [{ href: "/business", label: "Business", icon: Briefcase, tone: "travel" as IconTone }] : []),
     ...(personalEnabled && perms.has("personal") ? [{ href: "/personal", label: "Personal", icon: Wallet, tone: "spend" as IconTone }] : []),
     // Documents live inside Personal; a role that has Documents but not Personal still gets its own link
     ...(perms.has("documents") && !(personalEnabled && perms.has("personal")) ? [{ href: "/documents", label: "Documents", icon: FolderOpen, tone: "documents" as IconTone }] : []),
@@ -65,7 +65,7 @@ export function Sidebar() {
 
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {userNav.map((item) => {
-            const isActive = item.label === "Business" ? pathname.startsWith("/trips") || pathname.startsWith("/reports") || pathname.startsWith("/projects") : pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href)) || (item.href === "/personal" && pathname.startsWith("/documents"));
+            const isActive = item.label === "Business" ? pathname.startsWith("/business") || pathname.startsWith("/trips") || pathname.startsWith("/reports") || pathname.startsWith("/projects") : pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href)) || (item.href === "/personal" && pathname.startsWith("/documents"));
             const Icon = item.icon;
             return (
               <Link key={item.href} href={item.href} title={item.label} style={toneStyle(item.tone)} className={cn("flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors max-lg:justify-center max-lg:px-0", isActive ? "tone-tile font-semibold" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground")}>

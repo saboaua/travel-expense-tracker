@@ -979,7 +979,7 @@ try {
     }
   });
 
-  await test("one Business link; Trips and Reports switch inside it", async () => {
+  await test("one Business link opens the Business page; Trips, Projects and Reports are listed there and switch inside it", async () => {
     const { ctx, page } = await newPage();
     await signIn(page, "pat@example.com", "Correct-Horse-1");
     await page.waitForURL((u) => u.pathname === "/");
@@ -988,8 +988,13 @@ try {
     assert((await side.getByRole("link", { name: /^Trips$/ }).count()) === 0, "separate Trips link still in the menu");
     assert((await side.getByRole("link", { name: /^Reports$/ }).count()) === 0, "separate Reports link still in the menu");
     await side.getByRole("link", { name: "Business" }).click();
+    await page.waitForURL((u) => u.pathname === "/business");
+    await page.getByTestId("biz-trips").waitFor();
+    await page.getByTestId("biz-reports").waitFor();
+    await page.getByTestId("biz-trips").click();
     await page.waitForURL((u) => u.pathname === "/trips");
     const sw = page.getByRole("navigation", { name: "Business sections" });
+    await sw.getByRole("link", { name: "Overview" }).waitFor();
     await sw.getByRole("link", { name: "Reports" }).click();
     await page.waitForURL((u) => u.pathname === "/reports");
     await page.getByRole("navigation", { name: "Business sections" }).getByRole("link", { name: "Trips" }).waitFor();
