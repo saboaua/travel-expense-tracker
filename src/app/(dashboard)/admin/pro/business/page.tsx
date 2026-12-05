@@ -62,7 +62,7 @@ export default function BusinessProPlansPage() {
   return (
     <div className="space-y-5 p-4 md:p-8">
       <ProSubHeader active="business" title="Business Pro plans" description="What owners can buy to run more than one business and add more people" />
-      <p className="rounded-xl bg-muted px-4 py-3 text-sm leading-relaxed">The free plan is one business. A plan is bought by the owner and covers every business they own, up to its limit. It includes every business feature. People pay with the bank accounts and Bitcoin set under Prices and payments, in {currency}.</p>
+      <p className="rounded-xl bg-muted px-4 py-3 text-sm leading-relaxed">The free plan is one business. A plan is bought by the owner and covers every business they own, up to its limit. It includes every business feature. People pay with the bank accounts and Bitcoin set under Pro prices and payments, in {currency}.</p>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert variant="success">{notice}</Alert>}
       {rows === null ? <p className="text-sm text-muted-foreground">Loading…</p> : (

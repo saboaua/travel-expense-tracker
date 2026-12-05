@@ -5,6 +5,7 @@ let fail = 0;
 const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
 
 eq("reference", userReference("4f1c2e9a-0000-4000-8000-000000000001"), "LIF-4F1C2");
+eq("a business payment is told apart", userReference("4f1c2e9a-0000-4000-8000-000000000001", "business"), "LIF-4F1C2-B");
 eq("same every time", userReference("4f1c2e9a-0000-4000-8000-000000000001"), userReference("4f1c2e9a-0000-4000-8000-000000000001"));
 eq("price monthly", priceFor({ monthly_price: 12, yearly_price: 120 }, "monthly"), 12);
 eq("price yearly", priceFor({ monthly_price: 12, yearly_price: 120 }, "yearly"), 120);

@@ -19,8 +19,9 @@ export const isPayPeriod = (v: unknown): v is PayPeriod => v === "monthly" || v 
 export const EMPTY_SETTINGS: PaymentSettings = { currency: "AWG", monthly_price: 0, yearly_price: 0, accounts: [], instructions: "", btc_enabled: false, btc_quote_minutes: 30, btc_confirmations: 2 };
 
 /** A short code the person puts in the bank description, the same every time for the same account. */
-export function userReference(userId: string): string {
-  return "LIF-" + userId.replace(/-/g, "").slice(0, 5).toUpperCase();
+export function userReference(userId: string, kind: "pro" | "business" = "pro"): string {
+  // Business Pro payments end in -B so the two are never mixed up on a bank statement
+  return "LIF-" + userId.replace(/-/g, "").slice(0, 5).toUpperCase() + (kind === "business" ? "-B" : "");
 }
 
 export function priceFor(s: Pick<PaymentSettings, "monthly_price" | "yearly_price">, period: PayPeriod): number {

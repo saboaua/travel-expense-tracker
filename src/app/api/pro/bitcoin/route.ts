@@ -65,7 +65,7 @@ export async function POST(request: Request) {
 
   const id = randomUUID();
   const expiresAt = new Date(Date.now() + settings.btc_quote_minutes * 60_000).toISOString();
-  const { error: insErr } = await db.from("plan_payments").insert({ id, user_id: user.id, period, amount: price, currency: settings.currency, method: "bitcoin", reference: userReference(user.id), status: "pending", ...(planId ? { kind: "business", business_plan_id: planId } : {}), btc_amount: amount, btc_rate_usd: Math.round(btcUsd * 100) / 100, expires_at: expiresAt });
+  const { error: insErr } = await db.from("plan_payments").insert({ id, user_id: user.id, period, amount: price, currency: settings.currency, method: "bitcoin", reference: userReference(user.id, kind), status: "pending", ...(planId ? { kind: "business", business_plan_id: planId } : {}), btc_amount: amount, btc_rate_usd: Math.round(btcUsd * 100) / 100, expires_at: expiresAt });
   if (insErr) {
     if (insErr.code === "23505") {
       const { data: againRow } = await db.from("plan_payments").select(PAYMENT_COLS).eq("user_id", user.id).eq("kind", kind).eq("status", "pending").maybeSingle();

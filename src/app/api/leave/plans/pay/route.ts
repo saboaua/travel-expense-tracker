@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   if (!(amount > 0)) return NextResponse.json({ error: "That plan has no price for this period." }, { status: 400 });
   const settings = await loadSettings(db);
   if (!settings || settings.accounts.length === 0) return NextResponse.json({ error: "Payment details are not set up yet. Ask your admin." }, { status: 400 });
-  const { error } = await db.from("plan_payments").insert({ user_id: user.id, period: body.period, amount, currency: settings.currency, method: "other", reference: userReference(user.id), status: "pending", kind: "business", business_plan_id: planId });
+  const { error } = await db.from("plan_payments").insert({ user_id: user.id, period: body.period, amount, currency: settings.currency, method: "other", reference: userReference(user.id, "business"), status: "pending", kind: "business", business_plan_id: planId });
   if (error && error.code !== "23505") return NextResponse.json({ error: "Could not send. Try again." }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

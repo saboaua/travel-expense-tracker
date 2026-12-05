@@ -99,7 +99,7 @@ export default function PaymentSettingsPage() {
 
   return (
     <div className="space-y-5 p-4 md:p-8">
-      <ProSubHeader active="payments" title="Prices and payments" description="What people see when they pick Pro, and the payments to check" />
+      <ProSubHeader active="payments" title="Pro prices and payments" description="Pro prices, the bank accounts and Bitcoin used for Pro and Business Pro, and every payment to check" />
       <PaymentsToCheck />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert variant="success">{notice}</Alert>}

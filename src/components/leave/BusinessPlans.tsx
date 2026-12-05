@@ -71,7 +71,7 @@ export function BusinessPlans() {
   const btcOpen = pending?.method === "bitcoin";
   const btcReady = btc.available;
   const showBtc = btcOpen || (tab === "bitcoin" && btcReady) || (!bankReady && btcReady);
-  const reference = uid ? userReference(uid) : "";
+  const reference = uid ? userReference(uid, "business") : "";
   const copy = async () => { try { await navigator.clipboard.writeText(reference); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the code is on screen to copy by hand */ } };
 
   const iPaid = async () => {
