@@ -1,3 +1,4 @@
+import { DEFAULT_APP_NAME } from "@/lib/brand-default";
 import { sharedCostText, type SharedCostNote } from "@/lib/personal/shared-costs";
 /**
  * The words of every phone alert. Two styles: "details" names the trip, flight, subscription or person with a date or
@@ -5,40 +6,43 @@ import { sharedCostText, type SharedCostNote } from "@/lib/personal/shared-costs
  */
 import type { PushDetail } from "@/lib/push-prefs";
 
+/** Every alert is sent under the brand name; this is the wording used only when none is set. */
+const APP_TITLE = DEFAULT_APP_NAME;
+
 export const PUSH_TEXT = {
-  invite: { title: "Lifolio", body: "You have a new sharing invite." },
-  accepted: { title: "Lifolio", body: "Your sharing invite was answered." },
-  shared: { title: "Lifolio", body: "Something new was shared with you." },
-  unshared: { title: "Lifolio", body: "A partner changed what they share with you." },
-  ended: { title: "Lifolio", body: "A sharing pairing has ended." },
-  view: { title: "Lifolio", body: "A partner opened something you shared." },
-  subscription: { title: "Lifolio", body: "A subscription payment is coming up." },
-  iptv: { title: "Lifolio", body: "Some IPTV clients are about to expire." },
-  sharedCost: { title: "Lifolio", body: "You have an update about your shared costs." },
-  iptvPending: { title: "Lifolio", body: "Some IPTV payments are still pending." },
-  iptvClient: { title: "Lifolio", body: "Your TV subscription is about to end." },
-  trip: { title: "Lifolio", body: "A trip is coming up. Open the app to check your plans." },
-  flight: { title: "Lifolio", body: "A flight on your trip changed. Open the app to check it." },
-  flightTomorrow: { title: "Lifolio", body: "You have a flight tomorrow. Open the app to check it." },
-  checklist: { title: "Lifolio", body: "Your trip checklist still has things to tick. Open the app to finish it." },
-  entryCard: { title: "Lifolio", body: "Your Aruba re-entry card is not done yet. Open the app to fill it in." },
-  afterTrip: { title: "Lifolio", body: "A trip has ended. Open the app to add your last receipts." },
-  reminder: { title: "Lifolio", body: "You have a reminder. Open the app to see it." },
-  document: { title: "Lifolio", body: "A document is about to expire. Open the app to check it." },
-  utility: { title: "Lifolio", body: "Time to add your utility bills for this month." },
-  billEmail: { title: "Lifolio", body: "A new utility bill arrived by email." },
-  budget: { title: "Lifolio", body: "A reminder about your monthly budget." },
-  gambling: { title: "Lifolio", body: "A reminder about your gambling limit. Open the app to check it." },
-  recap: { title: "Lifolio", body: "Your monthly recap is ready." },
-  priceDrop: { title: "Lifolio", body: "A price you watch dropped. Open the app to see it." },
-  householdList: { title: "Lifolio", body: "Something was added to the shared list." },
-  leave: { title: "Lifolio", body: "There is news about vacation or sick leave. Open the app to see it." },
-  fixedYearly: { title: "Lifolio", body: "A yearly bill is coming up. Open the app to check it." },
-  fixedMonthly: { title: "Lifolio", body: "A payment is due tomorrow. Open the app to check it." },
-  support: { title: "Lifolio", body: "A new support request arrived." },
-  badge: { title: "Lifolio", body: "You earned a new badge." },
-  accountRequest: { title: "Lifolio", body: "A new account request arrived." },
-  test: { title: "Lifolio", body: "Alerts are working on this device." },
+  invite: { title: APP_TITLE, body: "You have a new sharing invite." },
+  accepted: { title: APP_TITLE, body: "Your sharing invite was answered." },
+  shared: { title: APP_TITLE, body: "Something new was shared with you." },
+  unshared: { title: APP_TITLE, body: "A partner changed what they share with you." },
+  ended: { title: APP_TITLE, body: "A sharing pairing has ended." },
+  view: { title: APP_TITLE, body: "A partner opened something you shared." },
+  subscription: { title: APP_TITLE, body: "A subscription payment is coming up." },
+  iptv: { title: APP_TITLE, body: "Some IPTV clients are about to expire." },
+  sharedCost: { title: APP_TITLE, body: "You have an update about your shared costs." },
+  iptvPending: { title: APP_TITLE, body: "Some IPTV payments are still pending." },
+  iptvClient: { title: APP_TITLE, body: "Your TV subscription is about to end." },
+  trip: { title: APP_TITLE, body: "A trip is coming up. Open the app to check your plans." },
+  flight: { title: APP_TITLE, body: "A flight on your trip changed. Open the app to check it." },
+  flightTomorrow: { title: APP_TITLE, body: "You have a flight tomorrow. Open the app to check it." },
+  checklist: { title: APP_TITLE, body: "Your trip checklist still has things to tick. Open the app to finish it." },
+  entryCard: { title: APP_TITLE, body: "Your Aruba re-entry card is not done yet. Open the app to fill it in." },
+  afterTrip: { title: APP_TITLE, body: "A trip has ended. Open the app to add your last receipts." },
+  reminder: { title: APP_TITLE, body: "You have a reminder. Open the app to see it." },
+  document: { title: APP_TITLE, body: "A document is about to expire. Open the app to check it." },
+  utility: { title: APP_TITLE, body: "Time to add your utility bills for this month." },
+  billEmail: { title: APP_TITLE, body: "A new utility bill arrived by email." },
+  budget: { title: APP_TITLE, body: "A reminder about your monthly budget." },
+  gambling: { title: APP_TITLE, body: "A reminder about your gambling limit. Open the app to check it." },
+  recap: { title: APP_TITLE, body: "Your monthly recap is ready." },
+  priceDrop: { title: APP_TITLE, body: "A price you watch dropped. Open the app to see it." },
+  householdList: { title: APP_TITLE, body: "Something was added to the shared list." },
+  leave: { title: APP_TITLE, body: "There is news about vacation or sick leave. Open the app to see it." },
+  fixedYearly: { title: APP_TITLE, body: "A yearly bill is coming up. Open the app to check it." },
+  fixedMonthly: { title: APP_TITLE, body: "A payment is due tomorrow. Open the app to check it." },
+  support: { title: APP_TITLE, body: "A new support request arrived." },
+  badge: { title: APP_TITLE, body: "You earned a new badge." },
+  accountRequest: { title: APP_TITLE, body: "A new account request arrived." },
+  test: { title: APP_TITLE, body: "Alerts are working on this device." },
 } as const;
 export type PushKind = keyof typeof PUSH_TEXT;
 

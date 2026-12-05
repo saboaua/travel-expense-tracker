@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isUuid } from "@/lib/uuid";
 import { createClient } from "@/lib/supabase/server";
 import { FLIGHT_COLS } from "@/lib/columns";
 import { buildFlightIcs, flightIcsName, isFlightReminder, type CalendarFlight } from "@/lib/flight-calendar";
@@ -6,7 +7,6 @@ import { callSharing } from "@/lib/sharing-server";
 
 export const dynamic = "force-dynamic";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The calendar file for one flight: the signed-in person's own, or one on a trip a partner shared with them.
@@ -15,7 +15,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!UUID.test(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!isUuid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

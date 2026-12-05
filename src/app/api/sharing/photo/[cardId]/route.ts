@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createAdmin } from "@supabase/supabase-js";
 import { LOYALTY_BUCKET } from "@/lib/loyalty-image";
-import { isUuid } from "@/lib/sharing";
+import { isUuid } from "@/lib/uuid";
 import { callSharing, jsonError, noStore, withSharingUser } from "@/lib/sharing-server";
 
 export const dynamic = "force-dynamic";

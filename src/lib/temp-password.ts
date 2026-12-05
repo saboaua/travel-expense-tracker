@@ -1,8 +1,6 @@
 import { randomInt } from "crypto";
 import { TEMP_PASSWORD_TTL_HOURS } from "@/lib/temp-password-config";
 
-export { TEMP_PASSWORD_TTL_HOURS, isTempPasswordExpired } from "@/lib/temp-password-config";
-
 const UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const LOWER = "abcdefghijkmnpqrstuvwxyz";
 const DIGITS = "23456789";

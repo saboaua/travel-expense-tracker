@@ -1,7 +1,8 @@
 import {
-  inviteSentMessage, SHARING_LIMITS, activePartners, buildSharingNotifications, cleanSharedCards, cleanSharedTrips, isUuid,
+  inviteSentMessage, SHARING_LIMITS, activePartners, buildSharingNotifications, cleanSharedCards, cleanSharedTrips,
   isValidEmail, nextInvitePopup, normalizeEmail, sharedWith, sharingErrorCode, sharingMessage, statusForCode, type SharingOverview,
 } from "../src/lib/sharing";
+import { isUuid } from "../src/lib/uuid";
 import { sameOrigin, callSharing } from "../src/lib/sharing-server";
 import { FEATURES, effectivePermissions } from "../src/lib/access";
 

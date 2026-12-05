@@ -1,12 +1,13 @@
 "use client";
 
+import { DEFAULT_APP_NAME } from "@/lib/brand-default";
 import { applyBrandColor } from "@/lib/brand-color";
 import { useEffect, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export type Brand = { appName: string; logoUrl: string | null; primaryColor: string; personalEnabled: boolean };
 
-const INITIAL: Brand = { appName: "Expense Tracker", logoUrl: null, primaryColor: "#4f46e5", personalEnabled: true };
+const INITIAL: Brand = { appName: DEFAULT_APP_NAME, logoUrl: null, primaryColor: "#4f46e5", personalEnabled: true };
 const FRESH_MS = 60_000;
 
 let current: Brand = INITIAL;

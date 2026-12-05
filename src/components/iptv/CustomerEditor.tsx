@@ -176,7 +176,7 @@ export function CustomerEditor({ id }: { id: string }) {
               <Input readOnly value={link} aria-label="Client link" onFocus={(e) => e.currentTarget.select()} />
               <div className="grid grid-cols-3 gap-2">
                 <Button variant="outline" onClick={() => void copy(link)}>Copy</Button>
-                {sendLink ? <a href={sendLink} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center justify-center rounded-lg border text-sm font-medium hover:bg-accent">Send</a> : <span />}
+                {sendLink ? <a href={sendLink} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 md:h-10 items-center justify-center rounded-lg border text-sm font-medium hover:bg-accent">Send</a> : <span />}
                 <Button variant="outline" onClick={() => void stopLink()}>Stop</Button>
               </div>
             </>

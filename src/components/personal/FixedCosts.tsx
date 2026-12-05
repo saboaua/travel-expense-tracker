@@ -565,7 +565,7 @@ function EntryList({ rows, onDelete }: { rows: FixedEntry[]; onDelete: (id: stri
         <li key={r.id} className="flex items-center justify-between gap-2 border-t py-2 text-sm first:border-0" data-testid="fixed-entry">
           <span>{r.on_date}</span>
           <span className="flex items-center gap-1"><b className="tabular-nums"><AmountText amount={r.amount} currency={r.currency} /></b>
-            <button type="button" aria-label={`Delete ${r.on_date}`} onClick={() => r.id && onDelete(r.id)} className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><Trash2 className="h-4 w-4" aria-hidden="true" /></button></span>
+            <button type="button" aria-label={`Delete ${r.on_date}`} onClick={() => r.id && onDelete(r.id)} className="inline-flex h-11 w-11 md:h-10 md:w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><Trash2 className="h-4 w-4" aria-hidden="true" /></button></span>
         </li>
       ))}
     </ul>

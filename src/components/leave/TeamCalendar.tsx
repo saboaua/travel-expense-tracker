@@ -53,12 +53,12 @@ export function TeamCalendar({ s }: { s: OrgState }) {
   const agenda = useMemo(() => eachDay(s.today, agendaTo).filter((d) => byDay.has(d) || holidays.has(d) || closed.has(d)), [s.today, agendaTo, byDay, holidays, closed]);
 
   return (
-    <div className={cn("space-y-3", view === "month" && "md:grid md:grid-cols-[minmax(0,42rem)_minmax(0,1fr)] md:items-start md:gap-x-4 md:gap-y-3 md:space-y-0")} data-testid="leave-team-calendar">
-      <Tabs className={view === "month" ? "md:col-start-1" : undefined} label="Calendar view" value={view} onChange={(v) => setView(v as typeof view)} size="sm" fullWidth options={[{ id: "month", label: "Month" }, { id: "agenda", label: "Agenda" }]} semantics="group" />
-      {team.failed && <p role="alert" className="md:col-span-2 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" data-testid="tc-failed">The calendar could not load. Run the latest SQL file, then reload.</p>}
+    <div className={cn("space-y-3", view === "month" && "xl:grid xl:grid-cols-[minmax(0,42rem)_minmax(0,1fr)] xl:items-start xl:gap-x-4 xl:gap-y-3 xl:space-y-0")} data-testid="leave-team-calendar">
+      <Tabs className={view === "month" ? "xl:col-start-1" : undefined} label="Calendar view" value={view} onChange={(v) => setView(v as typeof view)} size="sm" fullWidth options={[{ id: "month", label: "Month" }, { id: "agenda", label: "Agenda" }]} semantics="group" />
+      {team.failed && <p role="alert" className="xl:col-span-2 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" data-testid="tc-failed">The calendar could not load. Run the latest SQL file, then reload.</p>}
       {view === "month" ? (
         <>
-          <div className="rounded-2xl border bg-card p-3 md:col-start-1 md:p-4">
+          <div className="rounded-2xl border bg-card p-3 xl:col-start-1 md:p-4">
             <div className="mb-2 flex items-center justify-between">
               <button type="button" className="flex h-11 w-11 items-center justify-center rounded-lg disabled:opacity-30" disabled={!canBack} onClick={() => step(-1)} aria-label="Previous month" data-testid="tc-prev"><ChevronLeft className="h-5 w-5" /></button>
               <b className="text-[15px]" data-testid="tc-title">{MONTHS[cur.m]} {cur.y}</b>
@@ -87,7 +87,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
             </div>
             <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-primary" />Away</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-primary" />Waiting for an answer</span><span><i className="mr-1 inline-block h-2 w-2 rounded bg-amber-200" />Holiday</span><span><i className="mr-1 inline-block h-2 w-2 rounded bg-slate-300" />Company closed</span></p>
           </div>
-          <section className="rounded-2xl border bg-card px-4 md:sticky md:top-4 md:col-start-2 md:row-span-2 md:row-start-1" data-testid="tc-list">
+          <section className="rounded-2xl border bg-card px-4 xl:sticky xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1" data-testid="tc-list">
             <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">{longDate(picked)}</b></div>
             {holidays.get(picked) && <p className="border-b py-2 text-sm">Holiday: {holidays.get(picked)}</p>}
             {closed.has(picked) && <p className="border-b py-2 text-sm">Company closed ({PART_WORD[closed.get(picked)!].toLowerCase()})</p>}

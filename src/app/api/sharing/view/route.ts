@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
-import { SHARE_KINDS, isUuid, type ShareKind } from "@/lib/sharing";
+import { SHARE_KINDS, type ShareKind } from "@/lib/sharing";
+import { isUuid } from "@/lib/uuid";
 import { pushItemTitle, pushLookup, pushName, sendPush } from "@/lib/push";
 import { callSharing, jsonError, noStore, withSharingUser } from "@/lib/sharing-server";
 

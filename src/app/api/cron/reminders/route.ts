@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { cronAuthorized } from "@/lib/cron-auth";
-import { createClient } from "@supabase/supabase-js";
+import { cronGate } from "@/lib/cron-db";
 import { notifyJobFailure } from "@/lib/telegram-alerts";
 import { flushHeldPushes, sendPush } from "@/lib/push";
 import { budgetAlerts, monthlyRecaps, gamblingAlerts, paymentDayAlerts, yearlyBillAlerts, utilityReminders, documentsExpiring, flightsTomorrow, tripStartingSoon, tripsEnded, checklistReminders, entryCardReminders } from "@/lib/push-reminders";
@@ -24,9 +23,9 @@ export const maxDuration = 60;
  * Documents about to expire are reminded once per step. With the person's "details" style the alert names the trip, flight or subscription (never an amount, number or code); with "private" it only says something is coming up. Email is not sent: the app has no email service.
  */
 export async function GET(req: Request) {
-  if (!cronAuthorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Service role key missing" }, { status: 503 });
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const gate = cronGate(req);
+  if ("error" in gate) return gate.error;
+  const db = gate.db;
   const today = todayISO();
   try {
     // bills your bank pays by itself are marked paid on their day, before the reminders look at what is still open

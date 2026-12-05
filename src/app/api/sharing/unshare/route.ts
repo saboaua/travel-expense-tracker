@@ -1,6 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { pushLookup, pushName, pushShareItem, sendPush } from "@/lib/push";
-import { isUuid } from "@/lib/sharing";
+import { isUuid } from "@/lib/uuid";
 import { callSharing, jsonError, noStore, withSharingUser } from "@/lib/sharing-server";
 
 export const dynamic = "force-dynamic";

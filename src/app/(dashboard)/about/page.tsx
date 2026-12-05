@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DEFAULT_APP_NAME } from "@/lib/brand-default";
 import Link from "next/link";
 import { ChevronRight, ImageIcon, Mail, Shield } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "About" };
 export default async function AboutPage() {
   const brand = await getBrand();
   const info = aboutInfo(process.env.NEXT_PUBLIC_APP_VERSION, process.env.NEXT_PUBLIC_BUILD_ID, process.env.NEXT_PUBLIC_BUILD_TIME);
-  const name = brand.appName || "Lifolio";
+  const name = brand.appName || DEFAULT_APP_NAME;
   const line = "flex items-center justify-between border-t py-3 text-[15px] first:border-t-0";
 
   return (

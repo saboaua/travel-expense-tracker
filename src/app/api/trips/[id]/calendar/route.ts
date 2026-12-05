@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
+import { isUuid } from "@/lib/uuid";
 import { createClient } from "@/lib/supabase/server";
 import { buildTripIcs, icsFileName, isReminder, type CalendarTrip } from "@/lib/trip-calendar";
 
 export const dynamic = "force-dynamic";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The calendar file for one of the signed-in person's trips.
@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!UUID.test(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!isUuid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const supabase = await createClient();
   const {

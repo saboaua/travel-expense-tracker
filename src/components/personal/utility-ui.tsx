@@ -2,7 +2,7 @@ import { Check, CircleAlert, Clock, Container, Droplet, Mail, Paperclip, Phone, 
 import { cn } from "@/lib/utils";
 import { IconTile } from "@/components/ui/icon-tile";
 import { toneStyle, type IconTone } from "@/lib/icon-tones";
-import { monthShort, type BillRow } from "@/lib/personal/utilities";
+import { monthShort } from "@/lib/personal/utilities";
 
 const KINDS: Record<string, { icon: LucideIcon; tone: IconTone }> = {
   water: { icon: Droplet, tone: "water" },
@@ -66,11 +66,10 @@ export function SplitBar({ parts, label }: { parts: { kind: string; pct: number 
   );
 }
 
-export type { BillRow };
 
 export { Money } from "@/components/ui/money";
 
-const BTN = "inline-flex h-10 min-w-[104px] items-center justify-center gap-1.5 rounded-[10px] px-3 text-[13.5px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const BTN = "inline-flex h-11 md:h-10 min-w-[104px] items-center justify-center gap-1.5 rounded-[10px] px-3 text-[13.5px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 export const payBtn = `${BTN} bg-primary text-primary-foreground shadow-sm`;
 export const reviewBtn = `${BTN} border border-primary/25 bg-primary/10 text-primary`;
 export const addAmountBtn = `${BTN} border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100`;

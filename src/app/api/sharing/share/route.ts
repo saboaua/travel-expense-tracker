@@ -1,6 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { pushItemTitle, pushLookup, pushName, sendPush } from "@/lib/push";
-import { SHARE_KINDS, isUuid, type ShareKind } from "@/lib/sharing";
+import { SHARE_KINDS, type ShareKind } from "@/lib/sharing";
+import { isUuid } from "@/lib/uuid";
 import { loadLimits, whoIs } from "@/lib/limits-server";
 import { sharingStatus } from "@/lib/limits";
 import { todayISO } from "@/lib/utils";

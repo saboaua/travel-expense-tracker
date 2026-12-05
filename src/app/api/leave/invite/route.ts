@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isUuid } from "@/lib/uuid";
 import { getBrand } from "@/lib/brand-icon";
 import { sendEmail } from "@/lib/email";
 import { escapeHtml } from "@/lib/telegram-notify";
@@ -12,7 +13,6 @@ import { todayISO } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 type Body = { orgId?: unknown; email?: unknown; role?: unknown; canApprove?: unknown; canExport?: unknown; approvesOwn?: unknown; onSchedule?: unknown; approverId?: unknown; start?: unknown; days?: unknown; carried?: unknown; firstName?: unknown; lastName?: unknown; companyNumber?: unknown };
-const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 const num = (v: unknown, max: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v * 2) / 2 : null);
 
 async function mail(to: string, org: string, by: string | null, origin: string) {
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     const by = (me as { first_name?: string | null; full_name?: string | null } | null)?.first_name || (me as { full_name?: string | null } | null)?.full_name || null;
 
     if (b.resend) {
-      if (!uuid(b.memberId)) return leaveError("not_found");
+      if (!isUuid(b.memberId)) return leaveError("not_found");
       const { data: m } = await supabase.from("leave_members").select("email, org_id").eq("id", b.memberId).maybeSingle();
       if (!m) return leaveError("not_found");
       const r = await supabase.rpc("leave_resend_invite", { p_member: b.memberId });
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, emailed: sent.ok }, { headers: { "Cache-Control": "no-store" } });
     }
 
-    if (!uuid(b.orgId) || typeof b.email !== "string" || !isRole(b.role) || b.role === "owner") return leaveError("bad_role");
+    if (!isUuid(b.orgId) || typeof b.email !== "string" || !isRole(b.role) || b.role === "owner") return leaveError("bad_role");
     const start = isIsoDate(b.start) ? b.start : todayISO();
     const days = b.days == null ? null : num(b.days, 100);
     const carried = b.carried == null ? 0 : num(b.carried, 100);
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     const allowance = days == null ? null : proRate(days, start, year);
     const r = await supabase.rpc("leave_add_member", {
       p_org: b.orgId, p_email: b.email, p_role: b.role, p_can_approve: b.canApprove === true, p_can_export: b.canExport === true, p_approves_own: b.approvesOwn === true,
-      p_on_schedule: b.onSchedule !== false, p_approver: uuid(b.approverId) ? b.approverId : null, p_start: start, p_allowance: allowance, p_carried: carried, p_days_per_year: days,
+      p_on_schedule: b.onSchedule !== false, p_approver: isUuid(b.approverId) ? b.approverId : null, p_start: start, p_allowance: allowance, p_carried: carried, p_days_per_year: days,
     });
     if (r.error) return dbError(r.error.message);
     // Name and company number go on right after the person is added; the person is added either way

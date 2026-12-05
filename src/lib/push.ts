@@ -2,12 +2,11 @@ import { getBrand } from "@/lib/brand-icon";
 import * as webpush from "web-push";
 import { createClient } from "@supabase/supabase-js";
 
-import { DEFAULT_PUSH_PREFS, normalizePushSettings, PUSH_TZ, type PushPref, type PushPrefs, type PushSettings } from "@/lib/push-prefs";
-import { PUSH_TEXT, pushMessage, type PushData, type PushKind } from "@/lib/push-text";
+import { normalizePushSettings, PUSH_TZ, type PushPref, type PushSettings } from "@/lib/push-prefs";
+import { pushMessage, type PushData, type PushKind } from "@/lib/push-text";
 import { escapeHtml, inQuietHours, localHour, sendToUser } from "@/lib/telegram-notify";
 import { TELEGRAM_KEYS, type TelegramKey } from "@/lib/telegram-kinds";
-export { DEFAULT_PUSH_PREFS, PUSH_TEXT };
-export type { PushPref, PushPrefs, PushSettings, PushData, PushKind };
+export type { PushPref, PushData, PushKind };
 
 const PUSH_URL: Partial<Record<PushKind, string>> = { reminder: "/personal/reminders", subscription: "/personal/subscriptions", iptv: "/admin/iptv", iptvClient: "/", trip: "/trips", flight: "/trips", flightTomorrow: "/trips", afterTrip: "/trips", checklist: "/trips", entryCard: "/trips", document: "/documents", utility: "/personal/utilities", billEmail: "/personal/utilities", budget: "/personal/budget", gambling: "/personal/fixed/gambling", recap: "/personal/recap", priceDrop: "/personal/groceries/watches", householdList: "/personal/household", leave: "/business/leave", sharedCost: "/personal/household/shared", iptvPending: "/admin/iptv/earnings", fixedYearly: "/personal/fixed", fixedMonthly: "/personal/fixed", support: "/admin/support", badge: "/profile/badges", accountRequest: "/admin/account-requests", invite: "/profile#sharing", accepted: "/profile#sharing", shared: "/trips", unshared: "/trips" };
 

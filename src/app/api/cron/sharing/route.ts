@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { cronAuthorized } from "@/lib/cron-auth";
-import { createClient } from "@supabase/supabase-js";
+import { cronGate } from "@/lib/cron-db";
 import { notifyJobFailure } from "@/lib/telegram-alerts";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +10,9 @@ export const dynamic = "force-dynamic";
  * by itself and writes a critical "leak_blocked" security event; this job then tells the admins.
  */
 export async function GET(req: Request) {
-  if (!cronAuthorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Service role key missing" }, { status: 503 });
-  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const gate = cronGate(req);
+  if ("error" in gate) return gate.error;
+  const supabase = gate.db;
   try {
     const { data, error } = await supabase.rpc("sharing_integrity_check");
     if (error) {

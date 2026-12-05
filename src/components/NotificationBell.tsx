@@ -67,7 +67,7 @@ export function NotificationBell({ notifications }: { notifications: AppNotifica
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={visible.length ? `Notifications, ${visible.length} need attention` : "Notifications, nothing new"}
-        className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border bg-background text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="relative inline-flex h-11 w-11 md:h-10 md:w-10 items-center justify-center rounded-full border bg-background text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <Bell className="h-5 w-5" />
         {top && (

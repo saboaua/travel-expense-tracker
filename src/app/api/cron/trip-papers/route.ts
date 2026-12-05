@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { cronAuthorized } from "@/lib/cron-auth";
-import { createClient } from "@supabase/supabase-js";
+import { cronGate } from "@/lib/cron-db";
 import { notifyJobFailure } from "@/lib/telegram-alerts";
 import { PAPER_BUCKET, dueEndDate } from "@/lib/trip-papers";
 import { todayISO } from "@/lib/utils";
@@ -10,9 +9,9 @@ export const maxDuration = 60;
 
 /** Daily: removes the trip papers of trips that ended a week ago or more. The files go first, then the rows, so a failed file leaves the row to try again tomorrow. */
 export async function GET(req: Request) {
-  if (!cronAuthorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Service role key missing" }, { status: 503 });
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const gate = cronGate(req);
+  if ("error" in gate) return gate.error;
+  const db = gate.db;
   try {
     const { data: trips, error } = await db.from("trips").select("id").not("end_date", "is", null).lte("end_date", dueEndDate(todayISO())).limit(2000);
     if (error) throw new Error(error.message);

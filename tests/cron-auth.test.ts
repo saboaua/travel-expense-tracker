@@ -24,4 +24,13 @@ eq(cronAuthorized(req("Bearer ping-value"), "REMINDER_PING_SECRET"), true, "the 
 eq(cronAuthorized(req("Bearer ping-value")), false, "the ping secret does not open the other jobs");
 eq(cronAuthorized(req("Bearer s3cret-value"), "REMINDER_PING_SECRET"), false, "the cron secret is not the ping secret");
 
+// Every scheduled job starts with the secret check: a new one cannot be left open by accident
+import { readdirSync, readFileSync, existsSync } from "node:fs";
+for (const dir of readdirSync("src/app/api/cron")) {
+  const f = `src/app/api/cron/${dir}/route.ts`;
+  if (!existsSync(f)) continue;
+  const src = readFileSync(f, "utf8");
+  eq(/cronGate\(req|cronAuthorized\(req/.test(src), true, `cron job ${dir} checks the secret`);
+}
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }

@@ -137,9 +137,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             ))}
           </nav>
           {reportsLocked ? (
-            <Link href="/personal/pro" className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-accent" data-testid="year-excel-pro"><Crown className="h-4 w-4 text-amber-600" /> Export {year}</Link>
+            <Link href="/personal/pro" className="inline-flex h-11 md:h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-accent" data-testid="year-excel-pro"><Crown className="h-4 w-4 text-amber-600" /> Export {year}</Link>
           ) : (
-            <a href={`/api/export/year/${year}/excel`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">
+            <a href={`/api/export/year/${year}/excel`} className="inline-flex h-11 md:h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">
               <Download className="h-4 w-4" /> Export {year}
             </a>
           )}
@@ -160,7 +160,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <Receipt className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
           <p className="font-medium">No expenses in {year}</p>
           <p className="mb-4 mt-1 text-sm text-muted-foreground">Add a trip and scan a receipt to see your reports here.</p>
-          <Link href="/trips/new" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">New trip</Link>
+          <Link href="/trips/new" className="inline-flex h-11 md:h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">New trip</Link>
         </div>
       ) : (
         <>

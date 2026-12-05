@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { cronAuthorized } from "@/lib/cron-auth";
-import { createClient } from "@supabase/supabase-js";
+import { cronGate } from "@/lib/cron-db";
 import { todayISO } from "@/lib/utils";
 import { notifyJobFailure } from "@/lib/telegram-alerts";
 import { pruneUpdates } from "@/lib/telegram-updates";
@@ -12,9 +11,9 @@ export const dynamic = "force-dynamic";
 
 /** Daily job (see vercel.json): trip and document reminders to travellers, then the weekly summary (Mondays) to everyone and the health summary to admins. Vercel sends the CRON_SECRET. */
 export async function GET(req: Request) {
-  if (!cronAuthorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Service role key missing" }, { status: 503 });
-  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const gate = cronGate(req);
+  if ("error" in gate) return gate.error;
+  const supabase = gate.db;
   const today = todayISO();
   try {
     const reminders = await runTripReminders(supabase, today);

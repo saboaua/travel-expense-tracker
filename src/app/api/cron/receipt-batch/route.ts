@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { after } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { cronAuthorized } from "@/lib/cron-auth";
+import { cronGate } from "@/lib/cron-db";
 import { notifyJobFailure } from "@/lib/telegram-alerts";
 import { batchTick } from "@/lib/receipt-batch";
 import { supabaseDeps, supabaseStore } from "@/lib/receipt-batch-db";
@@ -15,9 +14,9 @@ export const maxDuration = 60;
  * limit and without anyone keeping a page open. Only one step works at a time (the run is locked). Photos past their limit are deleted every step.
  */
 export async function GET(req: Request) {
-  if (!cronAuthorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Service role key missing" }, { status: 503 });
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const gate = cronGate(req);
+  if ("error" in gate) return gate.error;
+  const db = gate.db;
   try {
     const r = await batchTick(supabaseStore(db), supabaseDeps(db), { budgetMs: 30000 });
     if (r.more) {

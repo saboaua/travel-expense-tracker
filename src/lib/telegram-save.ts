@@ -15,7 +15,7 @@ import { kindLabel, type DocKind } from "@/lib/documents";
 import type { DocumentFields } from "@/lib/mrz";
 import { DOC_BUCKET } from "@/lib/document-upload";
 import { isMissingColumn } from "@/lib/columns";
-import { formatSavedRef, type SavedRef } from "@/lib/telegram-upload";
+import { type SavedRef } from "@/lib/telegram-upload";
 import { escapeHtml } from "@/lib/telegram-notify";
 import { todayISO } from "@/lib/utils";
 
@@ -271,4 +271,3 @@ export async function removeSaved(supabase: SupabaseClient, userId: string, ref:
   return true;
 }
 
-export { formatSavedRef };

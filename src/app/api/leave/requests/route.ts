@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
+import { isUuid } from "@/lib/uuid";
 import { isDayPart, isIsoDate } from "@/lib/leave/days";
 import { dbError, leaveError, withLeaveUser } from "@/lib/leave/server";
 import { notifyLeave } from "@/lib/leave/notify";
 
 export const dynamic = "force-dynamic";
 
-const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 type Body = { action?: unknown; orgId?: unknown; from?: unknown; fromPart?: unknown; to?: unknown; toPart?: unknown; note?: unknown; memberId?: unknown; requestId?: unknown; approve?: unknown };
 type Req = { id: string; org_id: string; member_id: string; status: string };
 
@@ -21,15 +21,15 @@ export async function POST(request: Request) {
     const fetchReq = async (id: string) => ((await supabase.from("leave_requests").select("id, org_id, member_id, status").eq("id", id).maybeSingle()).data ?? null) as Req | null;
 
     if (b.action === "submit") {
-      if (!uuid(b.orgId) || !isIsoDate(b.from) || !isIsoDate(b.to) || !isDayPart(b.fromPart) || !isDayPart(b.toPart)) return leaveError("bad_dates");
-      const r = await supabase.rpc("leave_submit_request", { p_org: b.orgId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null, p_member: uuid(b.memberId) ? b.memberId : null });
+      if (!isUuid(b.orgId) || !isIsoDate(b.from) || !isIsoDate(b.to) || !isDayPart(b.fromPart) || !isDayPart(b.toPart)) return leaveError("bad_dates");
+      const r = await supabase.rpc("leave_submit_request", { p_org: b.orgId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null, p_member: isUuid(b.memberId) ? b.memberId : null });
       if (r.error) return dbError(r.error.message);
       const req = await fetchReq(String(r.data));
       if (req) await notifyLeave(req.status === "pending" ? "requested" : "approved", req.org_id, req.member_id, actor, origin);
       return ok({ id: r.data, status: req?.status ?? "pending" });
     }
     if (b.action === "decide") {
-      if (!uuid(b.requestId) || typeof b.approve !== "boolean") return leaveError("not_found");
+      if (!isUuid(b.requestId) || typeof b.approve !== "boolean") return leaveError("not_found");
       const r = await supabase.rpc("leave_decide_request", { p_request: b.requestId, p_approve: b.approve, p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null });
       if (r.error) return dbError(r.error.message);
       const req = await fetchReq(b.requestId);
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
       return ok();
     }
     if (b.action === "cancel") {
-      if (!uuid(b.requestId)) return leaveError("not_found");
+      if (!isUuid(b.requestId)) return leaveError("not_found");
       const r = await supabase.rpc("leave_cancel_request", { p_request: b.requestId });
       if (r.error) return dbError(r.error.message);
       return ok();

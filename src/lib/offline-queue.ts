@@ -12,10 +12,9 @@
  *    being retried forever.
  */
 
-import { enqueue, newId, runOutbox, syncOutbox, type Handlers, type OutboxItem, type OutboxStore, type PushOutcome as Outcome, type SyncResult } from "@/lib/outbox";
+import { enqueue, newId, runOutbox, type Handlers, type OutboxItem, type OutboxStore, type PushOutcome as Outcome, type SyncResult } from "@/lib/outbox";
 
-export { QUEUE_EVENT } from "@/lib/outbox";
-export type { QueueStatus, SyncResult } from "@/lib/outbox";
+export type { SyncResult } from "@/lib/outbox";
 
 export const EXPENSE_KIND = "expense.create";
 
@@ -171,4 +170,3 @@ export function runSync(store: QueueStore, api: SyncApi, userId: string): Promis
 /** Keeps a new expense on the device. Resolves false if the browser would not store it (private mode, storage full). */
 export const enqueueExpense = (item: QueuedExpense): Promise<boolean> => enqueue(item);
 
-export { syncOutbox };

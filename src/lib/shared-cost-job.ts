@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendPush, pushName } from "@/lib/push";
-import { followUpDue, isFollowUp, ledgerMonths, monthName, reminderText, type FollowUp, type Ledger, type LedgerMonth } from "@/lib/personal/shared-costs";
+import { followUpDue, isFollowUp, ledgerMonths, reminderText, type FollowUp, type Ledger, type LedgerMonth } from "@/lib/personal/shared-costs";
 import { formatCurrency } from "@/lib/utils";
 import { shiftMonth } from "@/lib/personal/utilities";
 
@@ -83,4 +83,3 @@ export async function sharedCostJob(db: Db, today: string, onlyHousehold?: strin
   return notified;
 }
 
-export { monthName };
