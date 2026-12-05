@@ -17,6 +17,7 @@ import { resetBrandCache, useBrand } from "@/lib/use-brand";
 import { toneStyle, type IconTone } from "@/lib/icon-tones";
 import { IconTile } from "@/components/ui/icon-tile";
 import { AddButton } from "@/components/layout/AddFab";
+import { useKeyboardOpen } from "@/lib/use-keyboard-open";
 
 const baseItems = [
   { href: "/", label: "Home", icon: Home, feature: null, tone: "home" },
@@ -30,6 +31,7 @@ export function MobileNav() {
   const [open, setOpen] = useState(false);
   const { role, perms } = useAccess();
   const { personalEnabled } = useBrand();
+  const keyboard = useKeyboardOpen();
 
   useEffect(() => { setOpen(false); }, [pathname]);
 
@@ -65,7 +67,7 @@ export function MobileNav() {
 
   return (
     <>
-      {open && (
+      {open && !keyboard && (
         <div className="app-frame fixed inset-0 z-40 md:hidden">
           <button type="button" className="absolute inset-0 bg-black/40" aria-label="Close menu" onClick={() => setOpen(false)} />
           <div className="absolute bottom-[calc(4rem+env(safe-area-inset-bottom)*0.3)] left-0 right-0 rounded-t-2xl border bg-card shadow-lg p-4 max-h-[70vh] overflow-y-auto">
@@ -130,7 +132,7 @@ export function MobileNav() {
         </div>
       )}
 
-      <nav className="relative z-50 shrink-0 border-t bg-background pb-[calc(env(safe-area-inset-bottom)*0.3)] md:hidden print:hidden">
+      <nav className={cn("relative z-50 shrink-0 border-t bg-background pb-[calc(env(safe-area-inset-bottom)*0.3)] md:hidden print:hidden", keyboard && "hidden")}>
         <div className="flex items-center justify-around h-16">
           {mainItems.map((item, index) => {
             const isActive = item.label === "Business" ? pathname.startsWith("/business") || pathname.startsWith("/trips") || pathname.startsWith("/reports") || pathname.startsWith("/projects") : pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href)) || (item.href === "/personal" && pathname.startsWith("/documents"));
