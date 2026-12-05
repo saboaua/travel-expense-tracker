@@ -26,7 +26,7 @@ async function main() {
   }
   await db.exec("alter table public.profiles add column if not exists last_name text");
   await db.exec("create table public.plan_payments (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id), period text, amount numeric, status text default 'pending', kind text default 'pro', business_plan_id uuid, created_at timestamptz default now())");
-  for (const f of ["1", "2", "3", "4", "5", "7", "8", "9", "10", "10"]) await db.exec(readFileSync(`supabase/migration_leave_${f}.sql`, "utf8")); // the last one twice: safe to run again
+  for (const f of ["1", "2", "3", "4", "5", "7", "8", "9", "10", "11", "11"]) await db.exec(readFileSync(`supabase/migration_leave_${f}.sql`, "utf8")); // the last one twice: safe to run again
   await admin("update leave_settings set free_places = 20 where id = 1");
   const org = (await as(OWNER, "select public.leave_create_org('Harbor', 'AW', 'UTC', false) as id")).rows[0].id as string;
   const add = async (email: string, role: string) => (await as<{ id: string }>(OWNER, "select public.leave_add_member($1, $2, $3, false, false, false, true, null, '2015-01-01'::date, 20, 0, 20) as id", [org, email, role])).rows[0].id;
@@ -73,6 +73,19 @@ async function main() {
   await admin("update profiles set first_name = null where id = $1", [MARIA]);
   const ex3 = await as<{ leave_export: { people: Record<string, unknown>[] } }>(OWNER, "select public.leave_export($1, 2026)", [org]);
   eq("export: with no profile name, HR's name is used", ex3.rows[0]?.leave_export.people.find((x) => x.email === "maria@example.com")?.name, "Maria Lopez");
+
+  // ---- company logo: only the owner, only a small picture
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==";
+  ok("the owner sets a logo", !(await as(OWNER, "select public.leave_set_logo($1, $2)", [org, png])).error);
+  eq("saved", (await admin("select logo from leave_orgs where id = $1", [org]))[0].logo, png);
+  ok("HR cannot set it", code(await as(HR, "select public.leave_set_logo($1, $2)", [org, png]), "not_allowed"));
+  ok("a stranger cannot", code(await as(STRANGER, "select public.leave_set_logo($1, $2)", [org, png]), "not_allowed"));
+  ok("an SVG is refused", code(await as(OWNER, "select public.leave_set_logo($1, 'data:image/svg+xml;base64,PHN2Zz4=')", [org]), "bad_logo"));
+  ok("a link is refused", code(await as(OWNER, "select public.leave_set_logo($1, 'https://x.test/a.png')", [org]), "bad_logo"));
+  ok("an oversized picture is refused", code(await as(OWNER, "select public.leave_set_logo($1, $2)", [org, `data:image/png;base64,${"A".repeat(150001)}`]), "bad_logo"));
+  ok("the owner removes it", !(await as(OWNER, "select public.leave_set_logo($1, null)", [org])).error);
+  eq("removed", (await admin("select logo from leave_orgs where id = $1", [org]))[0].logo, null);
+  ok("members can read the logo with the business", !(await as(MARIA, "select logo from leave_orgs where id = $1", [org])).error);
   if (fail) process.exit(1);
   console.log("leave person ok");
 }

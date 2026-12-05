@@ -9,6 +9,7 @@ import { SECTIONS, cleanSections, type SectionId } from "@/lib/leave/sections";
 import { Field, Msg, Panel } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
+import { LogoPanel } from "@/components/leave/LogoPanel";
 import type { OrgState } from "@/lib/leave/use-leave";
 
 const MODES = [
@@ -47,6 +48,8 @@ export function SettingsTab({ s }: { s: OrgState }) {
   }
 
   return (
+    <div className="space-y-3">
+    {owner && <LogoPanel s={s} />}
     <form onSubmit={save} className="space-y-3" data-testid="leave-settings">
       <Msg error={error} note={note} testId="settings" />
       <Panel title="Business">
@@ -76,5 +79,6 @@ export function SettingsTab({ s }: { s: OrgState }) {
       )}
       <Button type="submit" className="h-11 w-full" disabled={busy} data-testid="ls-save">Save settings</Button>
     </form>
+    </div>
   );
 }

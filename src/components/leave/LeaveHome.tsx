@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Briefcase, ChevronRight, Crown, Plus } from "lucide-react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { OrgLogo } from "@/components/leave/OrgLogo";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { Back, Title } from "@/components/personal/FixedCosts";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,7 @@ export function LeaveHome() {
               {orgs.map(({ org, me, left }) => (
                 <li key={org.id}>
                   <Link href={`/business/leave/${org.id}`} className="flex min-h-16 items-center gap-3 rounded-2xl border bg-card p-4 transition-colors hover:border-primary/50" data-testid="leave-org-link">
+                    <OrgLogo logo={org.logo} />
                     <span className="min-w-0 flex-1"><b className="block truncate text-[15px]">{org.name}</b><span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground"><RoleBadge role={me.role} />{mine.plan.locked.includes(org.id) && <Chip tone="warn">Read only</Chip>}{left != null && <span>{fmtDays(left)} days left</span>}</span></span>
                     <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                   </Link>
