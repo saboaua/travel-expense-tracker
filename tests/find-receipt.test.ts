@@ -19,4 +19,7 @@ eq(moveFields("shopping"), { area: "shopping", type_id: null }, "move to shoppin
 eq(moveFields("type:abc"), { area: "other", type_id: "abc" }, "move to a type");
 eq(moveFields("groceries"), { area: "groceries", type_id: null }, "move to groceries");
 { const r = dayRange("2026-12-06"); eq(new Date(r.to).getTime() - new Date(r.from).getTime() > 0, true, "day range runs forward"); }
+import { businessHit, documentHit } from "../src/lib/personal/find-receipt";
+eq(businessHit({ id: "b", trip_id: "t", merchant: "Pool Depot", amount: "12", currency: null, expense_date: "2026-12-06" }, { name: "Miami" }).href, "/trips/t", "business expense opens its trip");
+eq([documentHit({ id: "d", title: "Pool receipt", created_at: "2026-12-06T10:00:00Z" }).amount, documentHit({ id: "d", title: null, kind: "passport" }).title], [null, "passport"], "a document has no amount");
 console.log("ok find-receipt");

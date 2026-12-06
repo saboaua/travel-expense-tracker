@@ -1,11 +1,24 @@
 /** Find a receipt: one search over every kind of personal receipt, and the page each result opens. Pure, so it is unit-tested. */
-export type FoundReceipt = { key: string; title: string; date: string; amount: number; currency: string; where: string; href: string; /** Where its edit form is */ edit: string; /** A grocery-style receipt can be moved between Groceries, Shopping and your types */ move?: { id: string; value: string } };
+export type FoundReceipt = { key: string; title: string; date: string; amount: number | null; currency: string; where: string; href: string; /** Where its edit form is */ edit: string; /** A grocery-style receipt can be moved between Groceries, Shopping and your types */ move?: { id: string; value: string } };
 
 type Grocery = { id: string; store: string | null; purchase_date: string; total: number | string; currency: string; area?: string | null; type_id?: string | null };
 type Expense = { id: string; project_id: string; merchant: string | null; amount: number | string; currency: string; category?: string | null; expense_date: string };
 type Spend = { id: string; merchant: string | null; amount: number | string; currency: string; category?: string | null; expense_date: string; project_id?: string | null; notes?: string | null };
 
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+
+type BizExpense = { id: string; trip_id: string; merchant: string | null; amount: number | string; currency: string | null; category?: string | null; expense_date: string };
+type Doc = { id: string; title: string | null; kind?: string | null; created_at?: string | null };
+
+/** A business expense (a trip's receipt), so a receipt scanned on the Business side is found too. */
+export function businessHit(r: BizExpense, trip: { name: string } | undefined): FoundReceipt {
+  return { key: `b:${r.id}`, title: r.merchant?.trim() || r.category || "Expense", date: r.expense_date, amount: num(r.amount), currency: r.currency || "USD", where: `Business trip${trip ? `: ${trip.name}` : ""}`, href: `/trips/${r.trip_id}`, edit: `/trips/${r.trip_id}/expenses/${r.id}` };
+}
+
+/** A document uploaded with the dashboard Upload button. It has no amount. */
+export function documentHit(r: Doc): FoundReceipt {
+  return { key: `d:${r.id}`, title: r.title?.trim() || r.kind || "Document", date: (r.created_at ?? "").slice(0, 10), amount: null, currency: "", where: "Documents", href: "/documents", edit: "/documents" };
+}
 
 /** Characters that would change what a Postgres ilike or an or() filter means. */
 export const cleanTerm = (s: string) => s.replace(/[%_,()\\*]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);

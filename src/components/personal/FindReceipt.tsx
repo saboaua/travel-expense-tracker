@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 import { formatCurrency } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { todayISO } from "@/lib/utils";
-import { cleanTerm, dayRange, expenseHit, groceryHit, mergeHits, moveFields, spendHit, type FoundReceipt } from "@/lib/personal/find-receipt";
+import { businessHit, cleanTerm, dayRange, documentHit, expenseHit, groceryHit, mergeHits, moveFields, spendHit, type FoundReceipt } from "@/lib/personal/find-receipt";
 
 /** Find a receipt: type a store, a shop or an item (pool, Wendy's) and see it wherever it was saved: Groceries, Shopping, your types, projects, trips and quick spends. */
 export function FindReceipt() {
@@ -27,19 +27,25 @@ export function FindReceipt() {
     const sb = createClient();
     const { from, to } = dayRange(d);
     const cols = "id, store, purchase_date, total, currency, area, type_id";
-    const [g, e, sp, ty, pr] = await Promise.all([
+    const [g, e, sp, ty, pr, be, tr, dc] = await Promise.all([
       sb.from("grocery_receipts").select(cols).gte("created_at", from).lt("created_at", to).limit(100),
       sb.from("personal_expenses").select("id, project_id, merchant, amount, currency, category, expense_date").gte("created_at", from).lt("created_at", to).limit(100),
       sb.from("personal_spends").select("id, merchant, amount, currency, category, expense_date, project_id, notes").gte("created_at", from).lt("created_at", to).limit(100),
       sb.from("receipt_types").select("id, name").limit(100),
       sb.from("personal_projects").select("id, name, kind").limit(500),
+      sb.from("expenses").select("id, trip_id, merchant, amount, currency, category, expense_date").gte("created_at", from).lt("created_at", to).limit(100),
+      sb.from("trips").select("id, name").limit(500),
+      sb.from("travel_documents").select("id, title, kind, created_at").gte("created_at", from).lt("created_at", to).limit(100),
     ]);
     if (g.error || e.error) { setAdded([]); setError("Could not load that day. Check your connection and try again."); return; }
     const tl = (ty.data ?? []) as { id: string; name: string }[];
     setTypes(tl);
     const names = Object.fromEntries(tl.map((t) => [t.id, t.name]));
     const proj = new Map(((pr.data ?? []) as { id: string; name: string; kind: string }[]).map((p) => [p.id, p]));
+    const trips = new Map(((tr.data ?? []) as { id: string; name: string }[]).map((t) => [t.id, t]));
     setAdded(mergeHits([
+      ((be.data ?? []) as never[]).map((r: { trip_id: string }) => businessHit(r as never, trips.get(r.trip_id))),
+      ((dc.data ?? []) as never[]).map((r) => documentHit(r)),
       ((g.data ?? []) as never[]).map((r) => groceryHit(r, names)),
       ((e.data ?? []) as never[]).map((r: { project_id: string }) => expenseHit(r as never, proj.get(r.project_id))),
       ((sp.data ?? []) as never[]).map((r: { project_id?: string | null }) => spendHit(r as never, r.project_id ? proj.get(r.project_id) : undefined)),
@@ -63,20 +69,26 @@ export function FindReceipt() {
     try {
       const sb = createClient();
       const like = `%${term}%`;
-      const [byStore, byItem, expenses, spends, types, projects] = await Promise.all([
+      const [byStore, byItem, expenses, spends, types, projects, bizExp, trips, docs] = await Promise.all([
         sb.from("grocery_receipts").select("id, store, purchase_date, total, currency, area, type_id").ilike("store", like).order("purchase_date", { ascending: false }).limit(50),
         sb.from("grocery_items").select("receipt_id").ilike("name", like).limit(200),
         sb.from("personal_expenses").select("id, project_id, merchant, amount, currency, category, expense_date").or(`merchant.ilike.${like},notes.ilike.${like},category.ilike.${like}`).order("expense_date", { ascending: false }).limit(50),
         sb.from("personal_spends").select("id, merchant, amount, currency, category, expense_date, project_id, notes").or(`merchant.ilike.${like},notes.ilike.${like},category.ilike.${like}`).order("expense_date", { ascending: false }).limit(50),
         sb.from("receipt_types").select("id, name").limit(100),
         sb.from("personal_projects").select("id, name, kind").limit(500),
+        sb.from("expenses").select("id, trip_id, merchant, amount, currency, category, expense_date").or(`merchant.ilike.${like},notes.ilike.${like},category.ilike.${like}`).order("expense_date", { ascending: false }).limit(50),
+        sb.from("trips").select("id, name").limit(500),
+        sb.from("travel_documents").select("id, title, kind, created_at").or(`title.ilike.${like},kind.ilike.${like}`).limit(50),
       ]);
       if (byStore.error || expenses.error) throw new Error("search");
       const ids = [...new Set(((byItem.data ?? []) as { receipt_id: string }[]).map((r) => r.receipt_id))].slice(0, 100);
       const viaItems = ids.length ? await sb.from("grocery_receipts").select("id, store, purchase_date, total, currency, area, type_id").in("id", ids).limit(100) : { data: [] as never[] };
       const typeNames = Object.fromEntries(((types.data ?? []) as { id: string; name: string }[]).map((t) => [t.id, t.name]));
       const proj = new Map(((projects.data ?? []) as { id: string; name: string; kind: string }[]).map((p) => [p.id, p]));
+      const tripMap = new Map(((trips.data ?? []) as { id: string; name: string }[]).map((t) => [t.id, t]));
       setHits(mergeHits([
+        ((bizExp.data ?? []) as never[]).map((r: { trip_id: string }) => businessHit(r as never, tripMap.get(r.trip_id))),
+        ((docs.data ?? []) as never[]).map((r) => documentHit(r)),
         ((byStore.data ?? []) as never[]).map((r) => groceryHit(r, typeNames)),
         ((viaItems.data ?? []) as never[]).map((r) => groceryHit(r, typeNames)),
         ((expenses.data ?? []) as never[]).map((r: { project_id: string }) => expenseHit(r as never, proj.get(r.project_id))),
@@ -92,7 +104,7 @@ export function FindReceipt() {
   return (
     <PageShell size="form" className="space-y-4">
       <Link href="/personal" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Personal</Link>
-      <PageHeader title="All receipts" description="See what you added on any day, move it to the right place, or search every area by store or item." />
+      <PageHeader title="All receipts" description="See what you added on any day, move it to the right place, or search by store or item. Covers personal receipts, business trip expenses and documents." />
       <form onSubmit={search} className="flex gap-2" role="search">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pool, Wendy's, pharmacy…" aria-label="Store or item" autoComplete="off" className="h-12" data-testid="find-input" />
         <Button type="submit" className="h-12 px-5" disabled={busy} data-testid="find-go"><Search className="mr-2 h-4 w-4" aria-hidden="true" />{busy ? "Searching…" : "Search"}</Button>
@@ -108,7 +120,7 @@ export function FindReceipt() {
             {added.map((h) => (
               <li key={h.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2" data-testid="find-day-row">
                 <Link href={h.href} className="min-w-0 flex-1 py-1"><b className="block truncate text-sm">{h.title}</b><span className="block truncate text-xs text-muted-foreground">{h.date} · {h.where}</span></Link>
-                <span className="text-sm font-semibold tabular-nums">{formatCurrency(h.amount, h.currency)}</span>
+                {h.amount != null && <span className="text-sm font-semibold tabular-nums">{formatCurrency(h.amount, h.currency)}</span>}
                 {h.move && (
                   <Select aria-label={`Move ${h.title} to`} value={h.move.value} onChange={(e) => void moveTo(h, e.target.value)} className="h-10 w-40 text-sm" data-testid="find-move">
                     <option value="groceries">Groceries</option>
@@ -130,7 +142,7 @@ export function FindReceipt() {
             <li key={h.key}>
               <Link href={h.href} className="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-muted" data-testid="find-row">
                 <span className="min-w-0 flex-1"><b className="block truncate text-sm">{h.title}</b><span className="block truncate text-xs text-muted-foreground">{h.date} · {h.where}</span></span>
-                <span className="text-sm font-semibold tabular-nums">{formatCurrency(h.amount, h.currency)}</span>
+                {h.amount != null && <span className="text-sm font-semibold tabular-nums">{formatCurrency(h.amount, h.currency)}</span>}
               </Link>
             </li>
           ))}
