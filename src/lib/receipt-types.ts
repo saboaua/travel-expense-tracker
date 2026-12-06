@@ -29,6 +29,9 @@ export const STARTER_TYPES: Pick<ReceiptType, "name" | "icon" | "color" | "show_
 
 /** Restaurants, fast food and cafes: eating out, as opposed to the groceries you cook with. */
 const FOOD_NAMES = ["food dining", "food", "dining", "eating out", "restaurants", "restaurant", "fast food"];
+/** Names that mean eating out: a receipt type or a quick spend category (Coffee & snacks, Street food). */
+const FOOD_WORDS = [...FOOD_NAMES, "coffee snacks", "street food", "takeout", "take out", "lunch", "snacks"];
+export const isFoodName = (name: string | null | undefined) => FOOD_WORDS.includes(norm(name));
 export const hasFoodType = (types: { name: string }[]) => types.some((t) => FOOD_NAMES.includes(norm(t.name)));
 
 export const norm = (s: string | null | undefined) =>

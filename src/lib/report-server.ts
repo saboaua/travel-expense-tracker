@@ -78,7 +78,7 @@ export async function buildReport(supabase: SupabaseClient, userId: string, q: R
         ],
         rows: r.lines.map((l) => ({ ...l })),
         total: { label: "Total spent", value: r.total, currency: REPORT_CURRENCY },
-        summaryTitle: "By area", summary: r.byArea, summaryCurrency: REPORT_CURRENCY,
+        summaryTitle: "By category", summary: r.byTopic, summaryCurrency: REPORT_CURRENCY,
         note: r.uncounted ? `${r.uncounted} entr${r.uncounted === 1 ? "y was" : "ies were"} left out because the currency could not be converted. Utilities count in the month they were paid.` : "Utilities count in the month they were paid.",
       },
     };

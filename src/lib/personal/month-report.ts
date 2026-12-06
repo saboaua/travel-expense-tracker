@@ -6,6 +6,7 @@ import { fetchShoppingList } from "@/lib/personal/item-rules";
 import { CATEGORY_LABEL, KIND_LABEL, type FixedLine } from "@/lib/personal/fixed-costs";
 import { convert, type BudgetCurrency } from "@/lib/personal/money";
 import { kindLabel } from "@/lib/personal/utilities";
+import { isFoodName } from "@/lib/receipt-types";
 
 /** Every expense of one month, one line each, counted by the same rules as "Where it goes" and the budget. */
 
@@ -29,7 +30,21 @@ export const AREA_NAME: Record<SpentArea | "loans" | "insurances" | "cards" | "g
   loans: CATEGORY_LABEL.loans, insurances: CATEGORY_LABEL.insurances, cards: CATEGORY_LABEL.cards, gambling: CATEGORY_LABEL.gambling,
 };
 
-export function monthReport(raw: MonthRaw, currency: BudgetCurrency, month: string): { lines: MonthLine[]; byArea: [string, number][]; total: number; uncounted: number } {
+/**
+ * The topic a line belongs to, so the month reads as where the money went and not as which screen it was typed on:
+ * eating out is Food whether it came from a Wendy's receipt or a quick spend at a food truck, fuel and Transport are one,
+ * and a project (Pool) shows under its own name. Groceries, Shopping and the bills keep their names.
+ */
+export function topicOf(line: { area: string; category: string }): string {
+  const area = line.area, cat = (line.category || "").trim();
+  if (area === AREA_NAME.quick) { if (isFoodName(cat)) return "Food"; if (/^transport/i.test(cat)) return "Transport"; return cat && cat.toLowerCase() !== "other" ? cat : "Other spending"; }
+  if (area === AREA_NAME.fuel) return "Transport";
+  if (area === AREA_NAME.house) return !cat || cat.toLowerCase() === "house" ? AREA_NAME.house : cat;
+  if (!Object.values(AREA_NAME).includes(area)) return isFoodName(area) ? "Food" : area; // one of your own receipt types
+  return area;
+}
+
+export function monthReport(raw: MonthRaw, currency: BudgetCurrency, month: string): { lines: MonthLine[]; byArea: [string, number][]; byTopic: [string, number][]; total: number; uncounted: number } {
   const lines: MonthLine[] = [];
   let uncounted = 0;
   const add = (area: keyof typeof AREA_NAME, date: string, name: string, category: string, v: number | null) => {
@@ -64,7 +79,10 @@ export function monthReport(raw: MonthRaw, currency: BudgetCurrency, month: stri
   const by = new Map<string, number>();
   for (const l of kept) by.set(l.area, (by.get(l.area) ?? 0) + l.amount);
   const byArea = [...by.entries()].map(([k, v]) => [k, round2(v)] as [string, number]).sort((a, b) => b[1] - a[1]);
-  return { lines: kept, byArea, total: round2(byArea.reduce((t, [, v]) => t + v, 0)), uncounted };
+  const topics = new Map<string, number>();
+  for (const l of kept) { const t = topicOf(l); topics.set(t, (topics.get(t) ?? 0) + l.amount); }
+  const byTopic = [...topics.entries()].map(([k, v]) => [k, round2(v)] as [string, number]).sort((a, b) => b[1] - a[1]);
+  return { lines: kept, byArea, byTopic, total: round2(byArea.reduce((t, [, v]) => t + v, 0)), uncounted };
 }
 
 const monthEnd = (monthStart: string) => {
