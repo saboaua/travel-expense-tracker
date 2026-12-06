@@ -13,4 +13,10 @@ eq(expenseHit({ id: "e", project_id: "p", merchant: null, amount: 5, currency: "
 eq(spendHit({ id: "s", merchant: null, notes: "pool chlorine", amount: 9, currency: "AWG", expense_date: "2026-11-04" }, undefined).href, "/personal/spend", "quick spend link");
 const a = groceryHit({ ...base, area: "groceries" }, {});
 eq(mergeHits([[a], [a, { ...a, key: "x", date: "2026-12-01" }]]).map((h) => h.key), ["x", "g:1"], "newest first, no duplicates");
+
+import { dayRange, moveFields } from "../src/lib/personal/find-receipt";
+eq(moveFields("shopping"), { area: "shopping", type_id: null }, "move to shopping");
+eq(moveFields("type:abc"), { area: "other", type_id: "abc" }, "move to a type");
+eq(moveFields("groceries"), { area: "groceries", type_id: null }, "move to groceries");
+{ const r = dayRange("2026-12-06"); eq(new Date(r.to).getTime() - new Date(r.from).getTime() > 0, true, "day range runs forward"); }
 console.log("ok find-receipt");

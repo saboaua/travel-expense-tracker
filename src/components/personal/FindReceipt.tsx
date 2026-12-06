@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Search } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
@@ -9,14 +9,51 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { formatCurrency } from "@/lib/utils";
-import { cleanTerm, expenseHit, groceryHit, mergeHits, spendHit, type FoundReceipt } from "@/lib/personal/find-receipt";
+import { Select } from "@/components/ui/select";
+import { todayISO } from "@/lib/utils";
+import { cleanTerm, dayRange, expenseHit, groceryHit, mergeHits, moveFields, spendHit, type FoundReceipt } from "@/lib/personal/find-receipt";
 
 /** Find a receipt: type a store, a shop or an item (pool, Wendy's) and see it wherever it was saved: Groceries, Shopping, your types, projects, trips and quick spends. */
 export function FindReceipt() {
   const [q, setQ] = useState("");
+  const [day, setDay] = useState(todayISO());
+  const [added, setAdded] = useState<FoundReceipt[] | null>(null);
+  const [types, setTypes] = useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hits, setHits] = useState<FoundReceipt[] | null>(null);
+
+  const loadDay = useCallback(async (d: string) => {
+    const sb = createClient();
+    const { from, to } = dayRange(d);
+    const cols = "id, store, purchase_date, total, currency, area, type_id";
+    const [g, e, sp, ty, pr] = await Promise.all([
+      sb.from("grocery_receipts").select(cols).gte("created_at", from).lt("created_at", to).limit(100),
+      sb.from("personal_expenses").select("id, project_id, merchant, amount, currency, category, expense_date").gte("created_at", from).lt("created_at", to).limit(100),
+      sb.from("personal_spends").select("id, merchant, amount, currency, category, expense_date, project_id, notes").gte("created_at", from).lt("created_at", to).limit(100),
+      sb.from("receipt_types").select("id, name").limit(100),
+      sb.from("personal_projects").select("id, name, kind").limit(500),
+    ]);
+    if (g.error || e.error) { setAdded([]); setError("Could not load that day. Check your connection and try again."); return; }
+    const tl = (ty.data ?? []) as { id: string; name: string }[];
+    setTypes(tl);
+    const names = Object.fromEntries(tl.map((t) => [t.id, t.name]));
+    const proj = new Map(((pr.data ?? []) as { id: string; name: string; kind: string }[]).map((p) => [p.id, p]));
+    setAdded(mergeHits([
+      ((g.data ?? []) as never[]).map((r) => groceryHit(r, names)),
+      ((e.data ?? []) as never[]).map((r: { project_id: string }) => expenseHit(r as never, proj.get(r.project_id))),
+      ((sp.data ?? []) as never[]).map((r: { project_id?: string | null }) => spendHit(r as never, r.project_id ? proj.get(r.project_id) : undefined)),
+    ]));
+  }, []);
+  useEffect(() => { setError(null); void loadDay(day); }, [day, loadDay]);
+
+  async function moveTo(h: FoundReceipt, value: string) {
+    if (!h.move) return;
+    setError(null);
+    const { error: err } = await createClient().from("grocery_receipts").update(moveFields(value)).eq("id", h.move.id);
+    if (err) return setError("Could not move it. Try again.");
+    await loadDay(day);
+  }
 
   async function search(e: React.FormEvent) {
     e.preventDefault();
@@ -55,11 +92,36 @@ export function FindReceipt() {
   return (
     <PageShell size="form" className="space-y-4">
       <Link href="/personal" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Personal</Link>
-      <PageHeader title="Find a receipt" description="Search by store or item. It looks in Groceries, Shopping, your receipt types, projects, trips and quick spends." />
+      <PageHeader title="All receipts" description="See what you added on any day, move it to the right place, or search every area by store or item." />
       <form onSubmit={search} className="flex gap-2" role="search">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pool, Wendy's, pharmacy…" aria-label="Store or item" autoComplete="off" className="h-12" data-testid="find-input" />
         <Button type="submit" className="h-12 px-5" disabled={busy} data-testid="find-go"><Search className="mr-2 h-4 w-4" aria-hidden="true" />{busy ? "Searching…" : "Search"}</Button>
       </form>
+      <section className="space-y-2" data-testid="find-day">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">Added on</h2>
+          <Input type="date" value={day} max={todayISO()} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Day" className="h-11 w-44" data-testid="find-day-input" />
+        </div>
+        {added && added.length === 0 && <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground" data-testid="find-day-empty">Nothing was added on this day.</p>}
+        {added && added.length > 0 && (
+          <ul className="divide-y rounded-2xl border bg-card" data-testid="find-day-list">
+            {added.map((h) => (
+              <li key={h.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2" data-testid="find-day-row">
+                <Link href={h.href} className="min-w-0 flex-1 py-1"><b className="block truncate text-sm">{h.title}</b><span className="block truncate text-xs text-muted-foreground">{h.date} · {h.where}</span></Link>
+                <span className="text-sm font-semibold tabular-nums">{formatCurrency(h.amount, h.currency)}</span>
+                {h.move && (
+                  <Select aria-label={`Move ${h.title} to`} value={h.move.value} onChange={(e) => void moveTo(h, e.target.value)} className="h-10 w-40 text-sm" data-testid="find-move">
+                    <option value="groceries">Groceries</option>
+                    <option value="shopping">Shopping</option>
+                    {types.map((t) => <option key={t.id} value={`type:${t.id}`}>{t.name}</option>)}
+                  </Select>
+                )}
+                <Link href={h.edit} className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-primary">Edit</Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">{error}</p>}
       {hits && hits.length === 0 && <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground" data-testid="find-empty">Nothing found for &ldquo;{cleanTerm(q)}&rdquo;. Try the store name or one word from the receipt. A receipt that was never saved, or saved while offline and not yet synced, will not show here.</p>}
       {hits && hits.length > 0 && (
