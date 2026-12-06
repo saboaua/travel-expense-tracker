@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
  * close button. A centred panel on larger screens. Tapping outside or pressing Escape closes it. On a phone the handle and title
  * can be dragged down to close it, like in any app.
  */
-export function BottomSheet({ title, onClose, children, testId, tall = false }: { title: string; onClose: () => void; children: React.ReactNode; testId?: string; tall?: boolean }) {
+export function BottomSheet({ title, onClose, children, testId, tall = false, wide = false }: { title: string; onClose: () => void; children: React.ReactNode; testId?: string; tall?: boolean; wide?: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; dy: number; t: number } | null>(null);
   useEffect(() => {
@@ -47,7 +47,7 @@ export function BottomSheet({ title, onClose, children, testId, tall = false }: 
 
   return (
     <div className="app-frame anim-fade fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title} data-testid={testId} onClick={onClose}>
-      <div ref={panel} tabIndex={-1} className={`anim-sheet w-full max-w-md overflow-y-auto rounded-t-2xl bg-card p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl outline-none sm:rounded-2xl ${tall ? "max-h-[94%]" : "max-h-[88%]"}`} onClick={(e) => e.stopPropagation()}>
+      <div ref={panel} tabIndex={-1} className={`anim-sheet w-full ${wide ? "max-w-2xl" : "max-w-md"} overflow-y-auto rounded-t-2xl bg-card p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl outline-none sm:rounded-2xl ${tall ? "max-h-[94%]" : "max-h-[88%]"}`} onClick={(e) => e.stopPropagation()}>
         <div className="touch-none select-none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} data-testid="sheet-drag">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" aria-hidden="true" />
           <div className="mb-3 flex items-center gap-2">

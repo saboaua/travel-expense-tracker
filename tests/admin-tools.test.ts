@@ -12,7 +12,7 @@ eq(count(page("branding"), /<AccordionSection\b/g), BRANDING_TOOLS.length, "bran
 eq(count(page("currencies"), /<AccordionSection\b/g), CURRENCY_TOOLS.length, "currency sections = registry");
 eq(count(page("categories"), /<AccordionSection\b/g), CATEGORY_TOOLS.length, "category sections = registry");
 eq(count(page("telegram"), /<AccordionSection\b/g), TELEGRAM_TOOLS.length, "telegram sections = registry");
-eq(count(read("app/(dashboard)/admin/pro/ProRail.tsx"), /\{ href: "\/admin\/pro\//g), PRO_TOOLS.length, "pro parts = registry");
+eq(count(read("app/(dashboard)/admin/pro/ProRail.tsx"), /\{ href: "\/admin\/pro["\/]/g), PRO_TOOLS.length, "pro parts = registry");
 eq(count(page("users"), /\{ id: "(users|roles)", label:/g), USER_TOOLS.length, "user tabs = registry");
 
 // The leave page shows one panel per registry entry, and the supermarkets hub one card per entry.

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Bitcoin, Check, Plus, Trash2 } from "lucide-react";
 import { ProSubHeader } from "@/components/admin/ProSubHeader";
@@ -8,7 +9,6 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Tabs } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { BankAccount } from "@/lib/payments";
 
@@ -110,15 +110,7 @@ export default function PaymentSettingsPage() {
       {notice && <Alert variant="success">{notice}</Alert>}
       {loading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
         <>
-          <Card><CardContent className="space-y-3 py-4">
-            <p className="font-semibold">Prices</p>
-            <div className="space-y-1.5"><p className="text-sm font-medium">Currency</p><Tabs label="Currency" semantics="group" fullWidth value={currency} onChange={(v) => setCurrency(v as "USD" | "AWG")} testIdPrefix="pay-currency" options={[{ id: "USD", label: "US dollars (USD)" }, { id: "AWG", label: "Florins (AWG)" }]} /></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5"><label htmlFor="pay-monthly" className="text-sm font-medium">Monthly</label><Input id="pay-monthly" inputMode="decimal" value={monthly} onChange={(e) => setMonthly(e.target.value)} /></div>
-              <div className="space-y-1.5"><label htmlFor="pay-yearly" className="text-sm font-medium">Yearly</label><Input id="pay-yearly" inputMode="decimal" value={yearly} onChange={(e) => setYearly(e.target.value)} /></div>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">A plan at 0 is not offered. Set both to give a choice. Changing the currency does not convert the prices: type the new amounts in {currency}.</p>
-          </CardContent></Card>
+          <p className="rounded-xl bg-muted px-4 py-3 text-sm" data-testid="pay-prices-note">Pro prices and the currency are on the <Link href="/admin/pro" className="font-bold underline">Plans</Link> tab, under Edit plan.</p>
           <Card><CardContent className="space-y-4 py-4">
             <p className="font-semibold">Bank accounts</p>
             {accounts.length === 0 && <p className="text-sm text-muted-foreground">No bank account yet. People can only pay by Bitcoin, and only if it is on and has an address.</p>}

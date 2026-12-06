@@ -1,75 +1,131 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Banknote, BookOpenCheck, Briefcase, ChevronRight, CircleAlert, Gift, Layers, Scale, UserCheck, Users } from "lucide-react";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { CircleAlert, Clock, Lock, Check } from "lucide-react";
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { IconTile } from "@/components/ui/icon-tile";
-import { trialSummary, type TrialSettings } from "@/lib/pro-trial";
-import { LIMIT_KEYS, limitOn, limitsSet, type Limits } from "@/lib/limits";
+import { Money } from "@/components/ui/money";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { Embedded } from "@/components/admin/pro-embed";
+import { ProPriceForm } from "@/components/admin/ProPriceForm";
+import { planCards } from "@/lib/plan-cards";
+import { DEFAULT_LIMITS, type Limits } from "@/lib/limits";
+import { monthsFree, type PaymentSettings } from "@/lib/payments";
+import { TIER_LABEL, withOverrides, type Tier } from "@/lib/plan-tiers";
 import { cn } from "@/lib/utils";
-import { PAGE_WIDTH } from "@/components/layout/PageShell";
+import LimitsPage from "./limits/page";
+import BusinessProPlansPage from "./business/page";
+import PlanFeaturesPage from "./plan-features/page";
+import GrandfatherPage from "./grandfather/page";
 
-type Overview = { today: string; proNow: number; ending: number; onTrial: number; waiting: number; businessPlans: number; limits: Limits; trial: TrialSettings };
+type Person = { id: string; name: string; role: string; plan: { period: string; ends_on: string | null } | null; business?: { plan_name: string; ends_on: string | null } | null };
+type BizPlan = { id: string; name: string; monthly_price: number; yearly_price: number; active: boolean };
+type Sheet = "free" | "pro" | "business" | "features" | "split" | null;
 
-export default function AdminProPage() {
-  const [o, setO] = useState<Overview | null>(null);
+const live = (e: string | null | undefined, today: string) => !e || e >= today;
+const addDays = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+
+export default function AdminPlansTab() {
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    (async () => {
-      const res = await fetch("/api/admin/pro-overview");
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || json.error) setError(json.error || "Could not load.");
-      else setO(json);
-    })();
-  }, []);
+  const [loaded, setLoaded] = useState(false);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [today, setToday] = useState("");
+  const [settings, setSettings] = useState<PaymentSettings | null>(null);
+  const [biz, setBiz] = useState<BizPlan[]>([]);
+  const [waiting, setWaiting] = useState(0);
+  const [tiers, setTiers] = useState<Record<string, Tier>>({});
+  const [split, setSplit] = useState<{ from: string | null; keeping: number }>({ from: null, keeping: 0 });
+  const [limits, setLimits] = useState<Limits>(DEFAULT_LIMITS);
+  const [sheet, setSheet] = useState<Sheet>(null);
 
-  const rows = o ? [
-    { href: "/admin/pro/people", icon: Users, tone: "people" as const, title: "People and access", sub: "Give or end Pro for one person", status: `${o.proNow} Pro`, status2: o.ending ? `${o.ending} ending` : "", id: "people" },
-    { href: "/admin/pro/payments", icon: Banknote, tone: "money" as const, title: "Pro prices and payments", sub: "Pro prices, bank accounts, Bitcoin, payments to check", status: o.waiting ? `${o.waiting} waiting` : "Nothing waiting", status2: "", id: "payments", alert: o.waiting > 0 },
-    { href: "/admin/pro/business", icon: Briefcase, tone: "projects" as const, title: "Business Pro plans", sub: "More businesses and people for vacation and sick leave", status: o.businessPlans ? `${o.businessPlans} on sale` : "None yet", status2: "", id: "business" },
-    { href: "/admin/pro/plan-features", icon: Layers, tone: "projects" as const, title: "Plan features", sub: "Choose Free, Pro or Business for each feature", status: "Free · Pro · Business", status2: "", id: "plan_features" },
-    { href: "/admin/pro/grandfather", icon: UserCheck, tone: "people" as const, title: "Current Pro people", sub: "When business features move to Business, and who keeps them", status: "Plan rules", status2: "", id: "grandfather" },
-    { href: "/admin/pro/limits", icon: Scale, tone: "fixed" as const, title: "Free plan limits", sub: "Choose which limits start, and when", status: `${LIMIT_KEYS.filter((k) => limitOn(o.limits, k, o.today)).length} of ${LIMIT_KEYS.length} on`, status2: LIMIT_KEYS.some((k) => limitOn(o.limits, k, o.today)) ? "" : limitsSet(o.limits) ? "Scheduled" : "Not started", id: "limits" },
-    { href: "/admin/pro/trial", icon: Gift, tone: "badges" as const, title: "Free Pro month", sub: "New accounts try Pro first", status: o.trial.mode === "off" ? "Off" : o.trial.mode === "always" ? "On" : "Dates", status2: o.trial.mode === "off" ? "" : `${o.trial.days} days`, id: "trial", good: o.trial.mode === "always" },
-    { href: "/admin/pro/accounting", icon: BookOpenCheck, tone: "money" as const, title: "Accounting export", sub: "Formats and the plan switch", status: "Business", status2: "", id: "accounting" },
-  ] : [];
+  const load = useCallback(async () => {
+    const get = (u: string) => fetch(u).then((r) => r.json()).catch(() => ({}));
+    const [pl, ps, bp, ov, rules] = await Promise.all([get("/api/admin/plans"), get("/api/admin/payment-settings"), get("/api/admin/business-plans"), get("/api/admin/pro-overview"), get("/api/admin/plan-rules")]);
+    if (pl.error && !pl.people) setError(pl.error);
+    setPeople(pl.people ?? []); setToday(pl.today ?? "");
+    if (ps.settings) setSettings({ ...ps.settings, monthly_price: Number(ps.settings.monthly_price), yearly_price: Number(ps.settings.yearly_price) });
+    setBiz(Array.isArray(bp.plans) ? bp.plans.map((p: BizPlan) => ({ ...p, monthly_price: Number(p.monthly_price), yearly_price: Number(p.yearly_price) })) : []);
+    setWaiting(ov.waiting ?? 0);
+    if (ov.limits) setLimits(ov.limits);
+    setTiers(rules.rules?.tiers ?? {});
+    setSplit({ from: rules.rules?.split_from ?? null, keeping: rules.keeping ?? 0 });
+    setLoaded(true);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const close = () => { setSheet(null); load(); };
+
+  const counts = useMemo(() => {
+    const members = people.filter((p) => p.role !== "admin");
+    const business = members.filter((p) => p.business && live(p.business.ends_on, today));
+    const pro = members.filter((p) => !(p.business && live(p.business.ends_on, today)) && p.plan && live(p.plan.ends_on, today));
+    const soon = [...business.map((p) => ({ name: p.name, ends: p.business!.ends_on })), ...pro.map((p) => ({ name: p.name, ends: p.plan!.ends_on }))].filter((x) => x.ends && x.ends <= addDays(today, 14)).sort((a, b) => (a.ends! < b.ends! ? -1 : 1));
+    return { business: business.length, pro: pro.length, free: members.length - business.length - pro.length, soon };
+  }, [people, today]);
+
+  const cards = useMemo(() => planCards(withOverrides(tiers), limits, 4), [tiers, limits]);
+  const currency = settings?.currency ?? "USD";
+  const free = settings ? monthsFree(settings) : 0;
+  const activeBiz = biz.filter((b) => b.active && (b.monthly_price > 0 || b.yearly_price > 0)).sort((a, b) => a.monthly_price - b.monthly_price);
+  const started = !!split.from && split.from <= today;
+
+  const column = (tier: Tier, edit: Sheet, price: React.ReactNode, sub: React.ReactNode, n: number) => {
+    const c = cards.find((x) => x.tier === tier)!;
+    return (
+      <Card key={tier} className={cn(tier === "business" && "border-2 border-primary")} data-testid={`plan-col-${tier}`}><CardContent className="flex h-full flex-col gap-2 py-4">
+        <h2 className="text-lg font-extrabold">{TIER_LABEL[tier]}</h2>
+        <div><div className="text-2xl font-extrabold leading-tight">{price}</div><p className="text-xs text-muted-foreground">{sub}</p></div>
+        <ul className="flex-1 space-y-1.5 text-sm">
+          {c.intro && <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-green-700" aria-hidden="true" /><span>{c.intro}</span></li>}
+          {c.lines.map((l) => <li key={l} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-green-700" aria-hidden="true" /><span>{l}</span></li>)}
+          {tier === "free" && <li className="flex gap-2 text-muted-foreground"><Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>Pro and Business features are locked</span></li>}
+        </ul>
+        <div className="flex items-center justify-between gap-2 border-t pt-3"><span className="text-xs text-muted-foreground" data-testid={`plan-count-${tier}`}>{n} {n === 1 ? "person" : "people"}</span><Button variant="outline" size="sm" onClick={() => setSheet(edit)} data-testid={`plan-edit-${tier}`}>{tier === "free" ? "Edit limits" : "Edit plan"}</Button></div>
+      </CardContent></Card>
+    );
+  };
 
   return (
-    <div className={`${PAGE_WIDTH.form} space-y-5 p-4 md:p-8`}>
+    <div className="space-y-5 p-4 md:p-8">
       <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader title="Pro plan" description="Who has Pro, how they pay, and what Free gets" />
+      <PageHeader title="Plans" description="What Free, Pro and Business include, what they cost, and who has them" />
       {error && <Alert>{error}</Alert>}
-      {!o && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {o && (
+      {!loaded && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {loaded && (
         <>
-          {o.waiting > 0 && (
+          {waiting > 0 && (
             <div className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-950 dark:border-red-900 dark:bg-red-950 dark:text-red-50" data-testid="pro-waiting">
               <CircleAlert className="h-6 w-6 shrink-0 text-red-700" aria-hidden="true" />
-              <div className="min-w-0 flex-1"><p className="text-[15px] font-extrabold">{o.waiting} payment{o.waiting === 1 ? "" : "s"} waiting</p><p className="text-[12.5px]">Check them and turn Pro on.</p></div>
+              <div className="min-w-0 flex-1"><p className="text-[15px] font-extrabold">{waiting} payment{waiting === 1 ? "" : "s"} to check</p><p className="text-[12.5px]">Check them and turn the plan on.</p></div>
               <Link href="/admin/pro/payments" className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground" data-testid="pro-review">Review</Link>
             </div>
           )}
-          <div className="grid grid-cols-3 gap-2.5" data-testid="pro-numbers">
-            {([[o.proNow, "Pro now", "n-pro"], [o.ending, "End in 7 days", "n-ending"], [o.onTrial, "On free month", "n-trial"]] as const).map(([n, l, id]) => (
-              <div key={l} className="rounded-2xl border bg-card p-3" data-testid={id}><p className="text-2xl font-extrabold">{n}</p><p className="text-xs leading-tight text-muted-foreground">{l}</p></div>
-            ))}
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-muted px-4 py-3 text-sm" data-testid="split-banner">
+            <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1 font-semibold">{!split.from ? "Business features are still part of Pro. Nothing has moved yet." : started ? `Business features moved to Business on ${split.from}. ${split.keeping} current Pro ${split.keeping === 1 ? "person keeps" : "people keep"} them.` : `Business features move to Business on ${split.from}. Until then nothing changes.`}</span>
+            <Button variant="outline" size="sm" onClick={() => setSheet("split")} data-testid="split-change">{split.from ? "Change" : "Set the day"}</Button>
           </div>
-          <Card><CardContent className="divide-y p-0">
-            {rows.map((r) => (
-              <Link key={r.id} href={r.href} className="flex min-h-[68px] items-center gap-3 px-4 py-3 hover:bg-accent" data-testid={`pro-row-${r.id}`}>
-                <IconTile tone={r.tone} className="h-11 w-11"><r.icon className="h-6 w-6" /></IconTile>
-                <span className="min-w-0 flex-1"><span className="block text-[15px] font-extrabold">{r.title}</span><span className="block text-[12.5px] text-muted-foreground">{r.sub}</span></span>
-                <span className={cn("text-right text-[12.5px] font-bold", r.alert ? "text-red-700" : r.good ? "text-green-700" : "text-muted-foreground")} data-testid={`pro-status-${r.id}`}>{r.status}{r.status2 && <><br />{r.status2}</>}</span>
-                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              </Link>
-            ))}
-          </CardContent></Card>
-          <p className="text-xs text-muted-foreground" data-testid="pro-trial-line">Free Pro month: {trialSummary(o.trial, o.today)}</p>
+          <div className="grid gap-3 lg:grid-cols-3" data-testid="plan-columns">
+            {column("free", "free", <Money amount={0} currency={currency} />, "Everyone", counts.free)}
+            {column("pro", "pro", settings && settings.monthly_price > 0 ? <><Money amount={settings.monthly_price} currency={currency} /> <span className="text-sm font-semibold text-muted-foreground">a month</span></> : <span className="text-base text-muted-foreground">No price set</span>, settings && settings.yearly_price > 0 ? <><Money amount={settings.yearly_price} currency={currency} className="text-xs" /> a year{free > 0 ? `, ${free} ${free === 1 ? "month" : "months"} free` : ""}</> : "Set the price under Edit plan", counts.pro)}
+            {column("business", "business", activeBiz[0] ? <><span className="text-sm font-semibold text-muted-foreground">From </span><Money amount={activeBiz[0].monthly_price || activeBiz[0].yearly_price} currency={currency} /> <span className="text-sm font-semibold text-muted-foreground">{activeBiz[0].monthly_price ? "a month" : "a year"}</span></> : <span className="text-base text-muted-foreground">No price set</span>, activeBiz.length ? `${activeBiz.length} ${activeBiz.length === 1 ? "plan" : "plans"} on sale` : "Add a plan under Edit plan", counts.business)}
+          </div>
+          <div className="flex justify-end"><Button variant="outline" onClick={() => setSheet("features")} data-testid="plan-features-open">Choose which plan has each feature</Button></div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Card><CardContent className="space-y-1 py-4"><div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">Ending soon</h2><span className="text-xs text-muted-foreground">next 14 days</span></div>
+              {counts.soon.length === 0 ? <p className="text-sm text-muted-foreground">Nobody&apos;s plan ends soon.</p> : <ul className="divide-y text-sm">{counts.soon.slice(0, 6).map((x, i) => <li key={i} className="flex justify-between py-1.5"><span className="truncate">{x.name}</span><span className="text-muted-foreground">{x.ends}</span></li>)}</ul>}
+              <Link href="/admin/pro/people" className="inline-block pt-1 text-sm font-bold text-primary">Open People</Link></CardContent></Card>
+            <Card><CardContent className="space-y-1 py-4"><h2 className="text-sm font-extrabold">Payments</h2><p className="text-sm text-muted-foreground">{waiting ? `${waiting} to check.` : "Nothing to check."} Bank accounts and Bitcoin are set on the Payments tab.</p><Link href="/admin/pro/payments" className="inline-block pt-1 text-sm font-bold text-primary">Open Payments</Link></CardContent></Card>
+          </div>
         </>
       )}
+      {sheet === "free" && <BottomSheet title="Free plan limits" onClose={close} wide tall testId="sheet-free"><Embedded><LimitsPage /></Embedded></BottomSheet>}
+      {sheet === "pro" && <BottomSheet title="Pro plan" onClose={close} wide tall testId="sheet-pro"><ProPriceForm /></BottomSheet>}
+      {sheet === "business" && <BottomSheet title="Business plans" onClose={close} wide tall testId="sheet-business"><Embedded><BusinessProPlansPage /></Embedded></BottomSheet>}
+      {sheet === "features" && <BottomSheet title="Plan features" onClose={close} wide tall testId="sheet-features"><Embedded><PlanFeaturesPage /></Embedded></BottomSheet>}
+      {sheet === "split" && <BottomSheet title="Current Pro people" onClose={close} wide tall testId="sheet-split"><Embedded><GrandfatherPage /></Embedded></BottomSheet>}
     </div>
   );
 }
