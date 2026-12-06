@@ -8,7 +8,7 @@ const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = 
 const files = walk("src");
 const BUSINESS = /leave_owner_plans|leave_business_plans|leave\/business-plans|leave_my_plan/;
 const PERSONAL = /user_plans|hasPro\b|isProActive|useProOn|use-pro/;
-const allowedBusiness = (p: string) => /src\/(components\/plans|components\/leave|lib\/leave|app\/\(dashboard\)\/business|app\/api\/leave|app\/api\/admin\/(business-plans|payments|pro-overview)|app\/\(dashboard\)\/admin\/pro\/business|components\/admin\/PaymentsToCheck|app\/api\/pro\/bitcoin|components\/pro\/BitcoinPay)/.test(p);
+const allowedBusiness = (p: string) => /src\/(components\/plans|components\/leave|lib\/leave|app\/\(dashboard\)\/business|app\/api\/leave|app\/api\/admin\/(business-plans|payments|pro-overview|plans|plan-rules)|app\/\(dashboard\)\/admin\/pro\/business|components\/admin\/PaymentsToCheck|app\/api\/pro\/bitcoin|components\/pro\/BitcoinPay)/.test(p);
 for (const f of files) {
   const s = readFileSync(f, "utf8");
   if (BUSINESS.test(s) && !allowedBusiness(f)) { fail++; console.error(`FAIL ${f} reads the Business Pro plan outside the business screens`); }

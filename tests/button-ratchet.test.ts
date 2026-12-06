@@ -5,7 +5,7 @@ import { join } from "node:path";
 // Buttons are styled in ONE place: src/components/ui/button.tsx (variants, sizes, block).
 // Hand-styled <button> tags are being migrated to <Button>; this count may only go down.
 // When you migrate more, lower BASELINE to the new number. Never raise it: add a variant instead.
-const BASELINE = 481;
+const BASELINE = 478;
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {

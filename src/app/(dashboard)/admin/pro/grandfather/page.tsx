@@ -14,6 +14,9 @@ const MODES = [
   { id: "fixed_date", short: "Fixed date", hint: "Everyone who has Pro on the first day keeps them until the same last day" },
 ] as const;
 
+type ProPerson = { name: string; email: string | null; period: string; ends_on: string | null; saved: boolean; until: string | null };
+type BizPerson = { name: string; email: string | null; plan_name: string; ends_on: string | null };
+
 export default function GrandfatherPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,13 +26,15 @@ export default function GrandfatherPage() {
   const [keeping, setKeeping] = useState(0);
   const [today, setToday] = useState("");
   const [r, setR] = useState<PlanRules>(DEFAULT_PLAN_RULES);
+  const [pro, setPro] = useState<ProPerson[]>([]);
+  const [biz, setBiz] = useState<BizPerson[]>([]);
 
   useEffect(() => {
     (async () => {
       const res = await fetch("/api/admin/plan-rules");
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json.error) setError(json.error || "Could not load.");
-      else { setR(json.rules); setReady(!!json.ready); setKeeping(json.keeping ?? 0); setToday(json.today); }
+      else { setR(json.rules); setReady(!!json.ready); setKeeping(json.keeping ?? 0); setToday(json.today); setPro(json.pro ?? []); setBiz(json.business ?? []); }
       setLoading(false);
     })();
   }, []);
@@ -42,6 +47,8 @@ export default function GrandfatherPage() {
     if (!res.ok) return setError(json.error || "Could not save.");
     setKeeping(json.keeping ?? 0);
     setR((x) => ({ ...x, split_from }));
+    const again = await fetch("/api/admin/plan-rules").then((x) => x.json()).catch(() => ({}));
+    if (again.pro) setPro(again.pro);
     setNotice(split_from ? `Saved. ${json.keeping ?? 0} current Pro ${json.keeping === 1 ? "person keeps" : "people keep"} the business features.` : "Cleared. Pro has the business features again, for everyone.");
   };
 
@@ -73,6 +80,37 @@ export default function GrandfatherPage() {
           </CardContent></Card>
           <Button onClick={() => send(r.split_from)} disabled={saving} className="min-h-12 w-full" data-testid="split-save">{saving ? "Saving…" : "Save"}</Button>
           {r.split_from && <Button variant="outline" onClick={() => send(null)} disabled={saving} className="min-h-12 w-full" data-testid="split-clear">Clear the split</Button>}
+          <Card><CardContent className="space-y-1 py-4" data-testid="gf-pro-list">
+            <h2 className="text-sm font-extrabold">Pro people now ({pro.length})</h2>
+            {pro.length === 0 ? <p className="text-sm text-muted-foreground">Nobody has Pro right now.</p> : (
+              <ul className="divide-y">
+                {pro.map((p) => {
+                  const started = !!r.split_from && r.split_from <= today;
+                  const until = p.saved ? p.until : r.grandfather === "fixed_date" ? r.grandfather_until : p.ends_on;
+                  const line = !r.split_from ? "Has the business features. Nothing changes yet." : p.saved ? `Keeps the business features ${until ? "until " + until : "while Pro runs"}` : `Would keep them ${until ? "until " + until : "while Pro runs"}. Save to lock this in.`;
+                  return (
+                    <li key={(p.email ?? p.name) + p.period} className="flex items-center gap-3 py-2.5">
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold">{p.name}</span><span className="block truncate text-xs text-muted-foreground">{p.email}</span></span>
+                      <span className="max-w-[55%] text-right text-xs text-muted-foreground"><span className="block font-bold text-foreground">{p.period === "trial" ? "Free month" : p.period === "gift" ? "Gift" : p.period === "yearly" ? "Yearly" : "Monthly"}{p.ends_on ? `, until ${p.ends_on}` : ", no end date"}</span>{started || r.split_from ? line : "Business features included"}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent></Card>
+          <Card><CardContent className="space-y-1 py-4" data-testid="gf-business-list">
+            <h2 className="text-sm font-extrabold">Business people ({biz.length})</h2>
+            {biz.length === 0 ? <p className="text-sm text-muted-foreground">Nobody has a Business plan yet. Give one under People and access.</p> : (
+              <ul className="divide-y">
+                {biz.map((b) => (
+                  <li key={(b.email ?? b.name) + b.plan_name} className="flex items-center gap-3 py-2.5">
+                    <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold">{b.name}</span><span className="block truncate text-xs text-muted-foreground">{b.email}</span></span>
+                    <span className="text-right text-xs text-muted-foreground"><span className="block font-bold text-foreground">{b.plan_name}</span>{b.ends_on ? `Until ${b.ends_on}` : "No end date"}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent></Card>
           <p className="text-xs leading-relaxed text-muted-foreground">The list of who keeps the features is taken when you save, from the people who have Pro that day. Anyone who gets Pro later starts on the new rules. Business owners and admins are never affected.</p>
         </>
       )}

@@ -5,16 +5,22 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { Tabs } from "@/components/ui/tabs";
+import { ToggleChip } from "@/components/ui/chip";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Crown, Lock } from "lucide-react";
+import { Check, Crown, Lock, Briefcase } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { extendedEndsOn, planSummary, type ManualPeriod, type PlanRow } from "@/lib/plans";
 import { METHOD_LABEL, priceFor, userReference, type PayMethod, type PaymentSettings } from "@/lib/payments";
 
-type Person = { id: string; email: string | null; name: string; role: string; plan: PlanRow | null };
+type Biz = { plan_name: string; ends_on: string | null; source: string };
+type BizPlan = { id: string; name: string; businesses: number; seats: number | null };
+type Person = { id: string; email: string | null; name: string; role: string; plan: PlanRow | null; business?: Biz | null };
+type Kind = "pro" | "business";
 type Choice = ManualPeriod | "free";
 
-const chip = "inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-[13.5px] font-bold";
+const bizRunning = (b: Biz | null | undefined, today: string) => !!b && (!b.ends_on || b.ends_on >= today);
 
 export default function AdminPlansPage() {
   const [people, setPeople] = useState<Person[]>([]);
@@ -22,7 +28,11 @@ export default function AdminPlansPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | "pro" | "free">("all");
+  const [filter, setFilter] = useState<"all" | "business" | "pro" | "free">("all");
+  const [kind, setKind] = useState<Kind>("pro");
+  const [bizPlans, setBizPlans] = useState<BizPlan[]>([]);
+  const [bizPlan, setBizPlan] = useState("");
+  const [bizEnds, setBizEnds] = useState("");
   const [pick, setPick] = useState<string | null>(null);
   const [period, setPeriod] = useState<Choice>("monthly");
   const [endsOn, setEndsOn] = useState("");
@@ -40,18 +50,18 @@ export default function AdminPlansPage() {
     const res = await fetch("/api/admin/plans");
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json.error) setError(json.error || "Could not load.");
-    else { setError(null); setPeople(json.people); setToday(json.today); }
+    else { setError(null); setPeople(json.people); setToday(json.today); setBizPlans(json.businessPlans ?? []); }
     const set = await fetch("/api/admin/payment-settings").then((r) => r.json()).catch(() => ({}));
     setCfg(set.settings ?? null);
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const rows = useMemo(() => people.map((p) => ({ p, s: planSummary(p.plan, today) })).filter(({ p, s }) => (p.role === "admin" ? false : filter === "all" ? true : filter === "pro" ? s.pro : !s.pro)), [people, today, filter]);
+  const rows = useMemo(() => people.map((p) => ({ p, s: planSummary(p.plan, today), biz: bizRunning(p.business, today) })).filter(({ p, s, biz }) => (p.role === "admin" ? false : filter === "all" ? true : filter === "business" ? biz : filter === "pro" ? s.pro && !biz : !s.pro && !biz)), [people, today, filter]);
   const chosen = people.find((p) => p.id === pick) ?? null;
 
   const fillPayment = (c: Choice, id: string) => { setAmount(cfg && (c === "monthly" || c === "yearly") ? String(priceFor(cfg, c)) : ""); setPaidOn(today); setRef(userReference(id)); setNote(""); };
-  const choose = (id: string) => { setPick(id); setNotice(null); setPeriod("monthly"); setEndsOn(extendedEndsOn("monthly", today, people.find((x) => x.id === id)?.plan) ?? ""); setGot(false); setMethod("aruba_bank"); fillPayment("monthly", id); };
+  const choose = (id: string) => { const who = people.find((x) => x.id === id); setKind(bizRunning(who?.business, today) ? "business" : "pro"); setBizPlan(who?.business ? (bizPlans.find((b) => b.name === who.business?.plan_name)?.id ?? bizPlans[0]?.id ?? "") : bizPlans[0]?.id ?? ""); setBizEnds(who?.business?.ends_on ?? ""); setPick(id); setNotice(null); setPeriod("monthly"); setEndsOn(extendedEndsOn("monthly", today, people.find((x) => x.id === id)?.plan) ?? ""); setGot(false); setMethod("aruba_bank"); fillPayment("monthly", id); };
   const changePeriod = (c: Choice) => { setPeriod(c); setEndsOn(c === "free" ? "" : extendedEndsOn(c, today, chosen?.plan) ?? ""); if (c === "gift" || c === "free") setGot(false); if (pick) fillPayment(c, pick); };
   const save = async (replace = false) => {
     if (!chosen) return;
@@ -66,45 +76,67 @@ export default function AdminPlansPage() {
     load();
   };
 
+  const saveBusiness = async (remove = false) => {
+    if (!chosen) return;
+    setSaving(true); setError(null); setNotice(null);
+    const res = await fetch("/api/admin/plans", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: chosen.id, plan: "business", remove, businessPlanId: bizPlan, endsOn: bizEnds || null }) });
+    const json = await res.json().catch(() => ({}));
+    setSaving(false);
+    if (!res.ok) return setError(json.error || "Could not save.");
+    setNotice(remove ? `${chosen.name} no longer has a Business plan.` : `Business is on for ${chosen.name}. It includes Pro for them.`);
+    setPick(null);
+    load();
+  };
+
   return (
     <div className="space-y-6 p-4 md:p-8">
       <ProSubHeader active="people" title="People and access" description="Who has Pro, and until when. Pro switches off by itself after its end date." />
       <Card><CardContent className="space-y-1 py-4 text-sm">
-        <p className="font-semibold">Pro includes</p>
-        <p className="text-muted-foreground">Excel and PDF reports of a project, with its name and every expense. More features can be added here later.</p>
+        <p className="font-semibold">Plans</p>
+        <p className="text-muted-foreground">Pro is for personal use. Business includes Pro for its owner, plus the business features. Choose a person to give or end a plan. What each plan includes is under Plan features.</p>
       </CardContent></Card>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert variant="success">{notice}</Alert>}
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter">
-        {(["all", "pro", "free"] as const).map((f) => (
-          <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f} className={cn(chip, filter === f ? "border-primary bg-primary text-primary-foreground" : "bg-card")}>
-            {f === "pro" && <Crown className="h-4 w-4" aria-hidden="true" />}{f === "free" && <Lock className="h-4 w-4" aria-hidden="true" />}{f === "all" ? "All" : f === "pro" ? "Pro" : "Free"}
-          </button>
+        {(["all", "business", "pro", "free"] as const).map((f) => (
+          <ToggleChip key={f} on={filter === f} onClick={() => setFilter(f)} className="inline-flex items-center gap-1.5">
+            {f === "business" && <Briefcase className="h-4 w-4" aria-hidden="true" />}{f === "pro" && <Crown className="h-4 w-4" aria-hidden="true" />}{f === "free" && <Lock className="h-4 w-4" aria-hidden="true" />}{f === "all" ? "All" : f === "business" ? "Business" : f === "pro" ? "Pro" : "Free"}
+          </ToggleChip>
         ))}
       </div>
 
-      <div className="space-y-5 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-5 lg:space-y-0">
+      <div>
       <Card><CardContent className="divide-y p-0">
         {loading && <p className="p-4 text-sm text-muted-foreground">Loading…</p>}
         {!loading && rows.length === 0 && <p className="p-4 text-sm text-muted-foreground">Nobody here yet.</p>}
-        {rows.map(({ p, s }) => (
+        {rows.map(({ p, s, biz }) => (
           <button key={p.id} type="button" onClick={() => choose(p.id)} className={cn("flex w-full items-center gap-3 p-4 text-left hover:bg-accent", pick === p.id && "bg-accent")} data-testid={`plan-person-${p.email}`}>
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 font-extrabold text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200" aria-hidden="true">{(p.name || "?")[0].toUpperCase()}</span>
             <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block truncate text-sm text-muted-foreground">{p.email}</span></span>
-            <span className="text-right"><span className={cn("block text-sm font-extrabold", s.pro ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>{s.title}</span><span className="block text-xs text-muted-foreground">{s.sub}</span></span>
+            <span className="text-right"><span className={cn("block text-sm font-extrabold", biz ? "text-indigo-700 dark:text-indigo-300" : s.pro ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>{biz ? `Business, ${p.business?.plan_name}` : s.title}</span><span className="block text-xs text-muted-foreground">{biz ? (p.business?.ends_on ? `Until ${p.business.ends_on}` : "No end date") : s.sub}</span></span>
           </button>
         ))}
       </CardContent></Card>
 
       {chosen && (
-        <Card data-testid="plan-editor" className="lg:sticky lg:top-8"><CardContent className="space-y-4 py-4">
-          <p className="font-semibold">Plan for {chosen.name}</p>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Plan">
-            {([["monthly", "Monthly"], ["yearly", "Yearly"], ["gift", "Free gift"], ["free", "Free (no Pro)"]] as [Choice, string][]).map(([c, l]) => (
-              <button key={c} type="button" role="radio" aria-checked={period === c} onClick={() => changePeriod(c)} className={cn(chip, period === c ? "border-primary bg-primary text-primary-foreground" : "bg-card")}>{l}</button>
-            ))}
-          </div>
+        <BottomSheet title={`Plan for ${chosen.name}`} onClose={() => setPick(null)} testId="plan-editor" tall>
+        <div className="space-y-4">
+          <Tabs label="Plan type" semantics="group" fullWidth value={kind} onChange={(v) => setKind(v as Kind)} testIdPrefix="plan-kind" options={[{ id: "pro", label: "Pro" }, { id: "business", label: "Business" }]} />
+          {kind === "business" ? (
+            <div className="space-y-4" data-testid="plan-business">
+              <p className="text-xs leading-relaxed text-muted-foreground">Business includes Pro for {chosen.name}, plus trip and project reports, accounting export and more than one business. {bizRunning(chosen.business, today) ? `They have ${chosen.business?.plan_name}${chosen.business?.ends_on ? " until " + chosen.business.ends_on : " with no end date"}.` : "They have no Business plan."}</p>
+              {bizPlans.length === 0 ? <Alert>No Business plans exist yet. Add one under Business Pro plans first.</Alert> : (
+                <>
+                  <div className="space-y-1.5"><p className="text-sm font-medium" id="biz-plan-label">Business plan</p><Tabs label="Business plan" semantics="group" wrap fullWidth value={bizPlan} onChange={setBizPlan} testIdPrefix="biz-plan" options={bizPlans.map((b) => ({ id: b.id, label: b.name }))} /></div>
+                  <div className="max-w-xs space-y-1.5"><label htmlFor="biz-ends" className="text-sm font-medium">Business ends on</label><Input id="biz-ends" type="date" min={today} value={bizEnds} onChange={(e) => setBizEnds(e.target.value)} data-testid="biz-ends" /><p className="text-xs text-muted-foreground">Leave it empty for no end date. This is a gift: no payment is recorded.</p></div>
+                  <div className="flex flex-wrap gap-2"><Button onClick={() => saveBusiness()} disabled={saving || !bizPlan} data-testid="biz-save"><Check className="h-4 w-4" aria-hidden="true" />Turn on Business</Button>{chosen.business && <Button variant="outline" onClick={() => saveBusiness(true)} disabled={saving} data-testid="biz-remove">Remove Business</Button>}</div>
+                </>
+              )}
+            </div>
+          ) : (
+          <>
+          <Tabs label="Pro plan" semantics="group" wrap fullWidth value={period} onChange={(v) => changePeriod(v as Choice)} testIdPrefix="plan-period" options={[{ id: "monthly", label: "Monthly" }, { id: "yearly", label: "Yearly" }, { id: "gift", label: "Free gift" }, { id: "free", label: "Free (no Pro)" }]} />
           {period !== "free" && (
             <div className="max-w-xs space-y-1.5">
               <label htmlFor="plan-ends" className="text-sm font-medium">Pro ends on</label>
@@ -122,7 +154,7 @@ export default function AdminPlansPage() {
                     <div className="space-y-1"><label htmlFor="plan-paid-on" className="text-xs font-medium">Date received</label><Input id="plan-paid-on" type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></div>
                   </div>
                   <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Paid with">
-                    {(Object.keys(METHOD_LABEL) as PayMethod[]).map((m) => <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => setMethod(m)} className={cn(chip, method === m ? "border-primary bg-primary text-primary-foreground" : "bg-card")}>{METHOD_LABEL[m]}</button>)}
+                    {(Object.keys(METHOD_LABEL) as PayMethod[]).map((m) => <ToggleChip key={m} on={method === m} onClick={() => setMethod(m)}>{METHOD_LABEL[m]}</ToggleChip>)}
                   </div>
                   <div className="space-y-1"><label htmlFor="plan-ref" className="text-xs font-medium">Reference</label><Input id="plan-ref" value={ref} onChange={(e) => setRef(e.target.value)} /></div>
                   <div className="space-y-1"><label htmlFor="plan-note" className="text-xs font-medium">Note (optional)</label><Input id="plan-note" value={note} onChange={(e) => setNote(e.target.value)} /></div>
@@ -131,7 +163,10 @@ export default function AdminPlansPage() {
             </div>
           )}
           <div className="flex gap-2"><Button onClick={() => save()} disabled={saving} data-testid="plan-save"><Check className="h-4 w-4" aria-hidden="true" />{period === "free" ? "Remove Pro" : "Turn on Pro"}</Button><Button variant="outline" onClick={() => setPick(null)}>Cancel</Button></div>
-        </CardContent></Card>
+          </>
+          )}
+        </div>
+      </BottomSheet>
       )}
       </div>
     </div>
