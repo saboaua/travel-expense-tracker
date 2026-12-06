@@ -16,10 +16,10 @@ import { DEFAULT_LIMITS, type Limits } from "@/lib/limits";
 import { monthsFree, type PaymentSettings } from "@/lib/payments";
 import { TIER_LABEL, withOverrides, type Tier } from "@/lib/plan-tiers";
 import { cn } from "@/lib/utils";
-import LimitsPage from "./limits/page";
-import BusinessProPlansPage from "./business/page";
-import PlanFeaturesPage from "./plan-features/page";
-import GrandfatherPage from "./grandfather/page";
+import { LimitsPart } from "@/components/admin/pro-parts/LimitsPart";
+import { BusinessPlansPart } from "@/components/admin/pro-parts/BusinessPlansPart";
+import { PlanFeaturesPart } from "@/components/admin/pro-parts/PlanFeaturesPart";
+import { GrandfatherPart } from "@/components/admin/pro-parts/GrandfatherPart";
 
 type Person = { id: string; name: string; role: string; plan: { period: string; ends_on: string | null } | null; business?: { plan_name: string; ends_on: string | null } | null };
 type BizPlan = { id: string; name: string; monthly_price: number; yearly_price: number; active: boolean };
@@ -121,11 +121,11 @@ export default function AdminPlansTab() {
           </div>
         </>
       )}
-      {sheet === "free" && <BottomSheet title="Free plan limits" onClose={close} wide tall testId="sheet-free"><Embedded><LimitsPage /></Embedded></BottomSheet>}
+      {sheet === "free" && <BottomSheet title="Free plan limits" onClose={close} wide tall testId="sheet-free"><Embedded><LimitsPart /></Embedded></BottomSheet>}
       {sheet === "pro" && <BottomSheet title="Pro plan" onClose={close} wide tall testId="sheet-pro"><ProPriceForm /></BottomSheet>}
-      {sheet === "business" && <BottomSheet title="Business plans" onClose={close} wide tall testId="sheet-business"><Embedded><BusinessProPlansPage /></Embedded></BottomSheet>}
-      {sheet === "features" && <BottomSheet title="Plan features" onClose={close} wide tall testId="sheet-features"><Embedded><PlanFeaturesPage /></Embedded></BottomSheet>}
-      {sheet === "split" && <BottomSheet title="Current Pro people" onClose={close} wide tall testId="sheet-split"><Embedded><GrandfatherPage /></Embedded></BottomSheet>}
+      {sheet === "business" && <BottomSheet title="Business plans" onClose={close} wide tall testId="sheet-business"><Embedded><BusinessPlansPart /></Embedded></BottomSheet>}
+      {sheet === "features" && <BottomSheet title="Plan features" onClose={close} wide tall testId="sheet-features"><Embedded><PlanFeaturesPart /></Embedded></BottomSheet>}
+      {sheet === "split" && <BottomSheet title="Current Pro people" onClose={close} wide tall testId="sheet-split"><Embedded><GrandfatherPart /></Embedded></BottomSheet>}
     </div>
   );
 }

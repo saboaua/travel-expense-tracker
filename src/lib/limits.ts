@@ -170,8 +170,11 @@ export const limitsSet = (l: Limits) => LIMIT_KEYS.some((k) => !!l.starts[k]);
 
 /** True when this person is held back from a Pro-only feature today. */
 export function featureLocked(l: Limits, who: Who, feature: ProFeature, today: string): boolean {
-  if (planReaches(who, gateTier(l, feature))) return false;
-  return limitOn(l, feature, today);
+  const needs = gateTier(l, feature);
+  if (planReaches(who, needs)) return false;
+  if (limitOn(l, feature, today)) return true;
+  // From the split day a Business feature is locked for everyone below Business, even when its Free limit has no start day
+  return needs === "business" && !!l.plan.split_from && l.plan.split_from <= today;
 }
 
 /** "2026-11" for a date. AI scans are counted per month. */
@@ -214,7 +217,7 @@ function countStatus(on: boolean, who: Who, count: number, freeLimit: number, pr
 /** Loyalty cards this person has shared. Pro has no limit. */
 export const sharingStatus = (l: Limits, who: Who, shared: number, today: string): CountStatus => countStatus(limitOn(l, "card_sharing", today), who, shared, l.free_shared_cards, null);
 /** Papers on one trip. */
-export const papersStatus = (l: Limits, who: Who, papers: number, today: string): CountStatus => countStatus(limitOn(l, "trip_papers", today), who, papers, l.free_trip_papers, l.pro_trip_papers, hasBiz(who));
+export const papersStatus = (l: Limits, who: Who, papers: number, today: string): CountStatus => countStatus(limitOn(l, "trip_papers", today), who, papers, l.free_trip_papers, l.pro_trip_papers);
 
 /** Active business projects. Finished ones do not count. */
 /** A Business plan has no limit; Pro people who keep the business features have the Pro number; everyone else the Free number. */

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DEFAULT_LIMITS, featureLocked, gateTier, papersStatus, projectsStatus, readLimits, readPlanRules } from "../src/lib/limits";
+import { DEFAULT_LIMITS, featureLocked, gateTier, papersStatus, projectsStatus, readLimits, readPlanRules, type Limits } from "../src/lib/limits";
 import { NO_EXTRAS, hasProAny, readExtras, resolveWho, splitStarted } from "../src/lib/plan-access";
 
 const TODAY = "2026-12-10";
@@ -63,7 +63,7 @@ assert.equal(projectsStatus(pOn, afterWho({ ownPro: false }, { ...NO_EXTRAS, bus
 assert.equal(projectsStatus(pOn, afterWho({}, { ...NO_EXTRAS, grandfathered: true }), 3, TODAY).limit, L.pro_projects);
 assert.equal(projectsStatus(pOn, afterWho({}), 3, TODAY).limit, L.free_projects, "a Pro person after the split");
 assert.equal(projectsStatus(pOn, resolveWho(pro, NO_EXTRAS, before, TODAY), 3, TODAY).limit, L.pro_projects, "before the split");
-assert.equal(papersStatus(pOn, afterWho({}), 1, TODAY).limit, L.free_trip_papers);
+assert.equal(papersStatus(pOn, afterWho({}), 1, TODAY).limit, L.pro_trip_papers, "trip papers stay a Pro limit: they are not one of the business features");
 assert.equal(papersStatus(pOn, afterWho({ ownPro: false }, { ...NO_EXTRAS, business: true }), 1, TODAY).limit, L.pro_trip_papers);
 
 // reading the saved rules
@@ -73,3 +73,17 @@ assert.deepEqual(r, { tiers: { trip_reports: "pro" }, split_from: "2027-01-01", 
 assert.deepEqual(readPlanRules({ split_from: "not a day", grandfather_mode: "x" }), { tiers: {}, split_from: null, grandfather: "plan_ends", grandfather_until: null });
 assert.equal(readLimits({ split_from: "2027-01-01" }).plan.split_from, "2027-01-01", "the limits row carries the rules");
 console.log("plan access ok");
+
+// The split day locks Business features for Pro people even when the Free limit has no start day
+{
+  const before: Limits = { ...DEFAULT_LIMITS, plan: { ...DEFAULT_LIMITS.plan, split_from: "2027-02-01" } };
+  const proWho = { pro: true, admin: false, business: false, biz: false };
+  assert.equal(featureLocked(before, proWho, "trip_reports", "2027-01-31"), false, "before the day nothing is locked");
+  assert.equal(featureLocked(before, proWho, "trip_reports", "2027-02-01"), true, "from the day a Pro person without the business features is locked");
+  assert.equal(featureLocked(before, { ...proWho, biz: true }, "trip_reports", "2027-02-01"), false, "a Pro person who keeps them is not");
+  assert.equal(featureLocked(before, { pro: true, admin: false, business: true, biz: true }, "trip_reports", "2027-02-01"), false, "Business is not");
+  assert.equal(featureLocked(DEFAULT_LIMITS, proWho, "trip_reports", "2027-02-01"), false, "no split day set: nothing changes");
+  // trip papers are a personal Pro limit: they do not move to Business
+  const papers = { ...DEFAULT_LIMITS, starts: { ...DEFAULT_LIMITS.starts, trip_papers: "2026-01-01" } };
+  assert.equal(papersStatus(papers, proWho, 10, "2027-02-01").limit, papers.pro_trip_papers);
+}
