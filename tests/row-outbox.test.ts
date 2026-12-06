@@ -121,4 +121,13 @@ const trip = { name: "Miami", start_date: "2026-11-01", currency: "USD" };
   await saveRow({ api: f.api, store: st, userId: "u", table: "personal_expenses", row: { amount: 1 }, dependsOn: [nt.id], online: false, label: "x", summary: "s" });
   const dd = await deleteRow({ api: f.api, store: st, userId: "u", table: "trips", id: nt.id, waiting: st.items.find((i) => i.id === nt.id), online: false, label: "x", summary: "s" });
   eq([dd.queued, st.items.length], [false, 0], "deleting a trip that never reached the server drops it and what waited on it");
+  // a photo that reached the queue empty must not block the receipt
+  f = fakeApi(); st = memStore();
+  await saveRow({ api: f.api, store: st, userId: "u", table: "grocery_receipts", row: { store: "Zhang" }, file: new File([], "r.jpg", { type: "image/jpeg" }), fileColumn: "receipt_path", bucket: "receipts", folder: "personal/groceries", online: false, label: "Zhang", summary: "Grocery receipt · new" });
+  const em = await pushRowSave(f.api, st.items[0] as RowSaveItem);
+  eq([em.kind, f.calls.log.includes("upsert grocery_receipts"), f.calls.log.some((l) => l.startsWith("upload")), f.calls.upserts[0]?.receipt_path ?? null], ["synced", true, false, null], "an empty photo is dropped and the receipt still saves");
+  // the storage error for an empty body does the same
+  f = fakeApi(); st = memStore(); f.api.upload = async () => ({ error: { message: "No content provided" } });
+  await saveRow({ api: f.api, store: st, userId: "u", table: "grocery_receipts", row: { store: "Zhang" }, file: photo(), fileColumn: "receipt_path", bucket: "receipts", folder: "personal/groceries", online: false, label: "Zhang", summary: "Grocery receipt · new" });
+  eq((await pushRowSave(f.api, st.items[0] as RowSaveItem)).kind, "synced", "'No content provided' saves the receipt without the photo");
 })();

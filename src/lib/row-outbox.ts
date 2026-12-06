@@ -115,10 +115,13 @@ const fail = (error: unknown): PushOutcome => {
 
 /** Sends one waiting row. Safe to repeat. */
 export async function pushRowSave(api: RowApi, item: RowSaveItem): Promise<PushOutcome> {
+  // A photo that reached the queue empty (a phone can lose a stored image) can never upload. The receipt itself is worth keeping, so it is saved without the photo.
+  if (item.blob && item.blob.size === 0) { item.blob = undefined; item.path = undefined; }
   if (item.blob && item.path && item.bucket && !item.uploaded) {
     const { error } = await api.upload(item.bucket, item.path, item.blob);
-    if (error && classifyError(error) !== "duplicate") return fail(error);
-    item.uploaded = true;
+    if (error && /no content provided/i.test((error as { message?: string }).message ?? "")) { item.blob = undefined; item.path = undefined; }
+    else if (error && classifyError(error) !== "duplicate") return fail(error);
+    else item.uploaded = true;
   }
   const row: Record<string, unknown> = { ...item.row };
   if (item.fileColumn && item.path !== undefined) row[item.fileColumn] = item.path;
