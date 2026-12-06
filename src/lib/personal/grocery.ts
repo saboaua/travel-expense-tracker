@@ -48,6 +48,7 @@ export function normalizeItemName(name: string): string {
 /* ---------------- category guess ---------------- */
 
 const GROCERY_RULES: [string, RegExp][] = [
+  ["Tools", /\b(impact\s*driver|drill|drills|screwdriver|wrench|wrenches|hammer|pliers|saw|jigsaw|sander|chisel|socket\s*set|torque|tape\s*measure|spirit\s*level|power\s*tools?|hand\s*tools?|tool\s*(kit|box|set)|cordless|herramienta\w*)\b/i],
   ["Pool", /\b(pool|piscina|chlorine|chlorin|skimmer|algaecide|leaf\s*rake|pool\s*(pump|filter|vacuum|net|brush))\b/i],
   ["Produce", /\b(banana|apple|orange|lemon|lime|grape|berry|berries|strawberr|avocado|tomato|potato|onion|garlic|lettuce|spinach|kale|cabbage|carrot|cucumber|pepper|broccoli|cauliflower|mango|pineapple|melon|papaya|herb|cilantro|parsley|produce|vegetable|fruit|salad)\w*\b/i],
   ["Meat & Seafood", /\b(kip|vlees|vis|chicken|beef|pork|steak|bacon|sausage|ham|turkey|lamb|fish|salmon|tuna|shrimp|prawn|seafood|mince|ground\s+beef|ribs|fillet|meat)\b/i],
