@@ -24,6 +24,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { AlertTriangle, ArrowLeft, Check, Eye, Plus, Sparkles, Trash2 } from "lucide-react";
 import { ReceiptCapture } from "@/components/personal/ReceiptCapture";
 import { useReceiptTypes } from "@/lib/use-receipt-types";
+import { suggestProject } from "@/lib/personal/project-match";
+import { useUsdRate } from "@/lib/personal/use-rate";
+import { toUsd } from "@/lib/currencies";
 import { suggestType, typeFromHistory } from "@/lib/receipt-types";
 import { NotGroceriesBanner } from "@/components/receipt-types/NotGroceriesBanner";
 import { ScanChip } from "@/components/scan/ScanChip";
@@ -38,7 +41,7 @@ import { formatCurrency, todayISO } from "@/lib/utils";
 import { fetchReceiptBundle, itemsWithWaiting, overviewKey, receiptKey, type Overview, type ReceiptBundle } from "@/lib/offline-grocery";
 import { browserBlobs, browserKv, loadWithCache } from "@/lib/offline-store";
 import { browserOutbox, newId } from "@/lib/outbox";
-import { isRowSave, makeRowApi, saveRow } from "@/lib/row-outbox";
+import { isRowSave, makeRowApi, saveRow, waitingParents } from "@/lib/row-outbox";
 import { currencyForStore, itemName } from "@/lib/personal/price-notes";
 import { dollarCall, homeCurrency } from "@/lib/personal/currency-guess";
 import { AWG_PER_USD } from "@/lib/personal/dashboard";
@@ -75,6 +78,15 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
   const typed = !!typeId;
   // After a scan read as Groceries: a receipt that looks like something else (a massage, a clinic) is offered a better home. Nothing moves without a tap.
   const [nudge, setNudge] = useState<{ pick: string; why: string } | null>(null);
+  // Your active home projects: a new receipt can be filed as one expense of a project (pool material -> Pool) instead of Groceries or Shopping
+  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [autoNote, setAutoNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (receiptId) return;
+    void createClient().from("personal_projects").select("id, name").eq("kind", "home_project").eq("status", "active").order("created_at", { ascending: false }).limit(50)
+      .then(({ data }) => setProjects(((data ?? []) as { id: string; name: string }[])));
+  }, [receiptId]);
   const BACK = typeId ? `/personal/types/${typeId}` : asShopping ? "/personal/shopping" : "/personal/groceries";
   const allowed = (c: string) => {
     const hit = categoryNames.find((n) => n.toLowerCase() === c.toLowerCase());
@@ -96,6 +108,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
   const [store, setStore] = useState("");
   const [date, setDate] = useState(todayISO());
   const [currency, setCurrency] = useState("USD");
+  const { rate: usdRate } = useUsdRate(currency);
   // Where it was bought: its prices go to that country's community. The budget does not look at it.
   const here = useCountry();
   const [boughtIn, setBoughtIn] = useState<string | null>(null);
@@ -276,10 +289,13 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
     try {
       const { data } = await createClient().from("grocery_receipts").select("store, type_id, area").eq("area", "other").limit(500);
       const past = typeFromHistory(storeName, (data ?? []) as { store?: string | null; type_id?: string | null; area?: string | null }[], types);
-      if (past) { hit = past; why = `You filed ${storeName} under ${past.name} before.`; }
+      // A store you already filed under one of your types goes there by itself; the line under the title says so and the list below changes it
+      if (past) { setTypeId(past.id); setAsShopping(false); setProjectId(null); setNudge(null); setAutoNote(`Filed under ${past.name}, like your earlier ${storeName} receipts. Change it in "Shows up in" if this one is different.`); return; }
     } catch { /* offline: the words on the receipt still work */ }
     if (!hit) { const k = suggestType(storeName, names, types); if (k) { hit = k; why = "The store and the items point to a different kind of receipt."; } }
-    setNudge(hit ? { pick: hit.id, why } : null);
+    if (hit) return setNudge({ pick: hit.id, why });
+    const proj = suggestProject(storeName, names, projects);
+    setNudge(proj ? { pick: `project:${proj.id}`, why: `The store and the items look like your ${proj.name} project.` } : null);
   };
 
   const scan = async (f: File) => {
@@ -386,6 +402,24 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
       const owner = session?.user.id;
       if (!owner) throw new Error("Sign in again to save.");
 
+      // Filed under a project: one expense of that project with the photo, in the same table the project page reads
+      if (projectId && !receiptId) {
+        const rate = currency === "USD" ? 1 : Number(usdRate);
+        if (!(rate > 0)) throw new Error("The exchange rate to USD is not ready. Try again in a moment.");
+        const parents = await waitingParents(browserOutbox, [projectId]);
+        const expense = { merchant: store.trim() || null, amount: totalNum, currency, exchange_rate: rate, amount_usd: toUsd(totalNum, rate), category: "Materials", expense_date: date, notes: notes.trim() || null, ...(paidWith ? { paid_with: paidWith } : {}), project_id: projectId };
+        await saveRow({
+          api: makeRowApi(supabase), store: browserOutbox, userId: owner, table: "personal_expenses", id: undefined, row: expense,
+          file, fileColumn: "receipt_path", bucket: "receipts", folder: `personal/${projectId}`, currentPath: null,
+          dependsOn: parents, waiting: null,
+          keep: (path, blob) => browserBlobs.put(`receipts/${path}`, blob),
+          label: expense.merchant || "Receipt", summary: "Project expense \u00b7 new",
+        });
+        router.push(`/personal/projects/${projectId}`);
+        router.refresh();
+        return;
+      }
+
       // Only sent when it matters, so a database without the price-notes migration still saves the receipt
       const head = { store: store.trim(), purchase_date: date, total: totalNum, currency, notes: notes.trim() || null, ...(pricesOnly || wasPricesOnly.current ? { prices_only: pricesOnly } : {}), ...(household ? { household: true } : {}), ...(asShopping || typeId || wasArea.current ? { area: typeId ? "other" : asShopping ? "shopping" : "groceries", type_id: typeId } : {}), ...(paidWith || wasPaid.current ? { paid_with: paidWith } : {}), ...(tripRef || wasTrip.current ? { trip_ref: tripRef } : {}) };
       // Online: the site and arrival date are saved and there is no country. In a shop: a country, and any old online mark is cleared.
@@ -439,8 +473,8 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
           <ScanChip currentKey={typeId ? `type:${typeId}` : asShopping ? "shopping" : "grocery"} label={rtype ? `${rtype.name} \u00b7 Personal` : asShopping ? "Shopping \u00b7 Personal" : "Groceries \u00b7 Personal"} />
         </div>
       )}
-      {nudge && !typeId && !asShopping && (
-        <NotGroceriesBanner key={nudge.pick} types={types} pick={nudge.pick} why={nudge.why} onKeep={() => setNudge(null)} onMove={(c) => { setNudge(null); if (c === "shopping") setAsShopping(true); else setTypeId(c); }} />
+      {nudge && !typeId && !asShopping && !projectId && (
+        <NotGroceriesBanner key={nudge.pick} types={types} projects={projects} pick={nudge.pick} why={nudge.why} onKeep={() => setNudge(null)} onMove={(c) => { setNudge(null); if (c.startsWith("project:")) { setProjectId(c.slice(8)); setAsShopping(false); setTypeId(null); } else if (c === "shopping") setAsShopping(true); else { setTypeId(c); setProjectId(null); } }} />
       )}
       <Card>
         <CardHeader>
@@ -527,11 +561,14 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
 
             <div className="space-y-2">
               <label htmlFor="gr-area" className="text-sm font-medium">Shows up in</label>
-              <Select id="gr-area" value={typeId ? `type:${typeId}` : asShopping ? "shopping" : "groceries"} onChange={(e) => { const v = e.target.value; setNudge(null); if (v.startsWith("type:")) { setTypeId(v.slice(5)); setAsShopping(false); } else { setTypeId(null); setAsShopping(v === "shopping"); } }}>
+              <Select id="gr-area" value={projectId ? `project:${projectId}` : typeId ? `type:${typeId}` : asShopping ? "shopping" : "groceries"} onChange={(e) => { const v = e.target.value; setNudge(null); setAutoNote(null); if (v.startsWith("project:")) { setProjectId(v.slice(8)); setTypeId(null); setAsShopping(false); } else if (v.startsWith("type:")) { setProjectId(null); setTypeId(v.slice(5)); setAsShopping(false); } else { setProjectId(null); setTypeId(null); setAsShopping(v === "shopping"); } }}>
                 <option value="groceries">Groceries</option>
                 <option value="shopping">Shopping</option>
                 {types.map((t) => <option key={t.id} value={`type:${t.id}`}>{t.name}</option>)}
+                {!receiptId && projects.length > 0 && <optgroup label="Projects">{projects.map((p) => <option key={p.id} value={`project:${p.id}`}>{p.name}</option>)}</optgroup>}
               </Select>
+              {autoNote && !projectId && <p className="text-xs text-muted-foreground" data-testid="auto-filed">{autoNote}</p>}
+              {projectId && <p className="text-xs text-muted-foreground" data-testid="project-note">Saved as one expense on this project, with the receipt photo. The item lines are not kept, and it counts under the project in your month.</p>}
             </div>
             <BoughtOnline site={onlineSite} arrives={arrivesOn} onSite={setOnlineSite} onArrives={setArrivesOn} />
             {!onlineSite && <BoughtIn value={boughtIn} detected={here.country} home={here.homeCountry} onChange={(c) => { countryChosen.current = true; setBoughtIn(c); }} />}

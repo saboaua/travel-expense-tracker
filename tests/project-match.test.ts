@@ -1,0 +1,11 @@
+import { suggestProject } from "../src/lib/personal/project-match";
+const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error("FAIL", m, JSON.stringify(a), "!=", JSON.stringify(b)); process.exit(1); } };
+const projects = [{ id: "p1", name: "Pool" }, { id: "p2", name: "Back garden" }, { id: "p3", name: "Kitchen remodel" }];
+eq(suggestProject("Pool Depot", ["Filter cartridge"], projects)?.id, "p1", "the store says pool");
+eq(suggestProject("Ace", ["Chlorine tablets 5kg", "Skimmer basket"], projects)?.id, "p1", "pool chemicals point to Pool");
+eq(suggestProject("Ace", ["Garden hose 25m"], projects)?.id, "p2", "a hose points to the garden");
+eq(suggestProject("Ace", ["Cabinet handles"], projects)?.id, "p3", "cabinet points to Kitchen");
+eq(suggestProject("Supermarket", ["Milk", "Bread"], projects), null, "groceries point to nothing");
+eq(suggestProject("Ace", ["Chlorine"], []), null, "no projects, no guess");
+eq(suggestProject("Ace", ["Carpet"], [{ id: "c", name: "Car" }]), null, "car does not match carpet");
+console.log("ok project-match");

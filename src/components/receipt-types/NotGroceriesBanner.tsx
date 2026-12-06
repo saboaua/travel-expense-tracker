@@ -6,9 +6,9 @@ import type { ReceiptType } from "@/lib/receipt-types";
 import { Button } from "@/components/ui/button";
 
 /** "This does not look like groceries": the best guess is selected; Move it files the receipt there, Keep leaves it. */
-export function NotGroceriesBanner({ types, pick, why, onMove, onKeep }: { types: ReceiptType[]; pick: string; why: string; onMove: (choice: string) => void; onKeep: () => void }) {
+export function NotGroceriesBanner({ types, projects = [], pick, why, onMove, onKeep }: { types: ReceiptType[]; projects?: { id: string; name: string }[]; pick: string; why: string; onMove: (choice: string) => void; onKeep: () => void }) {
   const [sel, setSel] = useState(pick);
-  const chips = [...types.map((t) => ({ key: t.id, label: t.name })), { key: "shopping", label: "Shopping" }].sort((a, b) => (a.key === pick ? -1 : b.key === pick ? 1 : 0));
+  const chips = [...types.map((t) => ({ key: t.id, label: t.name })), ...projects.map((p) => ({ key: `project:${p.id}`, label: `Project: ${p.name}` })), { key: "shopping", label: "Shopping" }].sort((a, b) => (a.key === pick ? -1 : b.key === pick ? 1 : 0));
   return (
     <div role="status" data-testid="not-groceries" className="mb-4 space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
       <div className="flex gap-2">
