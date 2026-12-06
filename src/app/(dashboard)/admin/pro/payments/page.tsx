@@ -8,12 +8,13 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Tabs } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { BankAccount } from "@/lib/payments";
 
 type Addr = { address: string; used: boolean };
 const short = (a: string) => `${a.slice(0, 10)}…${a.slice(-6)}`;
-const blank = (): BankAccount => ({ bank: "", name: "", number: "", currency: "AWG" });
+const blank = (currency: string): BankAccount => ({ bank: "", name: "", number: "", currency });
 
 export default function PaymentSettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -53,7 +54,7 @@ export default function PaymentSettingsPage() {
         setWalletSetup(json.walletSetup !== false);
         if (json.wallet) { setXpub(json.wallet.xpub); setSavedXpub(json.wallet.xpub); setXpubType(json.wallet.type); setNextIndex(json.wallet.nextIndex); setMode("xpub"); }
         else { setSavedXpub(""); setNextIndex(0); setMode(Array.isArray(json.addresses) && json.addresses.length > 0 ? "list" : "xpub"); }
-        setMonthly(String(s.monthly_price ?? "")); setYearly(String(s.yearly_price ?? "")); setInstructions(s.instructions ?? ""); setAccounts(Array.isArray(s.accounts) ? s.accounts : []);
+        setCurrency(s.currency === "USD" ? "USD" : "AWG"); setMonthly(String(s.monthly_price ?? "")); setYearly(String(s.yearly_price ?? "")); setInstructions(s.instructions ?? ""); setAccounts(Array.isArray(s.accounts) ? s.accounts : []);
       }
       setLoading(false);
   }, []);
@@ -90,9 +91,10 @@ export default function PaymentSettingsPage() {
 
   const set = (i: number, patch: Partial<BankAccount>) => setAccounts((a) => a.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
+  const [currency, setCurrency] = useState<"USD" | "AWG">("USD");
   const save = async () => {
     setSaving(true); setError(null); setNotice(null);
-    const res = await fetch("/api/admin/payment-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ monthly_price: monthly, yearly_price: yearly, instructions, accounts, currency: "AWG", btc_enabled: btcOn, btc_quote_minutes: btcMinutes, btc_confirmations: btcConfs, ...(walletSetup ? { btc_xpub: mode === "xpub" ? xpub.trim() : "", btc_xpub_type: xpubType, btc_xpub_match: match } : {}) }) });
+    const res = await fetch("/api/admin/payment-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ monthly_price: monthly, yearly_price: yearly, instructions, accounts, currency, btc_enabled: btcOn, btc_quote_minutes: btcMinutes, btc_confirmations: btcConfs, ...(walletSetup ? { btc_xpub: mode === "xpub" ? xpub.trim() : "", btc_xpub_type: xpubType, btc_xpub_match: match } : {}) }) });
     const json = await res.json().catch(() => ({}));
     setSaving(false);
     if (!res.ok) return setError(json.error || "Could not save.");
@@ -109,12 +111,13 @@ export default function PaymentSettingsPage() {
       {loading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
         <>
           <Card><CardContent className="space-y-3 py-4">
-            <p className="font-semibold">Prices (AWG)</p>
+            <p className="font-semibold">Prices</p>
+            <div className="space-y-1.5"><p className="text-sm font-medium">Currency</p><Tabs label="Currency" semantics="group" fullWidth value={currency} onChange={(v) => setCurrency(v as "USD" | "AWG")} testIdPrefix="pay-currency" options={[{ id: "USD", label: "US dollars (USD)" }, { id: "AWG", label: "Florins (AWG)" }]} /></div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5"><label htmlFor="pay-monthly" className="text-sm font-medium">Monthly</label><Input id="pay-monthly" inputMode="decimal" value={monthly} onChange={(e) => setMonthly(e.target.value)} /></div>
               <div className="space-y-1.5"><label htmlFor="pay-yearly" className="text-sm font-medium">Yearly</label><Input id="pay-yearly" inputMode="decimal" value={yearly} onChange={(e) => setYearly(e.target.value)} /></div>
             </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">A plan at 0 is not offered. Set both to give a choice.</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">A plan at 0 is not offered. Set both to give a choice. Changing the currency does not convert the prices: type the new amounts in {currency}.</p>
           </CardContent></Card>
           <Card><CardContent className="space-y-4 py-4">
             <p className="font-semibold">Bank accounts</p>
@@ -130,7 +133,7 @@ export default function PaymentSettingsPage() {
                 <Button type="button" variant="outline" size="sm" className="text-red-700" onClick={() => setAccounts((x) => x.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" aria-hidden="true" />Remove</Button>
               </div>
             ))}
-            {accounts.length < 6 && <Button type="button" variant="outline" onClick={() => setAccounts((a) => [...a, blank()])} data-testid="pay-add-account"><Plus className="h-4 w-4" aria-hidden="true" />Add bank account</Button>}
+            {accounts.length < 6 && <Button type="button" variant="outline" onClick={() => setAccounts((a) => [...a, blank(currency)])} data-testid="pay-add-account"><Plus className="h-4 w-4" aria-hidden="true" />Add bank account</Button>}
           </CardContent></Card>
           <Card><CardContent className="space-y-1.5 py-4">
             <label htmlFor="pay-instructions" className="text-sm font-semibold">Extra instructions</label>

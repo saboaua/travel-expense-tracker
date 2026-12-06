@@ -150,7 +150,7 @@ export default function AdminPlansPage() {
               {got && (
                 <>
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1"><label htmlFor="plan-amount" className="text-xs font-medium">Amount (AWG)</label><Input id="plan-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+                    <div className="space-y-1"><label htmlFor="plan-amount" className="text-xs font-medium">Amount ({cfg?.currency ?? "USD"})</label><Input id="plan-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
                     <div className="space-y-1"><label htmlFor="plan-paid-on" className="text-xs font-medium">Date received</label><Input id="plan-paid-on" type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></div>
                   </div>
                   <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Paid with">
