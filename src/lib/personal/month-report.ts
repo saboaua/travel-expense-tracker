@@ -39,6 +39,8 @@ export function topicOf(line: { area: string; category: string }): string {
   const area = line.area, cat = (line.category || "").trim();
   if (area === AREA_NAME.quick) { if (isFoodName(cat)) return "Food"; if (/^transport/i.test(cat)) return "Transport"; return cat && cat.toLowerCase() !== "other" ? cat : "Other spending"; }
   if (area === AREA_NAME.fuel) return "Transport";
+  // a shopping line shows under its own category (Pool, Clothing, Electronics) so the cost of Pool is visible
+  if (area === AREA_NAME.shopping) return cat && !["shopping", "other"].includes(cat.toLowerCase()) ? cat : "Shopping";
   if (area === AREA_NAME.house) return !cat || cat.toLowerCase() === "house" ? AREA_NAME.house : cat;
   if (!Object.values(AREA_NAME).includes(area)) return isFoodName(area) ? "Food" : area; // one of your own receipt types
   return area;

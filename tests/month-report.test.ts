@@ -14,5 +14,7 @@ import { topicOf } from "../src/lib/personal/month-report";
   chk(t("Groceries", "Groceries"), "Groceries", "groceries stay");
   chk(t("Pets", "Pets"), "Pets", "your own type keeps its name");
   chk(t("Quick spend", "Other"), "Other spending", "other quick spend");
+  chk(t("Shopping", "Pool"), "Pool", "a pool line bought in a shop is Pool");
+  chk(t("Shopping", "Shopping"), "Shopping", "a plain shopping line stays Shopping");
 }
 console.log("ok month-report topics");

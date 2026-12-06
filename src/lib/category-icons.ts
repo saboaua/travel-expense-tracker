@@ -121,6 +121,7 @@ export const FALLBACK_GROCERY_CATEGORIES: CategoryOption[] = [
   { name: "Toys & games", icon: "gift" },
   { name: "Garden & hardware", icon: "hammer" },
   { name: "Pharmacy", icon: "pill" },
+  { name: "Pool", icon: "pool" },
   { name: "Shopping", icon: "shopping" },
   { name: "Other", icon: "tag" },
 ];
