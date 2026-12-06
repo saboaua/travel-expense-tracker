@@ -31,7 +31,7 @@ export function PlanCard() {
   return (
     <div className="mt-5 flex items-center gap-3 border-t pt-4" data-testid="plan-card">
       <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${t.pro ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200" : "bg-muted text-muted-foreground"}`}>{t.pro ? <Crown className="h-5 w-5" aria-hidden="true" /> : <Lock className="h-5 w-5" aria-hidden="true" />}</span>
-      <div className="min-w-0 flex-1"><p className="text-[15px] font-extrabold" data-testid="plan-card-title">{t.title}</p><p className="text-xs text-muted-foreground">{t.pro ? sub : "Reports are a Pro feature"}</p></div>
+      <div className="min-w-0 flex-1"><p className="text-[15px] font-extrabold" data-testid="plan-card-title">{t.title}</p><p className="text-xs text-muted-foreground">{t.pro ? sub : "Reports are a Pro feature"}</p><Link href="/plans" className="inline-flex min-h-11 items-center text-xs font-semibold text-primary underline-offset-2 hover:underline" data-testid="plan-card-compare">Compare plans</Link></div>
       {t.admin ? (
         <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-[11.5px] font-extrabold text-green-800 dark:bg-green-950 dark:text-green-200">Active</span>
       ) : (

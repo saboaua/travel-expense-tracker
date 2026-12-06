@@ -1,4 +1,5 @@
 // Pro and Business Pro are separate products: personal screens never read the business plan, and business screens never read personal Pro.
+// The Plans page (src/components/plans) is the one screen that shows both side by side, so it may read the business plans.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -7,7 +8,7 @@ const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = 
 const files = walk("src");
 const BUSINESS = /leave_owner_plans|leave_business_plans|leave\/business-plans|leave_my_plan/;
 const PERSONAL = /user_plans|hasPro\b|isProActive|useProOn|use-pro/;
-const allowedBusiness = (p: string) => /src\/(components\/leave|lib\/leave|app\/\(dashboard\)\/business|app\/api\/leave|app\/api\/admin\/(business-plans|payments|pro-overview)|app\/\(dashboard\)\/admin\/pro\/business|components\/admin\/PaymentsToCheck|app\/api\/pro\/bitcoin|components\/pro\/BitcoinPay)/.test(p);
+const allowedBusiness = (p: string) => /src\/(components\/plans|components\/leave|lib\/leave|app\/\(dashboard\)\/business|app\/api\/leave|app\/api\/admin\/(business-plans|payments|pro-overview)|app\/\(dashboard\)\/admin\/pro\/business|components\/admin\/PaymentsToCheck|app\/api\/pro\/bitcoin|components\/pro\/BitcoinPay)/.test(p);
 for (const f of files) {
   const s = readFileSync(f, "utf8");
   if (BUSINESS.test(s) && !allowedBusiness(f)) { fail++; console.error(`FAIL ${f} reads the Business Pro plan outside the business screens`); }
