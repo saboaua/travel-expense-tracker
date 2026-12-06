@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { Check, CircleAlert, MapPin, Plus, Search, Trash2, X } from "lucide-react";
+import { Check, CircleAlert, LocateFixed, MapPin, Plus, Search, Trash2, X } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
@@ -13,6 +13,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { splitGps } from "@/lib/personal/supermarket-import";
 import { readPoint, type PlaceFilter, type PlaceView } from "@/lib/personal/places-fix";
 import { cn } from "@/lib/utils";
+import { getFix } from "@/lib/geo";
 
 const FixMap = dynamic(() => import("@/components/admin/FixMap"), { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-xl border bg-muted" aria-label="Loading map" /> });
 
@@ -100,6 +101,26 @@ export function PlacesFix({ onChanged, country = "AW" }: { onChanged?: () => voi
   );
 }
 
+/** Puts the pin where this phone is right now. Stand in the shop, tap it, then adjust the pin if needed. */
+function UseMyLocation({ onFix }: { onFix: (lat: number, lng: number) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const go = async () => {
+    setBusy(true); setNote(null);
+    const fix = await getFix({ maxAgeMs: 30_000, timeoutMs: 15_000 });
+    setBusy(false);
+    if (!fix) return setNote("Could not find your location. Allow location access for this app and try again.");
+    onFix(Number(fix.lat.toFixed(6)), Number(fix.lng.toFixed(6)));
+    setNote("Pin moved to where you are. Drag it if the shop is a few steps away.");
+  };
+  return (
+    <div className="space-y-1.5">
+      <Button type="button" variant="outline" className="min-h-12 w-full" onClick={go} disabled={busy} data-testid="place-use-location"><LocateFixed className="h-5 w-5" aria-hidden="true" />{busy ? "Finding you…" : "Use my location"}</Button>
+      {note && <p className="text-center text-[13px] text-muted-foreground" role="status" data-testid="place-location-note">{note}</p>}
+    </div>
+  );
+}
+
 function EditPlace({ place, onClose, onSaved }: { place: PlaceView; onClose: () => void; onSaved: (name: string) => void }) {
   const [lat, setLat] = useState(String(place.lat));
   const [lng, setLng] = useState(String(place.lng));
@@ -132,6 +153,7 @@ function EditPlace({ place, onClose, onSaved }: { place: PlaceView; onClose: () 
       {error && <Alert>{error}</Alert>}
       <FixMap saved={{ lat: place.lat, lng: place.lng }} point={point} onPick={(p) => { setLat(p.lat.toFixed(6)); setLng(p.lng.toFixed(6)); }} />
       <p className="text-center text-[13px] text-muted-foreground">Tap the map or drag the pin. The grey dot is the saved point.</p>
+      <UseMyLocation onFix={(la, ln) => { setLat(la.toFixed(6)); setLng(ln.toFixed(6)); }} />
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5"><label htmlFor="fix-lat" className="text-sm font-semibold">Latitude</label><Input id="fix-lat" inputMode="decimal" value={lat} onChange={(e) => typed("lat", e.target.value)} /></div>
         <div className="space-y-1.5"><label htmlFor="fix-lng" className="text-sm font-semibold">Longitude</label><Input id="fix-lng" inputMode="decimal" value={lng} onChange={(e) => typed("lng", e.target.value)} /></div>
@@ -170,6 +192,7 @@ function AddPlace({ country, onClose, onSaved }: { country: string; onClose: () 
         {error && <Alert>{error}</Alert>}
         <FixMap point={point} onPick={(p) => { setLat(p.lat.toFixed(6)); setLng(p.lng.toFixed(6)); }} />
         <p className="text-center text-[13px] text-muted-foreground">Tap the map or drag the pin to the shop.</p>
+        <UseMyLocation onFix={(la, ln) => { setLat(la.toFixed(6)); setLng(ln.toFixed(6)); }} />
         <div className="space-y-1.5"><label htmlFor="add-name" className="text-sm font-semibold">Name, as printed on the receipt</label><Input id="add-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} /></div>
         <div className="space-y-1.5">
           <label htmlFor="add-category" className="text-sm font-semibold">Category</label>
