@@ -42,7 +42,7 @@ export function HouseholdPage() {
   }
 
   return (
-    <PageShell size="form" className="space-y-4">
+    <PageShell size="wide" className="space-y-4">
       <Link href="/personal" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Personal</Link>
       <PageHeader title="Household" description="One shopping list for you and your partner, and the spending you share." />
       {error && <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" role="alert" data-testid="household-error">{error}</p>}
@@ -63,7 +63,8 @@ export function HouseholdPage() {
           ))}
 
           {!st.household ? (
-            <>
+            <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+<div className="space-y-4">
               {st.canHost ? (
                 <div className="rounded-2xl border bg-card p-4" data-testid="household-start">
                   <Users className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
@@ -84,10 +85,12 @@ export function HouseholdPage() {
                 <span className="min-w-0 flex-1"><b className="block text-sm">Shared costs</b><span className="block text-xs text-muted-foreground">Payments received, open months and reminders for your share</span></span>
               </Link>
 
-              {uid && <HouseholdList state={st} uid={uid} />}
-            </>
+              </div>
+              <div className="space-y-4">{uid && <HouseholdList state={st} uid={uid} />}</div>
+            </div>
           ) : (
-            <>
+            <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+<div className="space-y-4">
               <section className="rounded-2xl border bg-card p-4" data-testid="household-people" aria-label="People">
                 <ul>
                   {st.members.map((m) => (
@@ -121,6 +124,8 @@ export function HouseholdPage() {
                 <span className="min-w-0 flex-1"><b className="block text-sm">Household spending</b><span className="block text-xs text-muted-foreground">What each of you paid this month{st.household.split_on ? ", and the balance" : ""}</span></span>
               </Link>
 
+              </div>
+              <div className="space-y-4">
               {uid && <HouseholdList state={st} uid={uid} />}
 
               {leaving ? (
@@ -129,7 +134,8 @@ export function HouseholdPage() {
                   <div className="mt-3 flex gap-2"><Button variant="outline" className="h-11 flex-1" onClick={() => setLeaving(false)}>Stay</Button><Button className="h-11 flex-1 bg-red-700 text-white hover:bg-red-800" disabled={busy} onClick={async () => { await run("household_leave"); setLeaving(false); }} data-testid="household-leave-yes">Leave</Button></div>
                 </div>
               ) : <Button variant="ghost" className="h-11 w-full text-red-700 dark:text-red-300" onClick={() => setLeaving(true)} data-testid="household-leave">Leave household</Button>}
-            </>
+              </div>
+            </div>
           )}
         </>
       )}

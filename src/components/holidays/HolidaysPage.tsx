@@ -108,14 +108,15 @@ export function HolidaysPage() {
   }
 
   return (
-    <div className={`${PAGE_WIDTH.formColumn} space-y-3 p-4 pb-28 md:p-8`}>
+    <div className={`${PAGE_WIDTH.wide} space-y-3 p-4 pb-28 md:p-8`}>
       <Back href="/personal" text="Personal" />
       <Title title="National holidays" sub="Shown on your dashboard. Days that are holidays are not taken off your vacation" />
       {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" data-testid="hol-error">{error}</p>}
       {note && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" data-testid="hol-note">{note}</p>}
       {h.setup && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="hol-setup">{SETUP}</p>}
       {h.loading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : !h.setup && (
-        <>
+        <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+          <div className="space-y-3">
           <section className="space-y-3 rounded-2xl border bg-card p-4" data-testid="hol-import">
             <b className="block text-[15px]">Import a country</b>
             <div className="grid grid-cols-[1fr_96px] gap-2">
@@ -150,6 +151,8 @@ export function HolidaysPage() {
             <Button type="submit" variant="outline" className="h-11 w-full" disabled={busy} data-testid="hol-add-btn">Add holiday</Button>
           </form>
 
+          </div>
+          <div className="space-y-3">
           {byYear.length === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground" data-testid="hol-empty">No holidays yet. Import your country above.</p> : byYear.map(([y, rows]) => (
             <section key={y} className="rounded-2xl border bg-card px-4" data-testid="hol-year-list">
               <div className="flex min-h-12 items-center justify-between gap-2 border-b py-2"><b className="text-[15px]">{y}</b>
@@ -165,7 +168,8 @@ export function HolidaysPage() {
               </ul>
             </section>
           ))}
-        </>
+          </div>
+        </div>
       )}
     </div>
   );
