@@ -54,6 +54,8 @@ export const hasBiz = (who: Who) => who.admin || (who.biz ?? who.pro);
 
 /** The plan registry id each gate belongs to, so an admin switch moves the gate. */
 export const GATE_FEATURE: Record<ProFeature, string> = { bills_email: "inbox", orders_email: "inbox", telegram_save: "telegram", telegram_summary: "telegram", telegram_ask: "telegram", doc_reminders: "doc_reminders", household: "household", trip_reports: "trip_reports" };
+/** The features whose plan the admin can change: the locks read these switches. Every other feature on the Plans page is fixed. */
+export const SWITCHABLE = new Set<string>([...Object.values(GATE_FEATURE), "accounting"]);
 /** The plan a gate starts at: the admin's switch, otherwise the registry's default. */
 export function gateTier(l: Limits, feature: ProFeature): Tier {
   const id = GATE_FEATURE[feature];
