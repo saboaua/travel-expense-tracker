@@ -27,7 +27,8 @@ import { useReceiptTypes } from "@/lib/use-receipt-types";
 import { suggestProject } from "@/lib/personal/project-match";
 import { useUsdRate } from "@/lib/personal/use-rate";
 import { toUsd } from "@/lib/currencies";
-import { suggestType, typeFromHistory } from "@/lib/receipt-types";
+import { FOOD_TYPE, isFoodName, isFoodPlace, suggestType, typeFromHistory, type ReceiptType } from "@/lib/receipt-types";
+import { saveReceiptType } from "@/lib/receipt-types-data";
 import { NotGroceriesBanner } from "@/components/receipt-types/NotGroceriesBanner";
 import { ScanChip } from "@/components/scan/ScanChip";
 import { takeQuickScan } from "@/lib/quick-scan";
@@ -71,7 +72,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
   // A receipt belongs to Shopping when opened from the Shopping pages (or the older ?area=shopping link), or when it was saved there
   const [asShopping, setAsShopping] = useState(area === "shopping");
   useEffect(() => { if (new URLSearchParams(window.location.search).get("area") === "shopping") setAsShopping(true); }, []);
-  const { types } = useReceiptTypes();
+  const { types, missing, reload: reloadTypes } = useReceiptTypes();
   const [typeId, setTypeId] = useState<string | null>(typeProp ?? null);
   const rtype = types.find((t) => t.id === typeId) ?? null;
   // A receipt of your own type has plain lines: the type is the category, so no grocery categories, sorting or remembered choices
@@ -286,6 +287,15 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
   /** Looks at the store and the lines: if they point to one of your types, the banner offers it. */
   const suggestHome = async (storeName: string, names: string[]) => {
     let hit = null as { id: string; name: string } | null; let why = "";
+    // A restaurant or fast food receipt goes to Food & dining by itself, and the type is made on the spot if it is not there yet
+    if (isFoodPlace(storeName)) {
+      let food = types.find((t) => isFoodName(t.name)) ?? null;
+      if (!food && !missing) {
+        const made = await saveReceiptType(createClient(), { name: FOOD_TYPE, icon: "utensils", color: "#ca8a04", show_in_budget: true, monthly_limit: null });
+        if (made.id) { food = { id: made.id, name: FOOD_TYPE } as ReceiptType; reloadTypes(); }
+      }
+      if (food) { setTypeId(food.id); setAsShopping(false); setProjectId(null); setNudge(null); setAutoNote(`Filed under ${food.name}, because ${storeName} is a food place. Change it in "Shows up in" if this one is different.`); return; }
+    }
     try {
       const { data } = await createClient().from("grocery_receipts").select("store, type_id, area").eq("area", "other").limit(500);
       const past = typeFromHistory(storeName, (data ?? []) as { store?: string | null; type_id?: string | null; area?: string | null }[], types);

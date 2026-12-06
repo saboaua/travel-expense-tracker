@@ -1,4 +1,4 @@
-import { cleanTypeInput, readType, STARTER_TYPES, suggestType, typeBudgetLines, typeFromHistory, spentByType, type ReceiptType } from "../src/lib/receipt-types";
+import { isFoodPlace, cleanTypeInput, readType, STARTER_TYPES, suggestType, typeBudgetLines, typeFromHistory, spentByType, type ReceiptType } from "../src/lib/receipt-types";
 import { budgetView, spentByArea, spentByTypeId, type BudgetSetting, type MonthInputs } from "../src/lib/personal/budget";
 
 let failed = 0;
@@ -67,6 +67,10 @@ if (failed) { console.error(`${failed} failed`); process.exit(1); }
 {
   const food: ReceiptType = { id: "f", name: "Food & dining", icon: "utensils", color: "#ca8a04", show_in_budget: true, monthly_limit: null, sort_order: 4 };
   eq(suggestType("Wendy's", ["Baconator", "Fries"], [food])?.id, "f", "Wendy's points to Food & dining");
+  eq(isFoodPlace("Wendys Aruba Tanki Leendert"), true, "the Wendys receipt is a food place");
+  eq(isFoodPlace("Wendy's"), true, "Wendy's too");
+  eq(isFoodPlace("McDonalds Oranjestad"), true, "McDonalds");
+  eq(isFoodPlace("Zhang's Super Center"), false, "a supermarket is not");
   eq(suggestType("Pizza Hut", [], [food])?.id, "f", "pizza points to Food & dining");
   eq(suggestType("Supermarket", ["Frozen pizza", "Chicken breast"], [food]), null, "pizza on a grocery line does not");
   eq(suggestType("Wendy's", [], [{ ...food, name: "Restaurants" }])?.id, "f", "a type named Restaurants counts too");

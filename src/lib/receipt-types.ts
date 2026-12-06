@@ -69,11 +69,15 @@ export function cleanTypeInput(input: { name: string; icon: string; color: strin
 }
 
 /** Words on a receipt that point to a kind of receipt. The first rule whose type name exists in the person's list is used. */
+/** Restaurants and fast food, read from the store name only (Wendys, Wendy's, McDonald's all match). */
+export const FOOD_PLACE = /\b(wendy ?s?|mcdonald ?s?|burger king|kfc|popeye ?s?|subway|domino ?s?|pizza|taco|sushi|grill|bistro|diner|restaurant\w*|restaurante\w*|cafe|cafeteria|coffee|starbucks|snack ?bar|eatery|bbq|steakhouse|chicken|burgers?|fries|food truck|dunkin\w*|pita|shawarma|empanada\w*|poke|bakery cafe)\b/;
+export const isFoodPlace = (store: string | null | undefined) => FOOD_PLACE.test(norm(store));
+
 const HINTS: { type: string; words: RegExp; storeOnly?: boolean }[] = [
   { type: "personal care", words: /\b(massage|spa|salon|barber|barbershop|hair ?cut|hairdress\w*|nails?|manicure|pedicure|beauty|facial|wax(ing)?|tattoo)\b/ },
   { type: "health", words: /\b(doctor|dr|clinic|dentist|dental|hospital|medical|physio\w*|therapy|optic\w*|laborator\w*|lab|consultation|pharmacy)\b/ },
   { type: "entertainment", words: /\b(cinema|movie|movies|theat(er|re)|concert|museum|ticket|tickets|amusement|bowling|arcade|casino)\b/ },
-  { type: "food dining", storeOnly: true, words: /\b(wendy s?|mcdonald s?|burger king|kfc|popeyes?|subway|domino s?|pizza|taco|sushi|grill|bistro|diner|restaurant\w*|cafe|cafeteria|coffee|starbucks|snack ?bar|eatery|bbq|steakhouse|chicken|burgers?|fries|food truck|dunkin\w*)\b/ },
+  { type: "food dining", storeOnly: true, words: FOOD_PLACE },
   { type: "pets", words: /\b(vet|veterinar\w*|pet|pets|kennel|grooming)\b/ },
 ];
 

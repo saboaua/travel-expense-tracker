@@ -46,8 +46,11 @@ export async function deleteReceiptType(supabase: SupabaseClient, id: string): P
 const foodKey = (userId: string) => `lifolio:food-type:${userId}`;
 /** People who already have types get Food & dining once, unless they made one like it. Restaurant receipts then have a home. */
 export async function ensureFoodType(supabase: SupabaseClient, userId: string, types: ReceiptType[]): Promise<boolean> {
-  try { if (localStorage.getItem(foodKey(userId)) === "1") return false; localStorage.setItem(foodKey(userId), "1"); } catch { return false; }
-  if (hasFoodType(types)) return false;
+  try { if (localStorage.getItem(foodKey(userId)) === "1") return false; } catch { return false; }
+  // Remembered only once it is done, so a failed try (offline) happens again next time
+  const done = () => { try { localStorage.setItem(foodKey(userId), "1"); } catch { /* it just asks again */ } };
+  if (hasFoodType(types)) { done(); return false; }
   const { error } = await supabase.from("receipt_types").insert({ name: FOOD_TYPE, icon: "utensils", color: "#ca8a04", show_in_budget: true, sort_order: types.length });
+  if (!error || /duplicate|unique/i.test(error.message)) done();
   return !error;
 }
