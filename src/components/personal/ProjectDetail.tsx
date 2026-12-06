@@ -27,6 +27,7 @@ import { resolveType } from "@/lib/personal/project-types";
 import { usePro } from "@/lib/use-pro";
 import { ReportLogoSwitch } from "@/components/reports/ReportLogoSwitch";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
+import { TripDocuments } from "@/components/documents/TripDocuments";
 
 export function ProjectDetail({ kind, id }: { kind: PersonalKind; id: string }) {
   const meta = KIND_META[kind];
@@ -143,6 +144,7 @@ export function ProjectDetail({ kind, id }: { kind: PersonalKind; id: string }) 
       </div>
 
       {kind === "personal_trip" && <ShareWith kind="personal_trip" itemId={id} />}
+      {kind === "personal_trip" && <TripDocuments kind="personal" tripId={id} />}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card><CardHeader className="pb-2"><CardDescription>Total spent</CardDescription></CardHeader><CardContent><p className="text-3xl font-bold"><Money amount={totalUsd} currency="USD" /></p><p className="text-xs text-muted-foreground">{items.length} expense{items.length !== 1 ? "s" : ""}</p></CardContent></Card>

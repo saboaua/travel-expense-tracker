@@ -40,6 +40,7 @@ export const EXPORT_TABLES: { table: string; owner: string; bucket?: string; col
   { table: "reminders", owner: "user_id", cols: "id, title, notes, due_at, repeat, repeat_days, alert, color, icon, done_at, snoozed_until, created_at" },
   { table: "reminder_photos", owner: "user_id", bucket: "reminder-photos", cols: "id, reminder_id, file_path, created_at" },
   { table: "travel_documents", owner: "user_id", bucket: "documents", cols: DOCUMENT_COLS, base: DOCUMENT_COLS_BASE },
+  { table: "trip_document_links", owner: "user_id", cols: "id, document_id, trip_id, personal_trip_id, created_at" },
   { table: "trip_papers", owner: "user_id", bucket: "documents", cols: "id, trip_id, title, note, file_path, created_at" },
   { table: "trip_checklist_items", owner: "user_id", cols: "id, trip_id, title, category, done, sort, created_at" },
   { table: "entry_card_details", owner: "user_id", cols: "user_id, last_name, first_name, passport_number, nationality, birth_date, gender, birth_country, email, updated_at", order: "user_id" },

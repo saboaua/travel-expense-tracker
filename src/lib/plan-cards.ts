@@ -9,6 +9,7 @@ export function featureLine(f: PlanFeature, limits: Limits | null, places: numbe
     case "documents": return limits ? `${limits.free_documents} documents` : f.label;
     case "price_watches": return limits ? `${limits.free_price_watches} price watches` : f.label;
     case "projects": return limits ? `${limits.free_projects} active projects` : f.label;
+    case "trips": return "Vacation trips, one at a time";
     case "people": return `Leave tracker for 1 business, up to ${places} people`;
   }
 }

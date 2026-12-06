@@ -6,6 +6,7 @@ import { AccountingExport } from "@/components/accounting/AccountingExport";
 import { Money } from "@/components/ui/money";
 import { BackLink } from "@/components/ui/page-header";
 import { ShareWith } from "@/components/sharing/ShareWith";
+import { TripDocuments } from "@/components/documents/TripDocuments";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -199,6 +200,7 @@ export default async function TripDetailPage({ params, searchParams }: { params:
               <TripHotel tripId={id} hotel={hotelOf(trip)} />
 
               <ShareWith kind="trip" itemId={id} />
+              <TripDocuments kind="business" tripId={id} />
 
               <TripStatusToggle tripId={id} status={trip.status} ended={passed} endLabel={formatDateRange(endDate)} />
 

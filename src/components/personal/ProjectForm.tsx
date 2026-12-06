@@ -20,6 +20,8 @@ import { OfflineNotice } from "@/components/OfflineNotice";
 import { TypePicker } from "@/components/personal/ProjectType";
 import { customTypesFrom, resolveType, typeColumns, typeId, type ProjectTypeInfo } from "@/lib/personal/project-types";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
+import { usePro } from "@/lib/use-pro";
+import { tripsStatus } from "@/lib/personal/trip-limit";
 
 
 export function ProjectForm({ kind, projectId }: { kind: PersonalKind; projectId?: string }) {
@@ -40,6 +42,14 @@ export function ProjectForm({ kind, projectId }: { kind: PersonalKind; projectId
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  const pro = usePro();
+  const [activeTrips, setActiveTrips] = useState<number | null>(null);
+  // Free keeps one trip going at a time. Offline or before the count loads, nothing is blocked.
+  useEffect(() => {
+    if (kind !== "personal_trip" || projectId) return;
+    createClient().from("personal_projects").select("id", { count: "exact", head: true }).eq("kind", "personal_trip").eq("status", "active").then(({ count, error: e }) => { if (!e && count != null) setActiveTrips(count); }, () => {});
+  }, [kind, projectId]);
+  const tripCap = kind === "personal_trip" && !projectId && pro === false && activeTrips != null ? tripsStatus(false, activeTrips) : null;
 
   // Types this person made before, so a second project can pick them again (none when offline or before the migration)
   useEffect(() => {
@@ -76,6 +86,7 @@ export function ProjectForm({ kind, projectId }: { kind: PersonalKind; projectId
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (tripCap?.full) return setError("Free keeps one trip going at a time. Finish or delete it, or get Pro for more trips.");
     if (endDate && startDate && endDate < startDate) return setError("End date must be after the start date.");
     setSaving(true);
     try {
@@ -124,6 +135,13 @@ export function ProjectForm({ kind, projectId }: { kind: PersonalKind; projectId
         </CardHeader>
         <CardContent>
           <OfflineNotice savedAt={savedAt} writable />
+          {tripCap?.full ? (
+            <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-50" data-testid="trip-limit">
+              <p className="text-base font-bold">One trip at a time on Free</p>
+              <p className="text-sm">Finish your current trip to start another, or get Pro to plan as many trips as you want.</p>
+              <div className="flex flex-wrap gap-2"><Link href="/plans" className="inline-flex min-h-12 items-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground" data-testid="trip-limit-plans">See the plans</Link><Link href={meta.path} className="inline-flex min-h-12 items-center rounded-xl border px-4 text-sm font-bold">Back to my trips</Link></div>
+            </div>
+          ) : (
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-2">
               <label className="text-sm font-medium">Name</label>
@@ -176,6 +194,7 @@ export function ProjectForm({ kind, projectId }: { kind: PersonalKind; projectId
             {error && <Alert>{error}</Alert>}
             <Button type="submit" disabled={saving} className="w-full">{saving ? "Saving..." : projectId ? "Save changes" : `Create ${meta.noun}`}</Button>
           </form>
+          )}
         </CardContent>
       </Card>
     </div>

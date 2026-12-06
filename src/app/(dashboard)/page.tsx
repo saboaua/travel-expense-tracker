@@ -10,7 +10,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plane, ChevronRight, Camera } from "lucide-react";
+import { ChevronRight, Camera } from "lucide-react";
 import { formatDate, formatDateRange, todayISO, daysBetween } from "@/lib/utils";
 import { DashboardHeader } from "@/components/DashboardHeader";
 import { buildScanOptions } from "@/lib/scan-destination";
@@ -254,8 +254,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       {/* Vacation & sick leave: one card for each business you belong to (only for roles that have it) */}
       <LeaveCards />
 
-      {/* Active Trips */}
-      <Card className="max-md:border-0 max-md:bg-transparent max-md:shadow-none">
+      {/* Active Trips: hidden when there are none */}
+      {activeTripsList.length > 0 && <Card className="max-md:border-0 max-md:bg-transparent max-md:shadow-none">
         <CardHeader className="flex flex-row items-center justify-between gap-3 max-md:px-0">
           <div className="min-w-0 space-y-1">
             <CardTitle>Active Trips</CardTitle>
@@ -266,14 +266,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
           </Link>
         </CardHeader>
         <CardContent className="space-y-4 max-md:px-0 max-md:pb-0">
-          {activeTripsList.length === 0 ? (
-            <Card data-testid="no-active-trips">
-              <CardContent className="py-12 text-center">
-                <Plane className="mx-auto mb-3 h-10 w-10 text-muted-foreground" aria-hidden="true" />
-                <p className="text-muted-foreground">No active trips.</p>
-              </CardContent>
-            </Card>
-          ) : (
+          {(
             <>
               {featured && (() => {
                 const fTotal = tripTotals.get(featured.id)?.total ?? 0;
@@ -337,7 +330,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
             </>
           )}
         </CardContent>
-      </Card>
+      </Card>}
 
       {/* Trips partners shared with me: photo, dates and flights, no amounts */}
       <SharedTrips kind="trip" />

@@ -16,7 +16,7 @@ export type PlanFeature = {
   /** The first plan that includes it */
   tier: Tier;
   /** The Free limit that applies when the feature is on Free, from the limits row: "10 AI receipt scans a month" */
-  limit?: "ai_scans" | "documents" | "price_watches" | "projects" | "people";
+  limit?: "ai_scans" | "documents" | "price_watches" | "projects" | "people" | "trips";
 };
 
 export const PLAN_FEATURES: PlanFeature[] = [
@@ -29,6 +29,8 @@ export const PLAN_FEATURES: PlanFeature[] = [
   { id: "doc_reminders", label: "Document expiry reminders", group: "personal", tier: "pro" },
   { id: "household", label: "Shared household list and cards", group: "personal", tier: "pro" },
   { id: "personal_reports", label: "Excel and PDF reports", group: "personal", tier: "pro" },
+  { id: "personal_trips", label: "Vacation trips with spending, documents and places", group: "personal", tier: "free", limit: "trips" },
+  { id: "multi_trips", label: "Several trips at the same time", group: "personal", tier: "pro" },
   { id: "trips", label: "Trips and business expenses", group: "business", tier: "free" },
   { id: "projects", label: "Active projects", group: "business", tier: "free", limit: "projects" },
   { id: "leave_one", label: "Leave tracker for one business", group: "business", tier: "free", limit: "people" },
