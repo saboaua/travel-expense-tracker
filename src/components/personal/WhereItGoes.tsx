@@ -9,7 +9,9 @@ import { Card } from "@/components/ui/card";
 import { spentByArea, spentByTypeId, uncountedEntries, utilitiesDueAmount, type SpentArea } from "@/lib/personal/budget";
 import { fetchCurrentPeriod, fetchMonthInputs } from "@/lib/personal/budget-data";
 import { periodName } from "@/lib/personal/budget-period";
-import { slices, pieSlices, type PieKey } from "@/lib/personal/where-it-goes";
+import { slices, share, pieSlices, type PieKey } from "@/lib/personal/where-it-goes";
+import { fetchMonthRaw, monthReport } from "@/lib/personal/month-report";
+import { Tabs } from "@/components/ui/tabs";
 import { AREA_STYLE } from "@/components/personal/BudgetCard";
 import { formatCurrency, todayISO } from "@/lib/utils";
 import { dominantCurrency, type BudgetCurrency } from "@/lib/personal/money";
@@ -17,11 +19,17 @@ import { dominantCurrency, type BudgetCurrency } from "@/lib/personal/money";
 const LABEL: Record<PieKey, string> = { types: "Receipt types", groceries: "Groceries", shopping: "Shopping", utilities: "Utilities", quick: "Quick spend", fuel: "Fuel", house: "House & repairs", savings: "Savings" };
 const HREF: Record<PieKey, string> = { types: "/personal/types", groceries: "/personal/groceries", shopping: "/personal/shopping", utilities: "/personal/utilities", quick: "/personal/spend", fuel: "/personal/fuel", house: "/personal/house", savings: "/personal/savings" };
 const colorOf = (k: PieKey) => (k === "types" ? "#64748b" : AREA_STYLE[k].color);
+/** Colors for the category view: the usual ones for the usual topics, then a rotating set. */
+const TOPIC_COLOR: Record<string, string> = { Food: "#ca8a04", Groceries: "#16a34a", Shopping: "#c026d3", Transport: "#0ea5e9", Utilities: "#2563eb", "House & repairs": "#ea580c", Savings: "#0d9488" };
+const SPARE = ["#e11d48", "#7c3aed", "#0891b2", "#65a30d", "#db2777", "#475569", "#b45309", "#4f46e5"];
+const topicColor = (name: string, i: number) => TOPIC_COLOR[name] ?? SPARE[i % SPARE.length];
+const TOPIC_HREF: Record<string, string> = { Food: "/personal/types", Groceries: "/personal/groceries", Shopping: "/personal/shopping", Transport: "/personal/fuel", Utilities: "/personal/utilities", Savings: "/personal/savings" };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** Where this month's money went: groceries, utilities, savings, house and quick spends, each counted once (same rules as the budget). */
 export function WhereItGoes({ currency }: { currency?: BudgetCurrency | null }) {
-  const [data, setData] = useState<{ by: Record<SpentArea, number> & { types: number }; uncounted: number; due: number; cur: BudgetCurrency } | null>(null);
+  const [data, setData] = useState<{ by: Record<SpentArea, number> & { types: number }; topics: [string, number][] | null; uncounted: number; due: number; cur: BudgetCurrency } | null>(null);
+  const [view, setView] = useState<"topic" | "area">("topic");
   const today = todayISO();
   const [monthName, setMonthName] = useState(MONTHS[Number(today.slice(5, 7)) - 1]);
 
@@ -35,15 +43,22 @@ export function WhereItGoes({ currency }: { currency?: BudgetCurrency | null }) 
       const inputs = await fetchMonthInputs(sb, period.month, undefined, rule.mode === "payday" ? period : undefined);
       if (alive) setMonthName(periodName(period));
       const cur = currency ?? dominantCurrency([...inputs.groceries, ...inputs.spends]);
-      if (alive) setData({ by: { ...spentByArea(inputs, cur), types: Object.values(spentByTypeId(inputs, cur)).reduce((t, v) => t + v, 0) }, uncounted: uncountedEntries(inputs, cur), due: utilitiesDueAmount(inputs, cur), cur });
+      // The category view reads the calendar month line by line; a payday period has no such view, so it keeps the areas
+      let topics: [string, number][] | null = null;
+      if (rule.mode !== "payday") topics = await fetchMonthRaw(sb, period.month, (await sb.auth.getUser()).data.user?.id ?? "").then((raw) => monthReport(raw, cur, period.month).byTopic).catch(() => null);
+      if (alive) setData({ by: { ...spentByArea(inputs, cur), types: Object.values(spentByTypeId(inputs, cur)).reduce((t, v) => t + v, 0) }, topics, uncounted: uncountedEntries(inputs, cur), due: utilitiesDueAmount(inputs, cur), cur });
     })().catch(() => { if (alive) setData(null); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- today does not change while the page is open
   }, [currency]);
 
-  const list = useMemo(() => (data ? slices(data.by) : []), [data]);
+  const byTopic = !!data?.topics && view === "topic";
+  const list = useMemo(() => (data ? (byTopic ? share((data.topics ?? []).map(([key, value]) => ({ key: key as string, value }))) : slices(data.by)) : []) as { key: string; value: number; percent: number }[], [data, byTopic]);
   const total = list.reduce((t, s) => t + s.value, 0);
   const paths = useMemo(() => pieSlices(list), [list]);
+  const nameOf = (k: string) => (byTopic ? k : LABEL[k as PieKey]);
+  const colorFor = (k: string, i: number) => (byTopic ? topicColor(k, i) : colorOf(k as PieKey));
+  const hrefFor = (k: string) => (byTopic ? TOPIC_HREF[k] : HREF[k as PieKey]);
 
   if (!data) return <Card className="min-h-[120px] rounded-2xl md:col-span-2" aria-hidden="true">&nbsp;</Card>;
   const currencyShown = data.cur;
@@ -53,9 +68,11 @@ export function WhereItGoes({ currency }: { currency?: BudgetCurrency | null }) 
       <span className="text-[13px] font-semibold text-muted-foreground">{monthName}</span>
     </div>
   );
+  const toggle = data.topics ? <Tabs label="How to group the month" size="sm" semantics="group" testIdPrefix="where-view" value={view} onChange={(v) => setView(v as "topic" | "area")} options={[{ id: "topic", label: "By category" }, { id: "area", label: "By area" }]} /> : null;
   return (
     <Card className="rounded-2xl p-4 md:col-span-2 md:p-5" data-testid="where-it-goes">
       {head}
+      {toggle && <div className="mt-2" data-testid="where-toggle">{toggle}</div>}
       {total <= 0 ? (
         <div className="py-6 text-center" data-testid="where-empty">
           <p className="text-[15px] font-semibold">Nothing recorded in {monthName} yet</p>
@@ -64,24 +81,32 @@ export function WhereItGoes({ currency }: { currency?: BudgetCurrency | null }) 
       ) : (
         <div className="lg:flex lg:items-center lg:gap-8">
           <div className="mt-3 flex flex-col items-center lg:mt-0 lg:shrink-0">
-            <svg viewBox="0 0 200 200" width="220" height="220" role="img" aria-label={`Where ${monthName} went: ${list.map((s) => `${LABEL[s.key]} ${s.percent}%`).join(", ")}`} data-testid="where-pie">
-              {paths.map((p) => <path key={p.key} d={p.d} fill={colorOf(p.key)} />)}
+            <svg viewBox="0 0 200 200" width="220" height="220" role="img" aria-label={`Where ${monthName} went: ${list.map((s) => `${nameOf(s.key)} ${s.percent}%`).join(", ")}`} data-testid="where-pie">
+              {paths.map((p, i) => <path key={p.key} d={p.d} fill={colorFor(p.key, i)} />)}
               {paths.filter((p) => p.label).map((p) => <text key={`t${p.key}`} x={p.label!.x} y={p.label!.y + 5} textAnchor="middle" fontSize="15" fontWeight="700" fill="#fff">{p.percent}%</text>)}
             </svg>
             <p className="mt-1 text-center text-[13px] text-muted-foreground">Spent in {monthName} <b className="ml-1 text-lg tabular-nums text-foreground" data-testid="where-total"><Money amount={total} currency={currencyShown} /></b></p>
           </div>
           <ul className="mt-3 min-w-0 flex-1 lg:mt-0" data-testid="where-list">
-            {list.map((s, i) => (
-              <li key={s.key} className={i ? "border-t" : ""}>
-                <Link href={HREF[s.key]} data-testid={`where-${s.key}`} className="flex min-h-12 items-center gap-2.5 py-2 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                  <span className="h-3 w-3 shrink-0 rounded" style={{ background: colorOf(s.key) }} aria-hidden="true" />
-                  <b className="flex-1 text-[15px]">{LABEL[s.key]}</b>
+            {list.map((s, i) => {
+              const href = hrefFor(s.key);
+              const inner = (
+                <>
+                  <span className="h-3 w-3 shrink-0 rounded" style={{ background: colorFor(s.key, i) }} aria-hidden="true" />
+                  <b className="flex-1 text-[15px]">{nameOf(s.key)}</b>
                   <b className="text-[15px] tabular-nums"><Money amount={s.value} currency={currencyShown} /></b>
                   <span className="w-10 text-right text-[13px] font-bold tabular-nums text-muted-foreground">{s.percent}%</span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
+                  {href ? <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : <span className="w-4 shrink-0" aria-hidden="true" />}
+                </>
+              );
+              return (
+                <li key={s.key} className={i ? "border-t" : ""}>
+                  {href
+                    ? <Link href={href} data-testid={`where-${s.key}`} className="flex min-h-12 items-center gap-2.5 py-2 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{inner}</Link>
+                    : <div data-testid={`where-${s.key}`} className="flex min-h-12 items-center gap-2.5 py-2">{inner}</div>}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

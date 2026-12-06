@@ -4396,6 +4396,9 @@ try {
       fake.table("user_plans").push({ user_id: PAT, plan: "pro", period: "monthly", ends_on: null });
       await page.goto(`${BASE}/personal/reports`);
       await page.getByTestId("where-pie").waitFor();
+      // The month opens by category (Groceries, House & repairs...); the area view is one tap away and is what the checks below read
+      await page.getByTestId("where-Groceries").waitFor();
+      await page.getByTestId("where-view-area").click();
       assert((await page.getByTestId("where-groceries").getAttribute("href")) === "/personal/groceries" && (await page.getByTestId("where-house").getAttribute("href")) === "/personal/house", "Where it goes lists each part and opens it");
       const wTotal = await page.getByTestId("where-total").textContent(), wList = await page.getByTestId("where-list").textContent();
       assert(/AWG/.test(wTotal) && /House & repairs/.test(wList) && /%/.test(wList), "Where it goes shows the month total, the parts and their shares: " + wTotal);

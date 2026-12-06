@@ -2,14 +2,19 @@
 import type { SpentArea } from "./budget";
 
 export type PieKey = SpentArea | "types";
-export type Slice = { key: PieKey; value: number; percent: number };
-export type PieSlice = { key: PieKey; percent: number; d: string; label: { x: number; y: number } | null };
+export type Slice<K extends string = PieKey> = { key: K; value: number; percent: number };
+export type PieSlice<K extends string = PieKey> = { key: K; percent: number; d: string; label: { x: number; y: number } | null };
 
 const AREAS: PieKey[] = ["groceries", "shopping", "utilities", "quick", "fuel", "house", "savings", "types"];
 
 /** The parts that have money, biggest first. Percentages are whole numbers that add up to 100 (largest remainder). */
 export function slices(by: Record<SpentArea, number> & { types?: number }): Slice[] {
-  const parts = AREAS.map((key) => ({ key, value: Math.max(0, Number(by[key]) || 0) })).filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
+  return share(AREAS.map((key) => ({ key, value: Number(by[key]) || 0 })));
+}
+
+/** The same for any named parts (the topics of a month): the ones with money, biggest first, whole percents adding up to 100. */
+export function share<K extends string>(list: { key: K; value: number }[]): Slice<K>[] {
+  const parts = list.map((p) => ({ key: p.key, value: Math.max(0, p.value) })).filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
   const total = parts.reduce((t, p) => t + p.value, 0);
   if (!total) return [];
   const raw = parts.map((p) => (p.value / total) * 100);
@@ -22,7 +27,7 @@ export function slices(by: Record<SpentArea, number> & { types?: number }): Slic
 const pt = (r: number, a: number) => [100 + r * Math.cos((a * Math.PI) / 180), 100 + r * Math.sin((a * Math.PI) / 180)] as const;
 
 /** SVG ring slices (outer 96, hole 44) from 12 o'clock clockwise, with a thin gap between parts. A label spot for slices of 12% or more. */
-export function pieSlices(list: Slice[], outer = 96, inner = 44): PieSlice[] {
+export function pieSlices<K extends string = PieKey>(list: Slice<K>[], outer = 96, inner = 44): PieSlice<K>[] {
   const total = list.reduce((t, s) => t + s.value, 0);
   let a = -90;
   return list.map((s) => {
