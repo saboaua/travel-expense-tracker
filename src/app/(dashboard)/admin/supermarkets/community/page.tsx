@@ -21,6 +21,14 @@ type Preview = {
 type Recent = { at: string; file: string; added: number; stores: { name: string; count: number }[] };
 type Status = { added: number; uploads: number; lastAt: string | null; recent?: Recent[] };
 
+/** The day and time of an upload on this device (so 6:40 PM in Aruba is not shown as the next day in UTC). */
+function uploadedAt(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return formatDate(iso.slice(0, 10));
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return `${formatDate(day)} \u00b7 ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+}
+
 export default function AdminCommunityPricesPage() {
   const { role, loaded } = useAccess();
   const [status, setStatus] = useState<Status | null>(null);
@@ -94,7 +102,7 @@ export default function AdminCommunityPricesPage() {
           <CardContent className="divide-y" data-testid="prices-recent">
             {status.recent.map((u) => (
               <div key={`${u.at}${u.file}`} className="space-y-0.5 py-2.5 first:pt-0 last:pb-0 text-sm" data-testid="prices-recent-row">
-                <p className="text-xs text-muted-foreground">{formatDate(u.at.slice(0, 10))}</p>
+                <p className="text-xs text-muted-foreground">{uploadedAt(u.at)}</p>
                 {u.stores.length ? <p className="font-medium">{u.stores.map((s) => `${s.name} ${s.count.toLocaleString()}`).join(" · ")}</p> : <p className="font-medium">{u.added.toLocaleString()} prices <span className="font-normal text-muted-foreground">(shops not recorded)</span></p>}
               </div>
             ))}
