@@ -120,7 +120,8 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
     spendingRaw.forEach((x) => counts.set(x.currency, (counts.get(x.currency) || 0) + 1));
     return [...counts.entries()].sort((p, q) => q[1] - p[1])[0]?.[0] ?? null;
   }, [spendingRaw]);
-  const currency = picked ?? mostUsed;
+  // Opens on All: every receipt of the month added up in the local currency. Pick one currency to see just those.
+  const currency = picked ?? (mostUsed ? ALL_CURRENCIES : null);
   const setCurrency = setPicked;
   useEffect(() => {
     if (monthSet || !data?.receipts.length) return;
