@@ -44,3 +44,19 @@ export function deriveAddress(key: HDKey, type: XpubType, index: number): string
 export function previewAddresses(key: HDKey, type: XpubType, count = 2): string[] {
   return Array.from({ length: count }, (_, i) => deriveAddress(key, type, i));
 }
+
+export type Found = { index: number; type: XpubType };
+/**
+ * Where an address from the wallet sits in this key. A wallet shows the first address nobody has paid yet, which is often not #0,
+ * so the admin can paste the one their wallet shows. Checks all three address types, because an xpub fits any of them.
+ * The chosen type is looked at first, so a match for it wins.
+ */
+export function findAddress(key: HDKey, chosen: XpubType, address: string, max = 200): Found | null {
+  const want = (address ?? "").trim();
+  if (want.length < 20) return null;
+  const types = [chosen, ...(["legacy", "segwit", "native"] as XpubType[]).filter((t) => t !== chosen)];
+  for (const type of types) {
+    for (let i = 0; i < max; i++) if (deriveAddress(key, type, i).toLowerCase() === want.toLowerCase() && (type === "native" || deriveAddress(key, type, i) === want)) return { index: i, type };
+  }
+  return null;
+}

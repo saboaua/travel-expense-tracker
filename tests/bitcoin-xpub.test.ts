@@ -1,4 +1,4 @@
-import { deriveAddress, parseExtendedKey, previewAddresses } from "../src/lib/bitcoin-xpub";
+import { deriveAddress, findAddress, parseExtendedKey, previewAddresses } from "../src/lib/bitcoin-xpub";
 import { isBtcAddress } from "../src/lib/bitcoin-address";
 
 let fail = 0;
@@ -26,6 +26,17 @@ eq("empty", parseExtendedKey("  ").ok, false);
 // an xpub-prefixed key takes the type the admin chooses
 const x = parseExtendedKey(Z.replace(/^zpub/, "zpub"), "legacy");
 eq("zpub ignores a chosen type", x.ok && x.type, "native");
+
+// An address the wallet shows is found in the key, whatever its number or type (a used wallet shows a later one, not #0)
+if (z.ok) {
+  eq("finds a later address of the chosen type", findAddress(z.key, "native", deriveAddress(z.key, "native", 7)), { index: 7, type: "native" });
+  eq("finds a legacy address even when native is chosen", findAddress(z.key, "native", deriveAddress(z.key, "legacy", 12)), { index: 12, type: "legacy" });
+  eq("finds a 3... address", findAddress(z.key, "legacy", deriveAddress(z.key, "segwit", 3)), { index: 3, type: "segwit" });
+  eq("native match ignores letter case", findAddress(z.key, "native", deriveAddress(z.key, "native", 2).toUpperCase()), { index: 2, type: "native" });
+  eq("someone else's address is not found", findAddress(z.key, "native", "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"), null);
+  eq("a legacy address with a changed letter is not found", findAddress(z.key, "legacy", deriveAddress(z.key, "legacy", 4).toLowerCase()), null);
+  eq("too short is not searched", findAddress(z.key, "native", "bc1q"), null);
+}
 
 if (fail) process.exit(1);
 console.log("bitcoin xpub tests passed");

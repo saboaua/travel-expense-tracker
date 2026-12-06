@@ -36,7 +36,8 @@ export default function PaymentSettingsPage() {
   const [savedXpub, setSavedXpub] = useState("");
   const [nextIndex, setNextIndex] = useState(0);
   const [walletSetup, setWalletSetup] = useState(true);
-  const [preview, setPreview] = useState<{ prefix: string; label: string; addresses: string[] } | null>(null);
+  const [preview, setPreview] = useState<{ prefix: string; label: string; addresses: string[]; asked: boolean; found: { index: number; label: string; sameType: boolean } | null } | null>(null);
+  const [mine, setMine] = useState("");
   const [match, setMatch] = useState(false);
   const [checking, setChecking] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -76,11 +77,13 @@ export default function PaymentSettingsPage() {
   };
   const checkKey = async () => {
     setChecking(true); setError(null); setNotice(null); setPreview(null); setMatch(false);
-    const res = await fetch("/api/admin/payment-settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "check_xpub", xpub, type: xpubType }) });
+    const res = await fetch("/api/admin/payment-settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "check_xpub", xpub, type: xpubType, address: mine }) });
     const json = await res.json().catch(() => ({}));
     setChecking(false);
     if (!res.ok) return setError(json.error || "Could not check the key.");
-    setPreview({ prefix: json.prefix, label: json.label, addresses: json.addresses });
+    setPreview({ prefix: json.prefix, label: json.label, addresses: json.addresses, asked: !!json.asked, found: json.found ?? null });
+    // An address from the wallet that sits in this key, in the chosen type, is the proof the key is the right one
+    if (json.found?.sameType) setMatch(true);
   };
   const keyChanged = mode === "xpub" && xpub.trim() !== "" && xpub.trim() !== savedXpub;
   const free = addresses.filter((a) => !a.used).length;
@@ -167,11 +170,22 @@ export default function PaymentSettingsPage() {
                         </select>
                       </div>
                     )}
+                    <div className="space-y-1">
+                      <label htmlFor="btc-mine" className="text-sm font-medium">An address your wallet shows (optional)</label>
+                      <p className="text-xs text-muted-foreground">A wallet shows the first address nobody has paid yet, which is often not the first one of the key. Paste it here and the app finds it.</p>
+                      <Input id="btc-mine" value={mine} onChange={(e) => { setMine(e.target.value); setPreview(null); setMatch(false); }} spellCheck={false} autoComplete="off" placeholder="1… or 3… or bc1…" data-testid="btc-mine" className="font-mono text-xs" />
+                    </div>
                     <Button type="button" variant="outline" className="w-full" onClick={checkKey} disabled={checking || !xpub.trim()} data-testid="btc-check-key"><Check className="h-4 w-4" aria-hidden="true" />Check key</Button>
                     {preview && (
                       <div className="space-y-2 rounded-xl border p-3" data-testid="btc-preview">
                         <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{preview.label}</p><span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-extrabold text-green-800 dark:bg-green-950 dark:text-green-200">Key is valid</span></div>
-                        <p className="text-xs text-muted-foreground">Open your wallet and compare. These must be the first receiving addresses it shows.</p>
+                        {preview.found ? (
+                          preview.found.sameType
+                            ? <p className="text-sm font-semibold text-green-700" data-testid="btc-found">Found: your wallet address is #{preview.found.index} of this key. It matches.</p>
+                            : <p className="text-sm font-semibold text-amber-700" data-testid="btc-found-other">Your address is #{preview.found.index} of this key, but as {preview.found.label}. Change &quot;Address type in your wallet&quot; to match and check again.</p>
+                        ) : preview.asked
+                          ? <p className="text-sm font-semibold text-red-600" data-testid="btc-not-found">That address is not in the first 200 addresses of this key, in any type. This is a different wallet or account. Check that the key comes from the same wallet.</p>
+                          : <p className="text-xs text-muted-foreground">Compare with your wallet. A new wallet starts at #0. If yours has been used, paste an address from it above instead.</p>}
                         <ul className="divide-y">
                           {preview.addresses.map((a, i) => <li key={a} className="flex gap-3 py-2 text-xs"><span className="w-6 font-extrabold text-muted-foreground">#{i}</span><span className="break-all font-mono font-semibold">{a}</span></li>)}
                         </ul>

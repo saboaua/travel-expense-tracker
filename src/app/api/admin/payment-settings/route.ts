@@ -4,7 +4,7 @@ import { logAudit } from "@/lib/audit";
 import { isMissingColumn } from "@/lib/columns";
 import { createHash } from "node:crypto";
 import { parseAddresses } from "@/lib/bitcoin-address";
-import { parseExtendedKey, previewAddresses, XPUB_TYPE_LABEL, type XpubType } from "@/lib/bitcoin-xpub";
+import { findAddress, parseExtendedKey, previewAddresses, XPUB_TYPE_LABEL, type XpubType } from "@/lib/bitcoin-xpub";
 import { EMPTY_SETTINGS, PAYMENT_BASE_SETTINGS_COLS, PAYMENT_SETTINGS_COLS, parseSettings } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
@@ -90,7 +90,12 @@ export async function POST(request: Request) {
   if (body.action === "check_xpub") {
     const key = parseExtendedKey(typeof body.xpub === "string" ? body.xpub : "", isXpubType(body.type) ? body.type : undefined);
     if (!key.ok) return NextResponse.json({ error: key.error }, { status: 400 });
-    try { return NextResponse.json({ ok: true, prefix: key.prefix, type: key.type, label: XPUB_TYPE_LABEL[key.type], addresses: previewAddresses(key.key, key.type, 2) }); }
+    try {
+      const mine = typeof body.address === "string" ? body.address.trim() : "";
+      const hit = mine ? findAddress(key.key, key.type, mine) : null;
+      const found = hit ? { index: hit.index, type: hit.type, label: XPUB_TYPE_LABEL[hit.type], sameType: hit.type === key.type } : null;
+      return NextResponse.json({ ok: true, prefix: key.prefix, type: key.type, label: XPUB_TYPE_LABEL[key.type], addresses: previewAddresses(key.key, key.type, 5), asked: !!mine, found });
+    }
     catch { return NextResponse.json({ error: "Could not make addresses from that key." }, { status: 400 }); }
   }
 
