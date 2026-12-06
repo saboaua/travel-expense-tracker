@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { hasPro } from "@/lib/plans-server";
+import { planCheck } from "@/lib/limits-server";
+import { upgradeName } from "@/lib/limits";
 import { buildFile, buildJournals, catOf, fileName, isProgram, programOf, totals } from "@/lib/accounting";
 import { exportedKeys, loadAccountSettings, loadExpenses, markExported } from "@/lib/accounting-server";
 
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!(await hasPro(supabase, user.id))) return NextResponse.json({ error: "Accounting export is part of Pro. Ask your admin to turn Pro on for your account." }, { status: 402 });
+  { const gate = await planCheck(supabase, user.id, "accounting"); if (!gate.ok) return NextResponse.json({ error: `Accounting export is part of the ${upgradeName(gate.needs)} plan.` }, { status: 402 }); }
 
   const loaded = await loadExpenses(supabase, user.id, { scope: u.searchParams.get("scope") ?? "", id: u.searchParams.get("id"), year: u.searchParams.get("year"), month: u.searchParams.get("month") });
   if ("error" in loaded) return NextResponse.json({ error: loaded.error }, { status: loaded.status });

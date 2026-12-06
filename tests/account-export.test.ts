@@ -27,6 +27,7 @@ const NOT_EXPORTED = new Set([
   "bill_email_addresses", "bill_email_senders", "bill_email_log", // private forwarding address, sender list and mail log
   "sharing_settings", "trip_flights", "iptv_clients", "iptv_customers", // separate features with their own data tools
   "plan_payments", // payments for Pro, kept for the books
+  "plan_grandfathered", // who keeps business features after the plan split, an admin record
   "ai_scan_usage", // monthly AI scan counter, resets by itself
   "bill_email_held", // bills waiting for Pro, added when Pro comes on
   "leave_owner_plans", // the Business Pro plan you paid for, not data you entered

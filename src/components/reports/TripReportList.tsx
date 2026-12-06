@@ -21,7 +21,7 @@ export type TripReportRow = {
 type Filter = "all" | "active" | "completed";
 type Sort = "recent" | "spend";
 
-export function TripReportList({ trips, year, locked = false }: { trips: TripReportRow[]; year: number; locked?: boolean }) {
+export function TripReportList({ trips, year, locked = false, upgradeHref = "/plans" }: { trips: TripReportRow[]; year: number; locked?: boolean; upgradeHref?: string }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("recent");
@@ -108,7 +108,7 @@ export function TripReportList({ trips, year, locked = false }: { trips: TripRep
                 <div className="mt-3 flex flex-wrap gap-2">
                   <a href={`/api/export/trip/${t.id}/zip?images=1`} className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-background px-3 text-xs font-medium hover:bg-accent" data-testid="trip-images"><ImageIcon className="h-3.5 w-3.5" /> Images</a>
                   {locked ? (
-                    <Link href="/personal/pro" className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-background px-3 text-xs font-medium hover:bg-accent" data-testid="trip-excel-pro"><Crown className="h-3.5 w-3.5 text-amber-600" /> Excel</Link>
+                    <Link href={upgradeHref} className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-background px-3 text-xs font-medium hover:bg-accent" data-testid="trip-excel-pro"><Crown className="h-3.5 w-3.5 text-amber-600" /> Excel</Link>
                   ) : (
                     <>
                       <a href={`/api/export/trip/${t.id}/excel`} className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-background px-3 text-xs font-medium hover:bg-accent"><Download className="h-3.5 w-3.5" /> Excel</a>

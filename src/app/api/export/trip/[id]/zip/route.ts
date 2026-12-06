@@ -27,7 +27,7 @@ export async function GET(
   }
   const { trip, expenses } = data;
 
-  // Free (and "?images=1") get the receipt photos only; the Excel report is part of Pro
+  // Free (and "?images=1") get the receipt photos only; the Excel report is part of the plan set for trip reports
   const imagesOnly = new URL(request.url).searchParams.get("images") === "1" || (await isLocked(supabase, user.id, "trip_reports"));
 
   const excelBuffer = imagesOnly ? null : await buildTripWorkbook(data.input);

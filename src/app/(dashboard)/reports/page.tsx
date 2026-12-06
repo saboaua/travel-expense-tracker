@@ -17,7 +17,7 @@ import { formatCurrency, todayISO } from "@/lib/utils";
 import { ProjectReportList, type ProjectReportRow } from "@/components/reports/ProjectReportList";
 import { PROJECT_COLS, projectTotals, type BizProject } from "@/lib/business-projects";
 import { loadLimits, whoIs } from "@/lib/limits-server";
-import { featureLocked } from "@/lib/limits";
+import { featureLocked, gateTier, upgradeName, upgradePath } from "@/lib/limits";
 import { AccountingExport } from "@/components/accounting/AccountingExport";
 import { AlertTriangle, ArrowDownRight, Crown, ArrowUpRight, CalendarRange, Download, FileSpreadsheet, Plane, Receipt, TrendingUp, Wallet } from "lucide-react";
 
@@ -102,7 +102,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const t = projectTotals(mine, p.budget != null ? Number(p.budget) : null);
     return { id: p.id, name: p.name, client: p.client_name, status: p.status, total: t.total, count: t.count, budget: p.budget != null ? Number(p.budget) : null };
   });
-  const reportsLocked = featureLocked(await loadLimits(supabase), await whoIs(supabase, user.id), "trip_reports", today);
+  const limits = await loadLimits(supabase);
+  const reportsLocked = featureLocked(limits, await whoIs(supabase, user.id, limits), "trip_reports", today);
+  const reportsPlan = gateTier(limits, "trip_reports");
   const s = summarize(expenses, year, today.slice(0, 7));
 
   // Trips that overlap the year or have expenses in it
@@ -138,7 +140,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             ))}
           </nav>
           {reportsLocked ? (
-            <Link href="/personal/pro" className={buttonVariants({ variant: "outline" })} data-testid="year-excel-pro"><Crown className="h-4 w-4 text-amber-600" /> Export {year}</Link>
+            <Link href={upgradePath(reportsPlan)} className={buttonVariants({ variant: "outline" })} data-testid="year-excel-pro"><Crown className="h-4 w-4 text-amber-600" /> Export {year}</Link>
           ) : (
             <a href={`/api/export/year/${year}/excel`} className={buttonVariants()}>
               <Download className="h-4 w-4" /> Export {year}
@@ -198,21 +200,21 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <Section title="Export a month" subtitle="One Excel with every expense in that month: same columns as a trip report, plus trip name and destination">
         <div className="flex items-start gap-4">
           <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex"><FileSpreadsheet className="h-5 w-5" /></span>
-          <MonthlyDownload defaultMonth={today.slice(0, 7)} locked={reportsLocked} />
+          <MonthlyDownload defaultMonth={today.slice(0, 7)} locked={reportsLocked} upgradeHref={upgradePath(reportsPlan)} planName={upgradeName(reportsPlan)} />
         </div>
       </Section>
 
       <Section title="Trip reports" subtitle={`Trips in ${year}. Download Excel, or a ZIP with the Excel and receipt images`}>
-        <TripReportList trips={tripRows} year={year} locked={reportsLocked} />
+        <TripReportList trips={tripRows} year={year} locked={reportsLocked} upgradeHref={upgradePath(reportsPlan)} />
       </Section>
 
-      <Section title="Accounting" subtitle={`Journal entries of ${year} for Sage, QuickBooks, Xero and more. Part of Pro`}>
+      <Section title="Accounting" subtitle={`Journal entries of ${year} for Sage, QuickBooks, Xero and more. Part of the Business plan`}>
         <AccountingExport target={{ scope: "year", year: String(year) }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border bg-card text-sm font-bold hover:bg-accent" />
       </Section>
 
       {projRows.length > 0 && (
-        <Section title="Project reports" subtitle="Each project with its client, receipts and budget. Excel and PDF are part of Pro">
-          <ProjectReportList projects={projRows} locked={reportsLocked} />
+        <Section title="Project reports" subtitle={`Each project with its client, receipts and budget. Excel and PDF are part of the ${upgradeName(reportsPlan)} plan`}>
+          <ProjectReportList projects={projRows} locked={reportsLocked} upgradeHref={upgradePath(reportsPlan)} />
         </Section>
       )}
     </PageShell>

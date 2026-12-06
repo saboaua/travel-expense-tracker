@@ -77,8 +77,8 @@ export default async function ProjectsPage() {
       )}
       {cap.full && (
         <Card><CardContent className="space-y-3 py-4" data-testid="project-limit">
-          <div className="flex items-center gap-3"><IconTile tone="badges" className="h-11 w-11"><Lock className="h-5 w-5" /></IconTile><div><p className="text-[15px] font-bold">You have {cap.count} active projects</p><p className="text-[13px] text-muted-foreground">{who.pro ? `Your Pro plan includes ${cap.limit}. Finish one to start another.` : `Free includes ${cap.limit}. Finish one or get Pro for more.`}</p></div></div>
-          {!who.pro && <Link href="/personal/pro" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[15px] font-bold text-primary-foreground" data-testid="project-get-pro"><Crown className="h-5 w-5" aria-hidden="true" />Get Pro</Link>}
+          <div className="flex items-center gap-3"><IconTile tone="badges" className="h-11 w-11"><Lock className="h-5 w-5" /></IconTile><div><p className="text-[15px] font-bold">You have {cap.count} active projects</p><p className="text-[13px] text-muted-foreground">{who.pro ? `Your Pro plan includes ${cap.limit}. Finish one to start another, or get the Business plan for more.` : `Free includes ${cap.limit}. Finish one or get the Business plan for more.`}</p></div></div>
+          {!who.business && <Link href="/plans" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[15px] font-bold text-primary-foreground" data-testid="project-get-pro"><Crown className="h-5 w-5" aria-hidden="true" />See the Business plan</Link>}
         </CardContent></Card>
       )}
 

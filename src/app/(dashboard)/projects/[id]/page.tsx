@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Money } from "@/components/ui/money";
 import { createClient } from "@/lib/supabase/client";
 import { PROJECT_COLS, RECEIPT_COLS, clientLines, projectTotals, receiptUsd, type BizProject, type BizReceipt } from "@/lib/business-projects";
-import { featureLocked, projectsStatus } from "@/lib/limits";
+import { featureLocked, gateTier, projectsStatus, upgradeName, upgradePath } from "@/lib/limits";
 import { useLimits } from "@/lib/use-limits";
 import { formatDate, todayISO } from "@/lib/utils";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
@@ -52,7 +52,7 @@ export default function ProjectPage() {
     if (status === "active" && lim) {
       const { count } = await supabase.from("business_projects").select("id", { count: "exact", head: true }).eq("status", "active");
       const c = projectsStatus(lim.limits, lim.who, count ?? 0, todayISO());
-      if (c.full) return setError(`Your ${lim.who.pro ? "Pro" : "Free"} plan holds ${c.limit} active projects.${lim.who.pro ? "" : " Finish another or get Pro to reopen this one."}`);
+      if (c.full) return setError(`Your ${lim.who.business ? "Business" : lim.who.pro ? "Pro" : "Free"} plan holds ${c.limit} active projects.${lim.who.business ? "" : " Finish another or get the Business plan to reopen this one."}`);
     }
     const { error: e } = await supabase.from("business_projects").update({ status, updated_at: new Date().toISOString() }).eq("id", id);
     if (e) return setError("Could not save. Check your connection and try again.");
@@ -85,7 +85,7 @@ export default function ProjectPage() {
   const locked = !!lim && featureLocked(lim.limits, lim.who, "trip_reports", todayISO());
   const exportLink = (format: "pdf" | "excel", label: string, Icon: typeof Download) => !locked
     ? <a key={format} href={`/api/export/report?scope=bproject&id=${id}&format=${format}`} download className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border bg-card text-sm font-bold hover:bg-accent" data-testid={`project-${format}`}><Icon className="h-4 w-4" aria-hidden="true" />{label}</a>
-    : <Link key={format} href="/personal/pro" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border bg-card text-sm font-bold hover:bg-accent" data-testid={`project-${format}`}><Crown className="h-4 w-4 text-amber-600" aria-hidden="true" />{label}</Link>;
+    : <Link key={format} href={lim ? upgradePath(gateTier(lim.limits, "trip_reports")) : "/plans"} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border bg-card text-sm font-bold hover:bg-accent" data-testid={`project-${format}`}><Crown className="h-4 w-4 text-amber-600" aria-hidden="true" />{label}</Link>;
 
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
@@ -134,7 +134,7 @@ export default function ProjectPage() {
       <p className="px-0.5 pt-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">Report</p>
       <div className="flex gap-3">{exportLink("pdf", "PDF", Download)}{exportLink("excel", "Excel", FileSpreadsheet)}</div>
       <AccountingExport target={{ scope: "bproject", id }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border bg-card text-sm font-bold hover:bg-accent" />
-      <p className="text-xs text-muted-foreground">Client details, totals by category and every receipt. {locked ? "Excel and PDF reports are part of Pro." : ""}</p>
+      <p className="text-xs text-muted-foreground">Client details, totals by category and every receipt. {locked ? `Excel and PDF reports are part of the ${lim ? upgradeName(gateTier(lim.limits, "trip_reports")) : "Business"} plan.` : ""}</p>
 
       <div className="flex flex-col gap-2 pt-2">
         {p.status === "active"

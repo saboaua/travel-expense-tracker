@@ -1,4 +1,4 @@
-import { isLocked } from "@/lib/limits-server";
+import { isLocked, reportsLockedMessage } from "@/lib/limits-server";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { buildMonthlyWorkbook } from "@/lib/export";
@@ -35,7 +35,7 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (await isLocked(supabase, user.id, "trip_reports")) return NextResponse.json({ error: "Excel reports are part of Pro. Receipt photos stay free.", reason: "pro" }, { status: 402 });
+  if (await isLocked(supabase, user.id, "trip_reports")) return NextResponse.json({ error: await reportsLockedMessage(supabase), reason: "pro" }, { status: 402 });
 
   // Expenses in the selected month, with trip name + destination
   const { data: expenses } = await supabase

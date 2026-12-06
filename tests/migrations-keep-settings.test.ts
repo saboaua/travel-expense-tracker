@@ -13,6 +13,7 @@ const REVIEWED: Record<string, string> = {
   "migration_price_watches.sql": "starts the new price watches limit today, only the first time its column is added",
   "migration_household.sql": "starts the new household sharing limit today, only the first time its column is added",
   "migration_telegram_ask.sql": "starts the new Telegram ask limit today, only the first time its column is added",
+  "migration_plans_1.sql": "sets the plan split on pro_limits only when the admin calls plan_set_split; adds columns with defaults, never overwrites saved limits",
   "migration_pro_trial.sql": "gives new accounts the free month from a trigger; never touches existing plans",
 };
 

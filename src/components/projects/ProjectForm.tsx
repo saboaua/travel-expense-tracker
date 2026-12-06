@@ -60,7 +60,7 @@ export function ProjectForm({ id }: { id?: string }) {
       if (!id) {
         const { count } = await supabase.from("business_projects").select("id", { count: "exact", head: true }).eq("status", "active");
         const c = lim ? projectsStatus(lim.limits, lim.who, count ?? 0, todayISO()) : null;
-        if (c?.full) throw new Error(`Your ${lim?.who.pro ? "Pro" : "Free"} plan holds ${c.limit} active projects.${lim?.who.pro ? "" : " Finish one or get Pro to start another."}`);
+        if (c?.full) throw new Error(`Your ${lim?.who.pro ? "Pro" : "Free"} plan holds ${c.limit} active projects. Finish one or get the Business plan to start another.`);
         const { data, error: ins } = await supabase.from("business_projects").insert({ ...parsed.value, status: "active", user_id: uid }).select("id").single();
         if (ins) throw new Error(/business_projects/.test(ins.message) ? MISSING : "Could not save. Check your connection and try again.");
         router.push(`/projects/${data.id}`);
@@ -81,8 +81,8 @@ export function ProjectForm({ id }: { id?: string }) {
     return (
       <Card><CardContent className="space-y-3 py-5" data-testid="project-limit">
         <p className="text-base font-bold">You have {cap.count} active projects</p>
-        <p className="text-sm text-muted-foreground">Your {lim?.who.pro ? "Pro" : "Free"} plan includes {cap.limit}. Finish one to start another{lim?.who.pro ? "." : ", or get Pro for more."} Your projects stay open and editable.</p>
-        {!lim?.who.pro && <Link href="/personal/pro" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[15px] font-bold text-primary-foreground" data-testid="project-get-pro"><Crown className="h-5 w-5" aria-hidden="true" />Get Pro</Link>}
+        <p className="text-sm text-muted-foreground">Your {lim?.who.pro ? "Pro" : "Free"} plan includes {cap.limit}. Finish one to start another, or get the Business plan for more. Your projects stay open and editable.</p>
+        {!lim?.who.business && <Link href="/plans" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[15px] font-bold text-primary-foreground" data-testid="project-get-pro"><Crown className="h-5 w-5" aria-hidden="true" />See the Business plan</Link>}
       </CardContent></Card>
     );
   }

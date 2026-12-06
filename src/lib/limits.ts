@@ -1,4 +1,5 @@
 import { isMissingColumn } from "@/lib/columns";
+import { PLAN_FEATURES, isTier, type Tier } from "@/lib/plan-tiers";
 /** What the Free plan allows and what only Pro has. The admin sets every number and switch; nothing here removes what people already saved. */
 
 export type LimitKey = "ai_scans" | "documents" | "bills_email" | "telegram_save" | "telegram_summary" | "doc_reminders" | "card_sharing" | "trip_papers" | "projects" | "trip_reports" | "orders_email" | "household" | "telegram_ask" | "price_watches";
@@ -20,19 +21,54 @@ export type Limits = {
   pro_price_watches: number;
   /** Questions a Pro person can ask the Telegram bot in a day */
   pro_telegram_questions: number;
+  /** Which plan each feature starts at, and when business features move from Pro to Business. Saved from Admin, Plans; never by the limits form. */
+  plan: PlanRules;
 };
+export type PlanRules = {
+  /** Admin switches: feature id to the plan it starts at. A feature not listed keeps the default in plan-tiers. */
+  tiers: Record<string, Tier>;
+  /** The day business features need the Business plan. Empty: not started, Pro still has them. */
+  split_from: string | null;
+  grandfather: "plan_ends" | "fixed_date";
+  grandfather_until: string | null;
+};
+export const DEFAULT_PLAN_RULES: PlanRules = { tiers: {}, split_from: null, grandfather: "plan_ends", grandfather_until: null };
 export type ProFeature = "bills_email" | "telegram_save" | "telegram_summary" | "doc_reminders" | "trip_reports" | "orders_email" | "household" | "telegram_ask";
 
 const NO_STARTS = Object.fromEntries(LIMIT_KEYS.map((k) => [k, null])) as Record<LimitKey, string | null>;
 /** Business projects are limited from the start (2 active on Free); the admin can switch it off or move the day. */
-export const DEFAULT_LIMITS: Limits = { starts: { ...NO_STARTS, projects: "2026-01-01", orders_email: "2026-01-01", household: "2026-01-01", telegram_ask: "2026-01-01", price_watches: "2026-01-01" }, free_ai_scans: 10, free_documents: 2, pro_documents: 100, free_shared_cards: 1, free_trip_papers: 3, pro_trip_papers: 50, free_projects: 2, pro_projects: 50, free_price_watches: 3, pro_price_watches: 30, pro_telegram_questions: 30 };
+export const DEFAULT_LIMITS: Limits = { starts: { ...NO_STARTS, projects: "2026-01-01", orders_email: "2026-01-01", household: "2026-01-01", telegram_ask: "2026-01-01", price_watches: "2026-01-01" }, free_ai_scans: 10, free_documents: 2, pro_documents: 100, free_shared_cards: 1, free_trip_papers: 3, pro_trip_papers: 50, free_projects: 2, pro_projects: 50, free_price_watches: 3, pro_price_watches: 30, pro_telegram_questions: 30, plan: DEFAULT_PLAN_RULES };
 export const startCol = (k: LimitKey) => `starts_${k}`;
-export const LIMITS_COLS = [...LIMIT_KEYS.map(startCol), "free_ai_scans", "free_documents", "pro_documents", "free_shared_cards", "free_trip_papers", "pro_trip_papers", "free_projects", "pro_projects", "free_price_watches", "pro_price_watches", "pro_telegram_questions"].join(", ");
+export const LIMITS_COLS = [...LIMIT_KEYS.map(startCol), "free_ai_scans", "free_documents", "pro_documents", "free_shared_cards", "free_trip_papers", "pro_trip_papers", "free_projects", "pro_projects", "free_price_watches", "pro_price_watches", "pro_telegram_questions", "feature_tiers", "split_from", "grandfather_mode", "grandfather_until"].join(", ");
 export const LIMIT_LABEL: Record<LimitKey, string> = { ai_scans: "AI receipt scans", documents: "Documents", bills_email: "Bills by email", telegram_save: "Saving by chat on Telegram", telegram_summary: "Telegram summaries", doc_reminders: "Document expiry reminders", card_sharing: "Sharing loyalty cards", trip_papers: "Trip papers", projects: "Business projects", trip_reports: "Business trip reports", orders_email: "Online orders by email", household: "Household sharing", telegram_ask: "Ask the Telegram bot", price_watches: "Price watches" };
 export const FEATURE_LABEL: Record<ProFeature, string> = { bills_email: LIMIT_LABEL.bills_email, telegram_save: LIMIT_LABEL.telegram_save, telegram_summary: LIMIT_LABEL.telegram_summary, doc_reminders: LIMIT_LABEL.doc_reminders, trip_reports: LIMIT_LABEL.trip_reports, orders_email: LIMIT_LABEL.orders_email, household: LIMIT_LABEL.household, telegram_ask: LIMIT_LABEL.telegram_ask };
 
-/** Who is asking: Pro and admins have everything the Free limits would hold back. */
-export type Who = { pro: boolean; admin: boolean };
+/**
+ * Who is asking. `pro`: has Pro (their own, a Business plan, or a Pro spouse). `business`: has a running Business plan.
+ * `biz`: may use the business features: Business people, admins, and Pro people while the split has not started or while they keep them.
+ * Left out (older callers), `biz` follows `pro`, which is how things worked before the split.
+ */
+export type Who = { pro: boolean; admin: boolean; business?: boolean; biz?: boolean };
+/** May this person use the business features? */
+export const hasBiz = (who: Who) => who.admin || (who.biz ?? who.pro);
+
+/** The plan registry id each gate belongs to, so an admin switch moves the gate. */
+export const GATE_FEATURE: Record<ProFeature, string> = { bills_email: "inbox", orders_email: "inbox", telegram_save: "telegram", telegram_summary: "telegram", telegram_ask: "telegram", doc_reminders: "doc_reminders", household: "household", trip_reports: "trip_reports" };
+/** The plan a gate starts at: the admin's switch, otherwise the registry's default. */
+export function gateTier(l: Limits, feature: ProFeature): Tier {
+  const id = GATE_FEATURE[feature];
+  return l.plan.tiers[id] ?? PLAN_FEATURES.find((f) => f.id === id)?.tier ?? "pro";
+}
+/** Where to send someone who needs a plan, and what to call it. */
+export const upgradePath = (t: Tier) => (t === "business" ? "/plans" : "/personal/pro");
+export const upgradeName = (t: Tier) => (t === "business" ? "Business" : "Pro");
+/** The plan a registry feature starts at (the admin's switch or the default). */
+export const featureTier = (l: Limits, id: string): Tier => l.plan.tiers[id] ?? PLAN_FEATURES.find((f) => f.id === id)?.tier ?? "pro";
+/** Does this person's plan reach a feature that starts at `tier`? */
+export function planReaches(who: Who, tier: Tier): boolean {
+  if (who.admin || tier === "free") return true;
+  return tier === "pro" ? who.pro : hasBiz(who);
+}
 
 const isIso = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 
@@ -44,7 +80,17 @@ export function readLimits(row: Record<string, unknown> | null | undefined): Lim
   const D = DEFAULT_LIMITS;
   const starts = { ...NO_STARTS };
   for (const k of LIMIT_KEYS) { const c = startCol(k); starts[k] = !(c in r) ? D.starts[k] : isIso(r[c]) ? (r[c] as string) : null; }
-  return { starts, free_ai_scans: n(r.free_ai_scans, D.free_ai_scans), free_documents: n(r.free_documents, D.free_documents), pro_documents: n(r.pro_documents, D.pro_documents), free_shared_cards: n(r.free_shared_cards, D.free_shared_cards), free_trip_papers: n(r.free_trip_papers, D.free_trip_papers), pro_trip_papers: n(r.pro_trip_papers, D.pro_trip_papers), free_projects: n(r.free_projects, D.free_projects), pro_projects: n(r.pro_projects, D.pro_projects), free_price_watches: n(r.free_price_watches, D.free_price_watches), pro_price_watches: n(r.pro_price_watches, D.pro_price_watches), pro_telegram_questions: n(r.pro_telegram_questions, D.pro_telegram_questions) };
+  return { starts, free_ai_scans: n(r.free_ai_scans, D.free_ai_scans), free_documents: n(r.free_documents, D.free_documents), pro_documents: n(r.pro_documents, D.pro_documents), free_shared_cards: n(r.free_shared_cards, D.free_shared_cards), free_trip_papers: n(r.free_trip_papers, D.free_trip_papers), pro_trip_papers: n(r.pro_trip_papers, D.pro_trip_papers), free_projects: n(r.free_projects, D.free_projects), pro_projects: n(r.pro_projects, D.pro_projects), free_price_watches: n(r.free_price_watches, D.free_price_watches), pro_price_watches: n(r.pro_price_watches, D.pro_price_watches), pro_telegram_questions: n(r.pro_telegram_questions, D.pro_telegram_questions), plan: readPlanRules(r) };
+}
+
+/** Plan rules from the limits row. Missing columns (migration not run) and junk read as the defaults. */
+export function readPlanRules(r: Record<string, unknown> | null | undefined): PlanRules {
+  if (!r) return DEFAULT_PLAN_RULES;
+  const raw = r.feature_tiers && typeof r.feature_tiers === "object" && !Array.isArray(r.feature_tiers) ? (r.feature_tiers as Record<string, unknown>) : {};
+  const known = new Set(PLAN_FEATURES.map((f) => f.id));
+  const tiers: Record<string, Tier> = {};
+  for (const [k, v] of Object.entries(raw)) if (known.has(k) && isTier(v)) tiers[k] = v;
+  return { tiers, split_from: isIso(r.split_from) ? r.split_from : null, grandfather: r.grandfather_mode === "fixed_date" ? "fixed_date" : "plan_ends", grandfather_until: isIso(r.grandfather_until) ? r.grandfather_until : null };
 }
 
 /** What goes into the table: the start columns and the numbers. */
@@ -110,7 +156,7 @@ export function parseLimits(body: Record<string, unknown>): { ok: true; value: L
   if (wpro == null) return { ok: false, error: "Price watches on Pro must be a whole number from 1 to 10000." };
   if (wpro < wfree) return { ok: false, error: "Pro must hold at least as many price watches as Free." };
   if (qpro == null) return { ok: false, error: "Telegram questions a day must be a whole number from 1 to 1000." };
-  return { ok: true, value: { starts, free_ai_scans: scans, free_documents: free, pro_documents: pro, free_shared_cards: shared, free_trip_papers: pfree, pro_trip_papers: ppro, free_projects: jfree, pro_projects: jpro, free_price_watches: wfree, pro_price_watches: wpro, pro_telegram_questions: qpro } };
+  return { ok: true, value: { starts, free_ai_scans: scans, free_documents: free, pro_documents: pro, free_shared_cards: shared, free_trip_papers: pfree, pro_trip_papers: ppro, free_projects: jfree, pro_projects: jpro, free_price_watches: wfree, pro_price_watches: wpro, pro_telegram_questions: qpro, plan: DEFAULT_PLAN_RULES } };
 }
 
 /** True when this one limit is on today. */
@@ -122,7 +168,7 @@ export const limitsSet = (l: Limits) => LIMIT_KEYS.some((k) => !!l.starts[k]);
 
 /** True when this person is held back from a Pro-only feature today. */
 export function featureLocked(l: Limits, who: Who, feature: ProFeature, today: string): boolean {
-  if (who.pro || who.admin) return false;
+  if (planReaches(who, gateTier(l, feature))) return false;
   return limitOn(l, feature, today);
 }
 
@@ -157,19 +203,20 @@ export function docStatus(l: Limits, who: Who, count: number, today: string): Do
 }
 
 export type CountStatus = { limit: number | null; count: number; full: boolean };
-function countStatus(on: boolean, who: Who, count: number, freeLimit: number, proLimit: number | null): CountStatus {
+function countStatus(on: boolean, who: Who, count: number, freeLimit: number, proLimit: number | null, higher: boolean = who.pro): CountStatus {
   const c = Math.max(0, Math.floor(count || 0));
   if (who.admin || !on) return { limit: null, count: c, full: false };
-  const limit = who.pro ? proLimit : freeLimit;
+  const limit = higher ? proLimit : freeLimit;
   return limit == null ? { limit: null, count: c, full: false } : { limit, count: c, full: c >= limit };
 }
 /** Loyalty cards this person has shared. Pro has no limit. */
 export const sharingStatus = (l: Limits, who: Who, shared: number, today: string): CountStatus => countStatus(limitOn(l, "card_sharing", today), who, shared, l.free_shared_cards, null);
 /** Papers on one trip. */
-export const papersStatus = (l: Limits, who: Who, papers: number, today: string): CountStatus => countStatus(limitOn(l, "trip_papers", today), who, papers, l.free_trip_papers, l.pro_trip_papers);
+export const papersStatus = (l: Limits, who: Who, papers: number, today: string): CountStatus => countStatus(limitOn(l, "trip_papers", today), who, papers, l.free_trip_papers, l.pro_trip_papers, hasBiz(who));
 
 /** Active business projects. Finished ones do not count. */
-export const projectsStatus = (l: Limits, who: Who, active: number, today: string): CountStatus => countStatus(limitOn(l, "projects", today), who, active, l.free_projects, l.pro_projects);
+/** A Business plan has no limit; Pro people who keep the business features have the Pro number; everyone else the Free number. */
+export const projectsStatus = (l: Limits, who: Who, active: number, today: string): CountStatus => countStatus(limitOn(l, "projects", today), who, active, l.free_projects, who.business ? null : l.pro_projects, who.business || hasBiz(who));
 
 /** Price watches this person has. Paused ones count too: they are still a saved watch. */
 export const watchesStatus = (l: Limits, who: Who, count: number, today: string): CountStatus => countStatus(limitOn(l, "price_watches", today), who, count, l.free_price_watches, l.pro_price_watches);

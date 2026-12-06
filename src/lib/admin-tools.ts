@@ -17,7 +17,7 @@ export const CATEGORY_TOOLS = ["travel", "groceries", "house", "quick"] as const
 export const TELEGRAM_TOOLS = ["settings", "how"] as const;
 export const USER_TOOLS = ["users", "roles"] as const;
 /** The parts of the Pro plan menu. */
-export const PRO_TOOLS = ["people", "payments", "business", "limits", "trial", "accounting"] as const;
+export const PRO_TOOLS = ["people", "payments", "business", "plan_features", "grandfather", "limits", "trial", "accounting"] as const;
 export const PRO_TOOL_COUNT = PRO_TOOLS.length;
 
 /**

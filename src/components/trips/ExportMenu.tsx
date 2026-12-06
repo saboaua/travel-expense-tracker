@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Archive, ChevronDown, Crown, Download, FileSpreadsheet, Image as ImageIcon } from "lucide-react";
-import { featureLocked } from "@/lib/limits";
+import { featureLocked, gateTier, upgradePath } from "@/lib/limits";
 import { useLimits } from "@/lib/use-limits";
 import { todayISO } from "@/lib/utils";
 
@@ -12,6 +12,7 @@ export function ExportMenu({ tripId, className }: { tripId: string; className?: 
   const [open, setOpen] = useState(false);
   const lim = useLimits();
   const locked = !!lim && featureLocked(lim.limits, lim.who, "trip_reports", todayISO());
+  const upgrade = lim ? upgradePath(gateTier(lim.limits, "trip_reports")) : "/plans";
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -38,12 +39,12 @@ export function ExportMenu({ tripId, className }: { tripId: string; className?: 
           </a>
           {locked ? (
             <>
-              <Link role="menuitem" href="/personal/pro" className={item} onClick={() => setOpen(false)} data-testid="export-excel-pro">
+              <Link role="menuitem" href={upgrade} className={item} onClick={() => setOpen(false)} data-testid="export-excel-pro">
                 <FileSpreadsheet className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 <span className="flex-1">Excel report<span className="block text-xs text-muted-foreground">Totals, categories, every expense</span></span>
                 <Crown className="h-4 w-4 text-amber-600" aria-hidden="true" />
               </Link>
-              <Link role="menuitem" href="/personal/pro" className={item} onClick={() => setOpen(false)}>
+              <Link role="menuitem" href={upgrade} className={item} onClick={() => setOpen(false)}>
                 <Archive className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 <span className="flex-1">Report and images<span className="block text-xs text-muted-foreground">ZIP with the Excel and the photos</span></span>
                 <Crown className="h-4 w-4 text-amber-600" aria-hidden="true" />

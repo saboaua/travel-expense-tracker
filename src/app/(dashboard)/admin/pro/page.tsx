@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Banknote, BookOpenCheck, Briefcase, ChevronRight, CircleAlert, Gift, Scale, Users } from "lucide-react";
+import { Banknote, BookOpenCheck, Briefcase, ChevronRight, CircleAlert, Gift, Layers, Scale, UserCheck, Users } from "lucide-react";
 import { BackLink, PageHeader } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
@@ -30,9 +30,11 @@ export default function AdminProPage() {
     { href: "/admin/pro/people", icon: Users, tone: "people" as const, title: "People and access", sub: "Give or end Pro for one person", status: `${o.proNow} Pro`, status2: o.ending ? `${o.ending} ending` : "", id: "people" },
     { href: "/admin/pro/payments", icon: Banknote, tone: "money" as const, title: "Pro prices and payments", sub: "Pro prices, bank accounts, Bitcoin, payments to check", status: o.waiting ? `${o.waiting} waiting` : "Nothing waiting", status2: "", id: "payments", alert: o.waiting > 0 },
     { href: "/admin/pro/business", icon: Briefcase, tone: "projects" as const, title: "Business Pro plans", sub: "More businesses and people for vacation and sick leave", status: o.businessPlans ? `${o.businessPlans} on sale` : "None yet", status2: "", id: "business" },
+    { href: "/admin/pro/plan-features", icon: Layers, tone: "projects" as const, title: "Plan features", sub: "Choose Free, Pro or Business for each feature", status: "Free · Pro · Business", status2: "", id: "plan_features" },
+    { href: "/admin/pro/grandfather", icon: UserCheck, tone: "people" as const, title: "Current Pro people", sub: "When business features move to Business, and who keeps them", status: "Plan rules", status2: "", id: "grandfather" },
     { href: "/admin/pro/limits", icon: Scale, tone: "fixed" as const, title: "Free plan limits", sub: "Choose which limits start, and when", status: `${LIMIT_KEYS.filter((k) => limitOn(o.limits, k, o.today)).length} of ${LIMIT_KEYS.length} on`, status2: LIMIT_KEYS.some((k) => limitOn(o.limits, k, o.today)) ? "" : limitsSet(o.limits) ? "Scheduled" : "Not started", id: "limits" },
     { href: "/admin/pro/trial", icon: Gift, tone: "badges" as const, title: "Free Pro month", sub: "New accounts try Pro first", status: o.trial.mode === "off" ? "Off" : o.trial.mode === "always" ? "On" : "Dates", status2: o.trial.mode === "off" ? "" : `${o.trial.days} days`, id: "trial", good: o.trial.mode === "always" },
-    { href: "/admin/pro/accounting", icon: BookOpenCheck, tone: "money" as const, title: "Accounting export", sub: "Formats and the Pro switch", status: "Pro only", status2: "", id: "accounting" },
+    { href: "/admin/pro/accounting", icon: BookOpenCheck, tone: "money" as const, title: "Accounting export", sub: "Formats and the plan switch", status: "Business", status2: "", id: "accounting" },
   ] : [];
 
   return (

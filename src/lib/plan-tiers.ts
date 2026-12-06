@@ -26,6 +26,7 @@ export const PLAN_FEATURES: PlanFeature[] = [
   { id: "price_watches", label: "Price watches", group: "personal", tier: "free", limit: "price_watches" },
   { id: "inbox", label: "Bills and orders by email", group: "personal", tier: "pro" },
   { id: "telegram", label: "Telegram: save, summaries, questions", group: "personal", tier: "pro" },
+  { id: "doc_reminders", label: "Document expiry reminders", group: "personal", tier: "pro" },
   { id: "household", label: "Shared household list and cards", group: "personal", tier: "pro" },
   { id: "personal_reports", label: "Excel and PDF reports", group: "personal", tier: "pro" },
   { id: "trips", label: "Trips and business expenses", group: "business", tier: "free" },

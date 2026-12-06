@@ -6,6 +6,7 @@ import { BookOpenCheck, CheckCircle2, ChevronRight, Crown, Download, Loader2, Tr
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Alert } from "@/components/ui/alert";
 import { useLimits } from "@/lib/use-limits";
+import { featureTier, planReaches, upgradePath } from "@/lib/limits";
 import { PROGRAMS, programOf, type AccountSettings, type ProgramId } from "@/lib/accounting";
 
 export type ExportScope = { scope: "trip" | "bproject" | "year" | "month"; id?: string; year?: string; month?: string };
@@ -15,10 +16,11 @@ const qs = (s: ExportScope, program: ProgramId, extra: Record<string, string>) =
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const LAST = "lifolio:accounting:program";
 
-/** "Export to accounting": pick the program, set the accounts once, review the journal entries, download the file. Pro. */
+/** "Export to accounting": pick the program, set the accounts once, review the journal entries, download the file. Business plan by default. */
 export function AccountingExport({ target, className, children }: { target: ExportScope; className?: string; children?: React.ReactNode }) {
   const lim = useLimits();
-  const pro = !!lim && (lim.who.pro || lim.who.admin);
+  const needs = lim ? featureTier(lim.limits, "accounting") : "business";
+  const pro = !!lim && planReaches(lim.who, needs);
   const [open, setOpen] = useState(false);
   const [program, setProgram] = useState<ProgramId | null>(null);
   const [step, setStep] = useState<"format" | "accounts" | "review">("format");
@@ -65,7 +67,7 @@ export function AccountingExport({ target, className, children }: { target: Expo
 
   if (lim && !pro) {
     return (
-      <Link href="/personal/pro" className={className} data-testid="accounting-row-pro">
+      <Link href={upgradePath(needs)} className={className} data-testid="accounting-row-pro">
         {children ?? <><BookOpenCheck className="h-4 w-4" aria-hidden="true" /> Export to accounting <Crown className="h-4 w-4 text-amber-600" aria-hidden="true" /></>}
       </Link>
     );

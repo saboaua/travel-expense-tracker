@@ -6,7 +6,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Crown, Download } from "lucide-react";
 
-export function MonthlyDownload({ defaultMonth, locked = false }: { defaultMonth: string; locked?: boolean }) {
+export function MonthlyDownload({ defaultMonth, locked = false, upgradeHref = "/plans", planName = "Business" }: { defaultMonth: string; locked?: boolean; upgradeHref?: string; planName?: string }) {
   const [month, setMonth] = useState(defaultMonth);
 
   return (
@@ -24,7 +24,7 @@ export function MonthlyDownload({ defaultMonth, locked = false }: { defaultMonth
         />
       </div>
       {locked ? (
-        <Link href="/personal/pro" className={buttonVariants({ variant: "outline" })} data-testid="month-excel-pro"><Crown className="h-4 w-4 text-amber-600" />Excel is part of Pro</Link>
+        <Link href={upgradeHref} className={buttonVariants({ variant: "outline" })} data-testid="month-excel-pro"><Crown className="h-4 w-4 text-amber-600" />Excel is part of {planName}</Link>
       ) : (
       <a
         href={month ? `/api/export/month/${month}/excel` : undefined}

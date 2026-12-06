@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Banknote, BookOpenCheck, Briefcase, Gift, Scale, Users } from "lucide-react";
+import { Banknote, BookOpenCheck, Briefcase, Gift, Layers, Scale, Users, UserCheck } from "lucide-react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,8 @@ const PARTS = [
   { href: "/admin/pro/people", label: "People and access", icon: Users },
   { href: "/admin/pro/payments", label: "Pro prices and payments", icon: Banknote },
   { href: "/admin/pro/business", label: "Business Pro plans", icon: Briefcase },
+  { href: "/admin/pro/plan-features", label: "Plan features", icon: Layers },
+  { href: "/admin/pro/grandfather", label: "Current Pro people", icon: UserCheck },
   { href: "/admin/pro/limits", label: "Free plan limits", icon: Scale },
   { href: "/admin/pro/trial", label: "Free Pro month", icon: Gift },
   { href: "/admin/pro/accounting", label: "Accounting export", icon: BookOpenCheck },
