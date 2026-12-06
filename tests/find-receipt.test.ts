@@ -1,0 +1,16 @@
+import { cleanTerm, expenseHit, groceryHit, mergeHits, spendHit } from "../src/lib/personal/find-receipt";
+const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error("FAIL", m, JSON.stringify(a), "!=", JSON.stringify(b)); process.exit(1); } };
+
+eq(cleanTerm("  pool, (x)% "), "pool x", "filter characters are removed");
+const base = { id: "1", store: "Pool Depot", purchase_date: "2026-11-02", total: "120.5", currency: "AWG" };
+eq(groceryHit({ ...base, area: "groceries" }, {}).href, "/personal/groceries/1", "grocery link");
+eq(groceryHit({ ...base, area: "shopping" }, {}).href, "/personal/shopping/1", "shopping link");
+eq(groceryHit({ ...base, area: "other", type_id: "t" }, { t: "Pets" }).where, "Pets", "type name");
+eq(groceryHit({ ...base, area: "other", type_id: "t" }, {}).href, "/personal/types/t/1", "type link");
+eq(groceryHit({ ...base, area: "other", type_id: null }, {}).href, "/personal/groceries/1", "a deleted type falls back to groceries");
+eq(expenseHit({ id: "e", project_id: "p", merchant: "Pool shop", amount: 5, currency: "USD", expense_date: "2026-11-03" }, { name: "House", kind: "home_project" }).href, "/personal/projects/p", "project link");
+eq(expenseHit({ id: "e", project_id: "p", merchant: null, amount: 5, currency: "USD", expense_date: "2026-11-03" }, { name: "Spain", kind: "personal_trip" }).href, "/personal/travel/p", "trip link");
+eq(spendHit({ id: "s", merchant: null, notes: "pool chlorine", amount: 9, currency: "AWG", expense_date: "2026-11-04" }, undefined).href, "/personal/spend", "quick spend link");
+const a = groceryHit({ ...base, area: "groceries" }, {});
+eq(mergeHits([[a], [a, { ...a, key: "x", date: "2026-12-01" }]]).map((h) => h.key), ["x", "g:1"], "newest first, no duplicates");
+console.log("ok find-receipt");

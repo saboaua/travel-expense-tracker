@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import type { IconTone } from "@/lib/icon-tones";
-import { Fuel, PiggyBank, ShoppingCart, Hammer, Home, Plane, ChevronRight, FolderOpen, CreditCard, TrendingUp, Repeat, Coins, Zap, Landmark, Mail, Plus, Send, Wallet, ShoppingBag, Tag, BellRing } from "lucide-react";
+import { Fuel, PiggyBank, ShoppingCart, Hammer, Home, Plane, ChevronRight, FolderOpen, CreditCard, TrendingUp, Repeat, Coins, Zap, Landmark, Mail, Plus, Send, Wallet, ShoppingBag, Tag, BellRing, Search } from "lucide-react";
 import { PersonalTabs } from "@/components/layout/PersonalTabs";
 import { useAccess } from "@/lib/use-access";
 import { useSharing } from "@/lib/use-sharing";
@@ -158,6 +158,7 @@ export default function PersonalHubPage() {
     { href: "/personal/shopping", title: "Shopping", icon: ShoppingBag, tone: "projects", strong: !!stats?.shopping, testId: "shopping-tile",
       text: !stats ? "\u00a0" : stats.shopping ? `${formatCurrency(stats.shopping.total, stats.shopping.currency)} this month \u00b7 ${plural(stats.shopping.count, "receipt")}` : "Clothes, electronics, home and other stores", add: { href: "/personal/shopping/new", label: "Scan", aria: "Scan shopping receipt" } },
     { href: "/personal/types", title: "Other", icon: Tag, tone: "projects", testId: "types-tile", text: myTypes.length ? `${myTypes.slice(0, 3).map((t) => t.name).join(", ")}${myTypes.length > 3 ? ` and ${myTypes.length - 3} more` : ""}` : "Your own kinds of receipt: food, personal care, health, pets" },
+    { href: "/personal/find", title: "Find a receipt", icon: Search, tone: "projects", testId: "find-tile", text: "Search every receipt by store or item" },
     { href: "/personal/groceries/prices", title: "Price tracker", icon: TrendingUp, tone: "groceries", text: "Compare what the same item costs in different stores" },
     ...rowTiles.filter((t) => t.href === "/personal/spend" || t.href === "/personal/fuel" || t.href === "/personal/savings" || t.href === "/personal/utilities" || t.href === "/personal/house"),
   ];

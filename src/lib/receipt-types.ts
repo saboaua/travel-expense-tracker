@@ -16,13 +16,20 @@ export type ReceiptType = {
 export const TYPE_ICONS = ["heart", "pill", "paw-print", "gift", "car", "ticket", "shirt", "sparkles", "tag", "graduation-cap", "utensils", "dumbbell"] as const;
 export const TYPE_COLORS = ["#e11d48", "#ea580c", "#ca8a04", "#16a34a", "#0d9488", "#2563eb", "#7c3aed", "#c026d3"] as const;
 
+export const FOOD_TYPE = "Food & dining";
+
 /** Offered once so nobody starts empty. Only Personal care starts with its own budget line, like the mockup. */
 export const STARTER_TYPES: Pick<ReceiptType, "name" | "icon" | "color" | "show_in_budget">[] = [
   { name: "Personal care", icon: "heart", color: "#e11d48", show_in_budget: true },
   { name: "Health", icon: "pill", color: "#0d9488", show_in_budget: false },
   { name: "Entertainment", icon: "ticket", color: "#7c3aed", show_in_budget: false },
   { name: "Pets", icon: "paw-print", color: "#ea580c", show_in_budget: false },
+  { name: FOOD_TYPE, icon: "utensils", color: "#ca8a04", show_in_budget: true },
 ];
+
+/** Restaurants, fast food and cafes: eating out, as opposed to the groceries you cook with. */
+const FOOD_NAMES = ["food dining", "food", "dining", "eating out", "restaurants", "restaurant", "fast food"];
+export const hasFoodType = (types: { name: string }[]) => types.some((t) => FOOD_NAMES.includes(norm(t.name)));
 
 export const norm = (s: string | null | undefined) =>
   (s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -59,10 +66,11 @@ export function cleanTypeInput(input: { name: string; icon: string; color: strin
 }
 
 /** Words on a receipt that point to a kind of receipt. The first rule whose type name exists in the person's list is used. */
-const HINTS: { type: string; words: RegExp }[] = [
+const HINTS: { type: string; words: RegExp; storeOnly?: boolean }[] = [
   { type: "personal care", words: /\b(massage|spa|salon|barber|barbershop|hair ?cut|hairdress\w*|nails?|manicure|pedicure|beauty|facial|wax(ing)?|tattoo)\b/ },
   { type: "health", words: /\b(doctor|dr|clinic|dentist|dental|hospital|medical|physio\w*|therapy|optic\w*|laborator\w*|lab|consultation|pharmacy)\b/ },
   { type: "entertainment", words: /\b(cinema|movie|movies|theat(er|re)|concert|museum|ticket|tickets|amusement|bowling|arcade|casino)\b/ },
+  { type: "food dining", storeOnly: true, words: /\b(wendy s?|mcdonald s?|burger king|kfc|popeyes?|subway|domino s?|pizza|taco|sushi|grill|bistro|diner|restaurant\w*|cafe|cafeteria|coffee|starbucks|snack ?bar|eatery|bbq|steakhouse|chicken|burgers?|fries|food truck|dunkin\w*)\b/ },
   { type: "pets", words: /\b(vet|veterinar\w*|pet|pets|kennel|grooming)\b/ },
 ];
 
@@ -71,8 +79,8 @@ export function suggestType(store: string, itemNames: string[], types: ReceiptTy
   const text = norm([store, ...itemNames].join(" "));
   if (!text) return null;
   for (const h of HINTS) {
-    if (!h.words.test(text)) continue;
-    const t = types.find((x) => norm(x.name) === h.type);
+    if (!h.words.test(h.storeOnly ? norm(store) : text)) continue;
+    const t = types.find((x) => (h.type === "food dining" ? FOOD_NAMES.includes(norm(x.name)) : norm(x.name) === h.type));
     if (t) return t;
   }
   return null;

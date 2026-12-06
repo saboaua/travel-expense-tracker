@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { RECEIPT_TYPE_COLS } from "@/lib/columns";
-import { readType, STARTER_TYPES, type ReceiptType } from "@/lib/receipt-types";
+import { FOOD_TYPE, hasFoodType, readType, STARTER_TYPES, type ReceiptType } from "@/lib/receipt-types";
 
 export const typesKey = (userId: string) => `${userId}:receipt-types`;
 const seededKey = (userId: string) => `lifolio:types-seeded:${userId}`;
@@ -41,4 +41,13 @@ export async function deleteReceiptType(supabase: SupabaseClient, id: string): P
   if (moved.error) return moved.error.message;
   const { error } = await supabase.from("receipt_types").delete().eq("id", id);
   return error?.message ?? null;
+}
+
+const foodKey = (userId: string) => `lifolio:food-type:${userId}`;
+/** People who already have types get Food & dining once, unless they made one like it. Restaurant receipts then have a home. */
+export async function ensureFoodType(supabase: SupabaseClient, userId: string, types: ReceiptType[]): Promise<boolean> {
+  try { if (localStorage.getItem(foodKey(userId)) === "1") return false; localStorage.setItem(foodKey(userId), "1"); } catch { return false; }
+  if (hasFoodType(types)) return false;
+  const { error } = await supabase.from("receipt_types").insert({ name: FOOD_TYPE, icon: "utensils", color: "#ca8a04", show_in_budget: true, sort_order: types.length });
+  return !error;
 }

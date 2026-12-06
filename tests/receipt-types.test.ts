@@ -12,7 +12,7 @@ const care = T("c", "Personal care"), health = T("h", "Health", false), pets = T
 const types = [care, health, pets];
 
 // starters: only Personal care has its own line
-eq(STARTER_TYPES.map((t) => [t.name, t.show_in_budget]), [["Personal care", true], ["Health", false], ["Entertainment", false], ["Pets", false]], "starter types");
+eq(STARTER_TYPES.map((t) => [t.name, t.show_in_budget]), [["Personal care", true], ["Health", false], ["Entertainment", false], ["Pets", false], ["Food & dining", true]], "starter types");
 
 // reading a row
 eq(readType({ id: "x", name: " Gym ", monthly_limit: "50", color: "bad", show_in_budget: null })?.color, "#475569", "bad colour falls back");
@@ -63,3 +63,11 @@ eq(v.byType, { c: 40, h: 10 }, "view carries byType");
 eq(budgetView(setting, by, "2026-05-10").spent, 107, "without types nothing changes");
 
 if (failed) { console.error(`${failed} failed`); process.exit(1); }
+
+{
+  const food: ReceiptType = { id: "f", name: "Food & dining", icon: "utensils", color: "#ca8a04", show_in_budget: true, monthly_limit: null, sort_order: 4 };
+  eq(suggestType("Wendy's", ["Baconator", "Fries"], [food])?.id, "f", "Wendy's points to Food & dining");
+  eq(suggestType("Pizza Hut", [], [food])?.id, "f", "pizza points to Food & dining");
+  eq(suggestType("Supermarket", ["Frozen pizza", "Chicken breast"], [food]), null, "pizza on a grocery line does not");
+  eq(suggestType("Wendy's", [], [{ ...food, name: "Restaurants" }])?.id, "f", "a type named Restaurants counts too");
+}
