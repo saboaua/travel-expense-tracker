@@ -74,3 +74,11 @@ eq(quickCategoryList(["Pharmacy", "House", "Other"]), ["Pharmacy", "House", "Oth
 eq(quickCategoryList(["Transport", "House", "Other"], "Street food"), ["Transport", "House", "Other", "Street food"], "a spend being changed keeps its own category");
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("quick-spend: all checks passed");
+
+// The categories used most are the one-tap buttons
+import { topCategories } from "../src/lib/personal/quick-spend";
+{
+  const r = (category: string, expense_date: string) => ({ id: category + expense_date, merchant: null, amount: 1, currency: "AWG", category, expense_date });
+  const top = topCategories([r("Food", "2026-12-01"), r("Food", "2026-12-02"), r("Transport", "2026-12-03"), r("House", "2026-11-03"), r("", "2026-12-03")], 2);
+  if (JSON.stringify(top) !== JSON.stringify(["Food", "Transport"])) { console.error("FAIL top categories", top); process.exit(1); }
+}

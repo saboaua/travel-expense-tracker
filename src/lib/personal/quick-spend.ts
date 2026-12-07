@@ -118,3 +118,16 @@ export function houseTarget(value: string): { project_id?: string; house_area?: 
   if (value.startsWith(AREA_PREFIX)) return { house_area: value.slice(AREA_PREFIX.length) };
   return value ? { project_id: value } : {};
 }
+
+/** The categories you use most (last 60 days of spends), most used first, newest first on ties: the one-tap buttons. */
+export function topCategories(rows: SpendRow[], limit = 6): string[] {
+  const by = new Map<string, { name: string; count: number; last: string }>();
+  for (const r of rows) {
+    const name = (r.category ?? "").trim();
+    if (!name) continue;
+    const cur = by.get(name.toLowerCase());
+    if (!cur) by.set(name.toLowerCase(), { name, count: 1, last: r.expense_date });
+    else { cur.count++; if (r.expense_date > cur.last) cur.last = r.expense_date; }
+  }
+  return [...by.values()].sort((a, b) => b.count - a.count || b.last.localeCompare(a.last)).slice(0, limit).map((x) => x.name);
+}

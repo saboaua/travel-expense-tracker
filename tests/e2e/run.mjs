@@ -4151,7 +4151,7 @@ try {
       assert(/8\.06/.test(await page.getByTestId("amount-in-awg").textContent()), "USD 4.50 shows as AWG 8.06");
       await page.getByRole("button", { name: "AWG", exact: true }).click();
       await page.locator("#qs-what").fill("Coffee");
-      await page.getByRole("button", { name: "Street food", exact: true }).click();
+      await page.getByRole("button", { name: "Street food", exact: true }).first().click();
       await page.getByTestId("quick-spend-save").click();
       await page.getByTestId("quick-spend-done").waitFor();
       const saved = fake.table("personal_spends")[0];
@@ -4179,7 +4179,7 @@ try {
       await page.locator("#qs-what").fill("Sliding door mechanism");
       assert((await page.getByTestId("house-extras").count()) === 0, "the house fields are hidden until the category is House");
       await page.getByTestId("qs-main").filter({ hasText: "Home" }).click(); // Main -> sub: House is under Home
-      await page.getByRole("button", { name: "House", exact: true }).click();
+      await page.getByRole("button", { name: "House", exact: true }).first().click();
       await page.getByTestId("house-extras").waitFor();
       await page.locator("#qs-project").selectOption(HP);
       await page.getByTestId("quick-spend-save").click();
@@ -4198,7 +4198,7 @@ try {
       await page.locator("#qs-amount").fill("38");
       await page.locator("#qs-what").fill("Tile grout");
       await page.getByTestId("qs-main").filter({ hasText: "Home" }).click(); // Main -> sub: House is under Home
-      await page.getByRole("button", { name: "House", exact: true }).click();
+      await page.getByRole("button", { name: "House", exact: true }).first().click();
       await page.locator("#qs-project optgroup[label='Areas of the house'] option").first().waitFor({ state: "attached" });
       await page.locator("#qs-project optgroup[label='Your projects'] option").first().waitFor({ state: "attached" });
       assert((await page.locator("#qs-project optgroup[label='Your projects'] option", { hasText: "Kitchen remodel" }).count()) === 1, "your project is in the first group");
@@ -6870,9 +6870,9 @@ try {
       await page.waitForURL((u) => u.pathname === "/");
       await page.goto(`${BASE}/personal/spend`);
       await page.getByTestId("qs-main").filter({ hasText: "Health & care" }).click();
-      await page.getByRole("button", { name: "Pharmacy", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Pharmacy", exact: true }).first().waitFor();
       await page.locator("#qs-amount").fill("12");
-      await page.getByRole("button", { name: "Pharmacy", exact: true }).click();
+      await page.getByRole("button", { name: "Pharmacy", exact: true }).first().click();
       await page.getByTestId("quick-spend-save").click();
       await page.getByTestId("quick-spend-done").waitFor();
       assert(fake.table("personal_spends")[0]?.category === "Pharmacy", "the spend is saved under Pharmacy");
@@ -6888,7 +6888,7 @@ try {
       await page.getByTestId("spend-group").filter({ hasText: "Pharmacy" }).waitFor();
       await page.getByTestId("spend-group").filter({ hasText: "Pharmacy" }).getByRole("button").first().click();
       await page.getByRole("button", { name: "Change Pharmacy" }).click();
-      assert((await page.getByTestId("qs-main").filter({ hasText: "Health & care" }).getAttribute("aria-pressed")) === "true" && (await page.getByRole("button", { name: "Pharmacy", exact: true }).getAttribute("aria-pressed")) === "true", "a removed category stays on a spend being changed");
+      assert((await page.getByTestId("qs-main").filter({ hasText: "Health & care" }).getAttribute("aria-pressed")) === "true" && (await page.getByRole("button", { name: "Pharmacy", exact: true }).first().getAttribute("aria-pressed")) === "true", "a removed category stays on a spend being changed");
     } finally {
       await ctx.close();
       fake.table("quick_spend_categories").splice(0);

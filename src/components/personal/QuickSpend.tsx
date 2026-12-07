@@ -21,7 +21,7 @@ import { toUsd } from "@/lib/currencies";
 import { useCurrencies } from "@/lib/use-currencies";
 import { AmountField } from "@/components/personal/AmountField";
 import { useUsdRate } from "@/lib/personal/use-rate";
-import { AREA_PREFIX, houseTarget, parseAmount, quickCategoryList, QUICK_CATEGORIES, QUICK_DEFAULT_CURRENCY, recentNames, groupByCategory, quickSpends, summarizeSpends, type SpendRow } from "@/lib/personal/quick-spend";
+import { AREA_PREFIX, houseTarget, parseAmount, quickCategoryList, QUICK_CATEGORIES, QUICK_DEFAULT_CURRENCY, recentNames, topCategories, groupByCategory, quickSpends, summarizeSpends, type SpendRow } from "@/lib/personal/quick-spend";
 import { openSigned } from "@/lib/open-signed";
 import { fetchAll } from "@/lib/personal/fetch-all";
 import { monthLabel, shiftMonth } from "@/lib/personal/utilities";
@@ -109,6 +109,8 @@ export function QuickSpend() {
   useEffect(() => { if (viewMonth === currentMonth) setOlder(null); else loadOlder(viewMonth); }, [viewMonth, currentMonth, loadOlder]);
 
   const names = useMemo(() => recentNames(rows ?? []), [rows]);
+  // the categories you use most, as one-tap buttons above the full Main -> sub list (only the ones still on the page)
+  const usual = useMemo(() => topCategories(rows ?? []).filter((c) => categories.includes(c)), [rows, categories]);
   const month = todayISO().slice(0, 7);
   const thisMonth = useMemo(() => (rows ?? []).filter((r) => r.expense_date.startsWith(month)), [rows, month]);
   const shown = viewMonth === month ? thisMonth : older;
@@ -255,6 +257,11 @@ export function QuickSpend() {
 
         <div>
           <span className={label} id="qs-cat">Category</span>
+          {usual.length >= 2 && (
+            <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Your usual categories" data-testid="qs-usual">
+              {usual.map((c) => pick(c, category === c, () => setCategory(c), "qs-usual-pick"))}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="qs-cat">
             {groups2.map((g) => pick(g.main, mainPicked === g.main, () => { if (mainPicked !== g.main) setCategory(g.subs[0]); }, "qs-main"))}
           </div>
