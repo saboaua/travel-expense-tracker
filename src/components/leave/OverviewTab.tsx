@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { LedgerHistory } from "@/components/leave/LedgerHistory";
 import { ExportPanel } from "@/components/leave/ExportPanel";
 import { Chip, Panel, RoleBadge } from "@/components/leave/parts";
 import { balanceOf } from "@/lib/leave/allowance";
@@ -17,6 +20,8 @@ const Stat = ({ label, value, id, big }: { label: string; value: string; id: str
 /** Your days this year, your next time off, who is away today, and where your requests go. */
 export function OverviewTab({ s, go }: { s: OrgState; go: (tab: string) => void }) {
   const me = s.me!;
+  const [history, setHistory] = useState(false);
+  const [histYear, setHistYear] = useState(Number(s.today.slice(0, 4)));
   const onSchedule = me.on_schedule && me.role !== "view";
   const pending = s.requests.filter((r) => r.member_id === me.id && r.status === "pending").reduce((n, r) => n + r.days, 0);
   const b = balanceOf(s.mine, pending);
@@ -30,6 +35,7 @@ export function OverviewTab({ s, go }: { s: OrgState; go: (tab: string) => void 
   return (
     <div className="space-y-3" data-testid="leave-overview">
       <Panel title="Your days">
+        <Button variant="outline" className="h-11 w-full justify-between" onClick={() => setHistory(true)} data-testid="ov-history-open"><span className="truncate">{nameOf(me.email)}</span><span className="text-xs font-semibold text-primary">See the history of your days</span></Button>
         <div className="flex flex-wrap items-center gap-2 text-sm"><RoleBadge role={me.role} />{me.can_approve && <Chip>Can approve</Chip>}{me.can_export && <Chip>Can export</Chip>}{me.approves_own && <Chip>Approves own requests</Chip>}</div>
         {onSchedule ? (
           <>
@@ -57,6 +63,16 @@ export function OverviewTab({ s, go }: { s: OrgState; go: (tab: string) => void 
       </Panel>
       {can(me, "export") && <ExportPanel s={s} />}
       <Panel title={s.org!.name}><p className="text-sm text-muted-foreground">{modeText}</p></Panel>
+      {history && (
+        <BottomSheet title="Your days" onClose={() => setHistory(false)} testId="ov-history" tall>
+          <div className="space-y-4 pb-4">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Year">
+              {Array.from({ length: 4 }, (_, i) => Number(s.today.slice(0, 4)) - i).map((y) => <Button key={y} variant={histYear === y ? "default" : "outline"} size="sm" aria-pressed={histYear === y} onClick={() => setHistYear(y)}>{y}</Button>)}
+            </div>
+            <LedgerHistory memberId={me.id} year={histYear} tick={s.mine} title={`Your days in ${histYear}`} />
+          </div>
+        </BottomSheet>
+      )}
     </div>
   );
 }

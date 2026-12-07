@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { Chip, Field, Msg } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { balanceOf, proRate, type LedgerLine } from "@/lib/leave/allowance";
+import { LedgerHistory } from "@/components/leave/LedgerHistory";
 import { fmtDays } from "@/lib/leave/days";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { canEditBalanceOf } from "@/lib/leave/permissions";
@@ -160,6 +161,7 @@ function EditStaff({ s, m, year, lines, past, onSaved, onError }: { s: OrgState;
       <Msg error={local} />
       <p className="text-sm text-muted-foreground">{yearsNow === 0 ? "In the company less than a year." : `${yearsNow} year${yearsNow === 1 ? "" : "s"} in the company in ${year}.`} {fmtDays(b.left)} days left in {year}.</p>
       {!may && <p className="rounded-xl bg-muted p-3 text-sm">Only the owner can change your own days.</p>}
+      <LedgerHistory memberId={m.id} year={year} tick={lines} title={`What was added to ${year}`} check={{ daysPerYear: m.days_per_year, defaultDays: s.org!.default_days, extraDays: Number(m.extra_days ?? 0), startYear: Number(m.start_date.slice(0, 4)) }} />
 
       <div className="border-b pb-4"><EditIdentity m={m} may={may} onSaved={onSaved} onError={onError} /></div>
 
