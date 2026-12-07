@@ -44,7 +44,7 @@ export function useHouseAreas() {
 
 /** Grocery item categories managed in Admin > Receipt Categories > Grocery */
 export function useGroceryCategories() {
-  return useCategoryTable("grocery_categories", FALLBACK_GROCERY_CATEGORIES);
+  return useCategoryTable("grocery_categories", FALLBACK_GROCERY_CATEGORIES, true);
 }
 
 /** The Quick spend category buttons managed in Admin > Categories > Quick spend (empty until the migration is run) */

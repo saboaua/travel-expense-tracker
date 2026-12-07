@@ -68,3 +68,8 @@ export function pickerGroups(rows: { name: string; main?: string | null }[], cur
     return { main, subs };
   }).filter((g) => g.subs.length > 0);
 }
+
+/** Category names grouped under their main category, for a select with headings (Shopping > Clothing). Empty mains are left out. */
+export function groupByMain(names: string[], rows?: { name: string; main?: string | null }[] | null): { main: MainCategory; names: string[] }[] {
+  return MAIN_CATEGORIES.map((main) => ({ main, names: names.filter((n) => mainOf(n, rows) === main) })).filter((g) => g.names.length > 0);
+}

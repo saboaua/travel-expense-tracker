@@ -18,3 +18,9 @@ import { pickerGroups } from "../src/lib/personal/main-categories";
   const ok = JSON.stringify(food?.subs) === JSON.stringify(["Coffee & snacks", "Food"]) && g.find((x) => x.main === "Home")?.subs[0] === "House" && g.find((x) => x.main === "Transport")?.subs.includes("Fuel") && pickerGroups([], "Boat").some((x) => x.subs.includes("Boat"));
   if (!ok) { console.error("FAIL picker groups", JSON.stringify(g)); process.exit(1); }
 }
+import { groupByMain } from "../src/lib/personal/main-categories";
+{
+  const g = groupByMain(["Produce", "Clothing", "Pool", "Tools", "Other", "Mystery"]);
+  const ok = JSON.stringify(g.map((x) => x.main)) === JSON.stringify(["Food", "Shopping", "Home", "Savings & other"]) && JSON.stringify(g[2].names) === JSON.stringify(["Pool", "Tools"]) && g[3].names.includes("Mystery");
+  if (!ok) { console.error("FAIL groupByMain", JSON.stringify(g)); process.exit(1); }
+}

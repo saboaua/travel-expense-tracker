@@ -33,6 +33,7 @@ import { NotGroceriesBanner } from "@/components/receipt-types/NotGroceriesBanne
 import { ScanChip } from "@/components/scan/ScanChip";
 import { takeQuickScan } from "@/lib/quick-scan";
 import { useGroceryCategories } from "@/lib/use-categories";
+import { groupByMain } from "@/lib/personal/main-categories";
 import { guessGroceryCategory, normalizeItemName } from "@/lib/personal/grocery";
 import { needsCategory, pickCategory, shoppingSet, splitReceipt } from "@/lib/personal/item-categories";
 import { fetchItemRules, fetchShoppingNames, saveItemRules } from "@/lib/personal/item-rules";
@@ -684,7 +685,9 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
                     <div><label htmlFor={`gr-${r.key}-line`} className="text-xs text-muted-foreground">Line total</label><Input id={`gr-${r.key}-line`} type="number" step="0.01" min="0" value={r.line_total} onChange={(e) => setLine(r, e.target.value)} /></div>
                   </div>
                   {!typed && <Select aria-label={`Item ${rows.findIndex((x) => x.key === r.key) + 1} category`} className="h-11 px-2 py-1" value={r.category} onChange={(e) => update(r.key, { category: e.target.value, sorted: true })}>
-                    {(categoryNames.includes(r.category) ? categoryNames : [r.category, ...categoryNames]).map((c) => <option key={c} value={c}>{c}</option>)}
+                    {groupByMain(categoryNames.includes(r.category) ? categoryNames : [r.category, ...categoryNames], groceryCategories).map((g) => (
+                      <optgroup key={g.main} label={g.main}>{g.names.map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
+                    ))}
                   </Select>}
                   {!typed && needsCategory(r.category, r.sorted) && r.name.trim() && (
                     <div className="space-y-1.5" data-testid="needs-category">
