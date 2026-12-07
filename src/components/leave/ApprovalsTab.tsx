@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Chip, Msg } from "@/components/leave/parts";
 import { postRequest } from "@/components/leave/TimeOffTab";
 import { postSick } from "@/components/leave/SickPanel";
-import { can } from "@/lib/leave/permissions";
+import { can, selfApproves } from "@/lib/leave/permissions";
 import { createClient } from "@/lib/supabase/client";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { fmtDays } from "@/lib/leave/days";
@@ -22,11 +22,13 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
   const [reason, setReason] = useState<{ id: string; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const who = (r: RequestRow) => nameOf(s.members.find((m) => m.id === r.member_id)?.email);
-  const waiting = s.requests.filter((r) => r.status === "pending" && r.member_id !== me.id).sort((a, b) => a.from_date.localeCompare(b.from_date));
+  // a person the business lets approve their own requests (Mixed and ticked on their profile, or everyone) answers their own waiting ones too
+  const selfOk = s.features.self_approve && s.org != null && selfApproves(s.org.approval_mode, me);
+  const waiting = s.requests.filter((r) => r.status === "pending" && (r.member_id !== me.id || selfOk)).sort((a, b) => a.from_date.localeCompare(b.from_date));
   const done = s.requests.filter((r) => r.status !== "pending" && r.member_id !== me.id).slice(0, 15);
 
   // may this person answer this request? (the database decides for real; this only hides buttons that would be refused)
-  const decides = (r: RequestRow) => { const t = s.members.find((m) => m.id === r.member_id); return me.role === "owner" || (can(me, "approve") && !!t && (!t.approver_id || t.approver_id === me.id)); };
+  const decides = (r: RequestRow) => { if (r.member_id === me.id) return selfOk; const t = s.members.find((m) => m.id === r.member_id); return me.role === "owner" || (can(me, "approve") && !!t && (!t.approver_id || t.approver_id === me.id)); };
   const confirms = (r: SickRow) => { const t = s.members.find((m) => m.id === r.member_id); return me.role === "owner" || (r.member_id !== me.id && (me.role === "hr" || (me.role === "approver" && !!t && (!t.approver_id || t.approver_id === me.id)))); };
   const sickWaiting = s.sick.filter((r) => r.status === "reported" && (r.member_id !== me.id || me.role === "owner")).sort((a, b) => a.from_date.localeCompare(b.from_date));
   const confirmedSick = s.sick.filter((r) => r.status === "confirmed" && (me.role === "owner" || (me.role === "hr" && r.member_id !== me.id))).slice(0, 10);
