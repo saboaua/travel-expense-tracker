@@ -10,6 +10,8 @@ export type ReceiptType = {
   show_in_budget: boolean;
   monthly_limit: number | null;
   sort_order: number;
+  /** the main category it sits under (Shopping, Home...); null: by its name, else Savings & other */
+  main?: string | null;
 };
 
 /** The icons a type can use (names of lucide icons, resolved in components/receipt-types/TypeIcon). */
@@ -48,6 +50,7 @@ export function readType(r: Record<string, unknown>): ReceiptType | null {
     show_in_budget: r.show_in_budget !== false,
     monthly_limit: Number.isFinite(limit) && limit > 0 ? limit : null,
     sort_order: Number(r.sort_order) || 0,
+    main: typeof r.main === "string" && r.main.trim() ? r.main.trim() : null,
   };
 }
 

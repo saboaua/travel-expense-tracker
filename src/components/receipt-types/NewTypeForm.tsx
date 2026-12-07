@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { MAIN_CATEGORIES } from "@/lib/personal/main-categories";
 import { cleanTypeInput, TYPE_COLORS, TYPE_ICONS, type ReceiptType } from "@/lib/receipt-types";
 import { saveReceiptType } from "@/lib/receipt-types-data";
 import { TypeIcon } from "@/components/receipt-types/TypeIcon";
@@ -14,6 +15,7 @@ export function NewTypeForm({ existing, editing, onSaved, onCancel }: { existing
   const [icon, setIcon] = useState<string>(editing?.icon ?? "heart");
   const [color, setColor] = useState<string>(editing?.color ?? TYPE_COLORS[0]);
   const [inBudget, setInBudget] = useState(editing ? editing.show_in_budget : true);
+  const [main, setMain] = useState(editing?.main ?? "");
   const [limit, setLimit] = useState(editing?.monthly_limit ? String(editing.monthly_limit) : "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -23,10 +25,11 @@ export function NewTypeForm({ existing, editing, onSaved, onCancel }: { existing
     if (!res.ok) return setError(res.error);
     setSaving(true);
     setError(null);
-    const out = await saveReceiptType(createClient(), res.row, editing?.id);
+    const row = { ...res.row, main: main || null };
+    const out = await saveReceiptType(createClient(), row, editing?.id);
     setSaving(false);
     if (out.error || !out.id) return setError(out.error ?? "Could not save. Try again.");
-    onSaved(out.id, { id: out.id, ...res.row, sort_order: editing?.sort_order ?? existing.length });
+    onSaved(out.id, { id: out.id, ...row, sort_order: editing?.sort_order ?? existing.length });
   };
 
   return (
@@ -34,6 +37,14 @@ export function NewTypeForm({ existing, editing, onSaved, onCancel }: { existing
       <div className="space-y-1.5">
         <label htmlFor="nt-name" className="text-sm font-medium">Name</label>
         <input id="nt-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Massage, Gym, School…" className="h-11 w-full rounded-lg border bg-background px-3 text-base" />
+      </div>
+      <div className="space-y-1.5">
+        <label htmlFor="nt-main" className="text-sm font-medium">Group under</label>
+        <select id="nt-main" data-testid="nt-main" value={main} onChange={(e) => setMain(e.target.value)} className="h-11 w-full rounded-lg border bg-background px-3 text-base">
+          <option value="">Other</option>
+          {MAIN_CATEGORIES.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+        <p className="text-xs text-muted-foreground">Shows in the month under this main category, and as a choice for receipt lines (Shopping &gt; Tools).</p>
       </div>
       <div className="space-y-1.5">
         <p className="text-sm font-medium">Icon</p>

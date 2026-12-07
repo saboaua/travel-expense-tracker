@@ -35,7 +35,7 @@ import { takeQuickScan } from "@/lib/quick-scan";
 import { useGroceryCategories } from "@/lib/use-categories";
 import { groupByMain } from "@/lib/personal/main-categories";
 import { guessGroceryCategory, normalizeItemName, storeDefaultCategory } from "@/lib/personal/grocery";
-import { needsCategory, pickCategory, shoppingSet, splitReceipt } from "@/lib/personal/item-categories";
+import { needsCategory, ownCategoryFor, pickCategory, shoppingSet, splitReceipt } from "@/lib/personal/item-categories";
 import { fetchItemRules, fetchShoppingNames, saveItemRules } from "@/lib/personal/item-rules";
 import { extractGroceryReceipt, GLARE_NOTE, howRead, scanNote, type LateUpdate } from "@/lib/receipt-extract";
 import { useCurrencies } from "@/lib/use-currencies";
@@ -74,6 +74,9 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
   const [asShopping, setAsShopping] = useState(area === "shopping");
   useEffect(() => { if (new URLSearchParams(window.location.search).get("area") === "shopping") setAsShopping(true); }, []);
   const { types, missing, reload: reloadTypes } = useReceiptTypes();
+  // your own categories (Other > New type) are choices for every line, so a supermarket receipt can send pet food to Pets
+  const ownNames = useMemo(() => types.map((t) => t.name).filter((n) => !categoryNames.some((c) => c.toLowerCase() === n.toLowerCase())), [types, categoryNames]);
+  const ownMap = useMemo(() => new Map(ownNames.map((n) => [n.toLowerCase(), n] as const)), [ownNames]);
   const [typeId, setTypeId] = useState<string | null>(typeProp ?? null);
   const rtype = types.find((t) => t.id === typeId) ?? null;
   // A receipt of your own type has plain lines: the type is the category, so no grocery categories, sorting or remembered choices
@@ -91,7 +94,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
   }, [receiptId]);
   const BACK = typeId ? `/personal/types/${typeId}` : asShopping ? "/personal/shopping" : "/personal/groceries";
   const allowed = (c: string) => {
-    const hit = categoryNames.find((n) => n.toLowerCase() === c.toLowerCase());
+    const hit = categoryNames.find((n) => n.toLowerCase() === c.toLowerCase()) ?? ownNames.find((n) => n.toLowerCase() === c.toLowerCase()) ?? ownCategoryFor(c, ownNames) ?? undefined;
     const shop = asShopping ? categoryNames.find((n) => n.toLowerCase() === "shopping") : undefined;
     if (shop && (!hit || hit.toLowerCase() === "other")) return shop;
     return hit ?? categoryNames.find((n) => n.toLowerCase() === "other") ?? categoryNames[0] ?? c;
@@ -623,7 +626,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
               )}
 
               {rows.length > 0 && !typed && (() => {
-                const sp = splitReceipt(rows.map((r) => ({ category: r.category, line_total: money(r.line_total) })), shop);
+                const sp = splitReceipt(rows.map((r) => ({ category: r.category, line_total: money(r.line_total) })), shop, ownMap);
                 // lines still in Other that the person has confirmed are groceries, not "needs a category"
                 const confirmedOther = rows.filter((r) => r.category === "Other" && r.sorted).reduce((t, r) => t + money(r.line_total), 0);
                 const needs = r2(sp.needs - confirmedOther), groceries = r2(sp.groceries + confirmedOther);
@@ -632,6 +635,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
                   <div className="space-y-2 rounded-2xl border bg-card p-3 text-sm" data-testid="receipt-split">
                     <b className="block text-[13px] tracking-wide text-muted-foreground">Where this receipt goes</b>
                     <div className="flex justify-between"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-green-600" />Groceries</span><b><Money amount={groceries} currency={currency} /></b></div>
+                    {sp.own.map(([name, v]) => <div key={name} className="flex justify-between" data-testid="split-own"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: types.find((t) => t.name === name)?.color ?? "#475569" }} />{name}</span><b><Money amount={v} currency={currency} /></b></div>)}
                     {sp.shopping > 0 && <div className="flex justify-between" data-testid="split-shopping"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-fuchsia-600" />Shopping</span><b><Money amount={sp.shopping} currency={currency} /></b></div>}
                     {needs > 0 && <div className="flex justify-between text-amber-800 dark:text-amber-200" data-testid="split-needs"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-amber-500" />Needs a category</span><b><Money amount={needs} currency={currency} /></b></div>}
                     {needCount > 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-950 dark:text-amber-100">{needCount === 1 ? "1 line needs" : `${needCount} lines need`} a category. Until you pick one, {needCount === 1 ? "it counts" : "they count"} as Groceries.</p>}
@@ -685,7 +689,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
                     <div><label htmlFor={`gr-${r.key}-line`} className="text-xs text-muted-foreground">Line total</label><Input id={`gr-${r.key}-line`} type="number" step="0.01" min="0" value={r.line_total} onChange={(e) => setLine(r, e.target.value)} /></div>
                   </div>
                   {!typed && <Select aria-label={`Item ${rows.findIndex((x) => x.key === r.key) + 1} category`} className="h-11 px-2 py-1" value={r.category} onChange={(e) => update(r.key, { category: e.target.value, sorted: true })}>
-                    {groupByMain(categoryNames.includes(r.category) ? categoryNames : [r.category, ...categoryNames], groceryCategories).map((g) => (
+                    {groupByMain([...categoryNames, ...ownNames].includes(r.category) ? [...categoryNames, ...ownNames] : [r.category, ...categoryNames, ...ownNames], [...groceryCategories, ...types.map((t) => ({ name: t.name, main: t.main ?? null }))]).map((g) => (
                       <optgroup key={g.main} label={g.main}>{g.names.map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
                     ))}
                   </Select>}

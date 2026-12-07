@@ -14,7 +14,7 @@ import { MAIN_CATEGORIES, mainOf, type MainCategory } from "@/lib/personal/main-
 export type MonthRaw = {
   receipts: { id: string; store: string | null; purchase_date: string; total: number | string; currency: string; area?: string | null; type_name?: string | null }[];
   /** receipt lines in a shopping category: they count under Shopping and come out of that receipt's Groceries */
-  shopItems: { receipt_id: string; name: string; category: string | null; line_total: number | string; purchase_date: string; store: string | null; currency: string }[];
+  shopItems: { receipt_id: string; name: string; category: string | null; line_total: number | string; purchase_date: string; store: string | null; currency: string; /** the name of your own category it is in (Pets): it shows under that, not under Shopping */ type_name?: string | null }[];
   utilities: { kind: string; provider: string | null; paid_on: string; amount_usd: number | string | null }[];
   spends: { merchant: string | null; category: string; expense_date: string; amount: number | string; currency: string; amount_usd?: number | string | null; project_id?: string | null; house_area?: string | null }[];
   /** fill-ups of the car (optional: older callers have none) */
@@ -22,6 +22,8 @@ export type MonthRaw = {
   projectExpenses: { merchant: string | null; category: string | null; expense_date: string; amount_usd: number | string | null; project_name: string }[];
   savings: { amount: number; currency: string }[];
   fixed: FixedLine[];
+  /** which main category each of your own categories sits under (optional) */
+  typeMains?: { name: string; main: string | null }[];
 };
 
 export type MonthLine = { date: string; area: string; name: string; category: string; amount: number };
@@ -81,7 +83,8 @@ export function monthReport(raw: MonthRaw, currency: BudgetCurrency, month: stri
     const v = convert(Number(x.line_total), x.currency, currency);
     if (v == null) continue;
     shopByReceipt.set(x.receipt_id, (shopByReceipt.get(x.receipt_id) ?? 0) + v);
-    add("shopping", x.purchase_date, x.name, x.category || "Shopping", v);
+    if (x.type_name) { if (v != null) lines.push({ date: x.purchase_date, area: x.type_name, name: x.name, category: x.type_name, amount: round2(v) }); }
+    else add("shopping", x.purchase_date, x.name, x.category || "Shopping", v);
   }
   for (const r of raw.receipts) {
     const t = convert(Number(r.total), r.currency, currency);
@@ -108,7 +111,7 @@ export function monthReport(raw: MonthRaw, currency: BudgetCurrency, month: stri
   for (const l of kept) { const t = topicOf(l); topics.set(t, (topics.get(t) ?? 0) + l.amount); }
   const byTopic = [...topics.entries()].map(([k, v]) => [k, round2(v)] as [string, number]).sort((a, b) => b[1] - a[1]);
   const mains = new Map<MainCategory, Map<string, number>>();
-  for (const l of kept) { const m = mainLine(l); const sub = mains.get(m.main) ?? new Map<string, number>(); sub.set(m.sub, (sub.get(m.sub) ?? 0) + l.amount); mains.set(m.main, sub); }
+  for (const l of kept) { const m = mainLine(l, raw.typeMains); const sub = mains.get(m.main) ?? new Map<string, number>(); sub.set(m.sub, (sub.get(m.sub) ?? 0) + l.amount); mains.set(m.main, sub); }
   const byMain: MainTotal[] = [...mains.entries()].map(([main, sub]) => {
     const subs = [...sub.entries()].map(([k, v]) => [k, round2(v)] as [string, number]).sort((a, b) => b[1] - a[1]);
     return { main, total: round2(subs.reduce((t, [, v]) => t + v, 0)), subs };
@@ -125,7 +128,7 @@ const monthEnd = (monthStart: string) => {
 export async function fetchMonthRaw(supabase: SupabaseClient, monthStart: string, userId: string): Promise<MonthRaw> {
   const end = monthEnd(monthStart);
   const inputs = await fetchMonthInputs(supabase, monthStart, userId);
-  const shopNames = await fetchShoppingList(supabase);
+  const shopList = await fetchShoppingList(supabase);
   const [rc, ut, sp, pr, fu] = await Promise.all([
     withColumnFallback3((cols) => supabase.from("grocery_receipts").select(cols).eq("user_id", userId).gte("purchase_date", monthStart).lte("purchase_date", end).limit(2000), "id, store, purchase_date, total, currency, prices_only, area, type_id", "id, store, purchase_date, total, currency, prices_only", "id, store, purchase_date, total, currency"),
     supabase.from("utility_bills").select("kind, provider, paid_on, amount_usd").eq("user_id", userId).gte("paid_on", monthStart).lte("paid_on", end).limit(500),
@@ -133,9 +136,16 @@ export async function fetchMonthRaw(supabase: SupabaseClient, monthStart: string
     supabase.from("personal_projects").select("id, name").eq("user_id", userId).eq("kind", "home_project").limit(500),
     supabase.from("fuel_fillups").select("fill_date, station, amount, currency, amount_usd").eq("user_id", userId).gte("fill_date", monthStart).lte("fill_date", end).limit(500),
   ]);
-  const typeRows = await supabase.from("receipt_types").select("id, name").eq("user_id", userId).limit(100);
-  const typeNames = new Map(typeRows.error ? [] : ((typeRows.data ?? []) as { id: string; name: string }[]).map((t) => [t.id, t.name] as const));
+  let typeRows = await supabase.from("receipt_types").select("id, name, main").eq("user_id", userId).limit(100);
+  if (typeRows.error) typeRows = await supabase.from("receipt_types").select("id, name").eq("user_id", userId).limit(100) as unknown as typeof typeRows;
+  const typeList = typeRows.error ? [] : ((typeRows.data ?? []) as unknown as { id: string; name: string; main?: string | null }[]);
+  const typeNames = new Map(typeList.map((t) => [t.id, t.name] as const));
   const receipts = ((rc.data ?? []) as unknown as (MonthRaw["receipts"][number] & { prices_only?: boolean | null; type_id?: string | null })[]).filter((r) => !r.prices_only).map((r) => ({ ...r, type_name: r.area === "other" && r.type_id ? typeNames.get(r.type_id) ?? null : null }));
+  // lines in one of your own categories (Pets, Automotive) are read the same way as shopping lines
+  const isShop = new Set(shopList.map((n) => n.trim().toLowerCase()));
+  const ownNames = [...typeNames.values()].filter((n) => !isShop.has(n.trim().toLowerCase()));
+  const shopNames = [...shopList, ...ownNames];
+  const ownByName = new Map(ownNames.map((n) => [n.trim().toLowerCase(), n] as const));
   const names = new Map(((pr.data ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
   let projectExpenses: MonthRaw["projectExpenses"] = [];
   if (names.size) {
@@ -148,7 +158,7 @@ export async function fetchMonthRaw(supabase: SupabaseClient, monthStart: string
     const ids = new Set(receipts.filter((r) => r.area !== "other").map((r) => r.id));
     const it = await supabase.from("grocery_items").select("receipt_id, name, category, line_total").eq("user_id", userId).in("category", shopNames).in("receipt_id", [...ids]).limit(5000);
     const byId = new Map(receipts.map((r) => [r.id, r]));
-    shopItems = it.error ? [] : ((it.data ?? []) as { receipt_id: string; name: string; category: string | null; line_total: number | string }[]).map((x) => ({ ...x, purchase_date: byId.get(x.receipt_id)!.purchase_date, store: byId.get(x.receipt_id)!.store, currency: byId.get(x.receipt_id)!.currency }));
+    shopItems = it.error ? [] : ((it.data ?? []) as { receipt_id: string; name: string; category: string | null; line_total: number | string }[]).map((x) => ({ ...x, type_name: isShop.has((x.category ?? "").trim().toLowerCase()) ? null : ownByName.get((x.category ?? "").trim().toLowerCase()) ?? null, purchase_date: byId.get(x.receipt_id)!.purchase_date, store: byId.get(x.receipt_id)!.store, currency: byId.get(x.receipt_id)!.currency }));
   }
   return {
     receipts, shopItems,
@@ -158,5 +168,6 @@ export async function fetchMonthRaw(supabase: SupabaseClient, monthStart: string
     projectExpenses,
     savings: inputs.savings ?? [],
     fixed: inputs.fixed ?? [],
+    typeMains: typeList.map((t) => ({ name: t.name, main: t.main ?? null })),
   };
 }

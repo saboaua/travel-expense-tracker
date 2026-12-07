@@ -66,7 +66,7 @@ export type MonthInputs = {
   /** what your savings plans put aside this month (optional: older callers have none) */
   savings?: { amount: number; currency: string }[];
   /** receipt lines in a shopping category (notebooks, clothes...): counted under Shopping and taken out of Groceries (optional) */
-  shopping?: { amount: number | string; currency: string }[];
+  shopping?: { amount: number | string; currency: string; /** a line in one of your own categories (Pets, Automotive): it counts in that type, not in Shopping */ type_id?: string | null }[];
   /** fixed costs that fall in this month: loans, insurances, credit card, gambling (optional) */
   fixed?: FixedLine[];
 };
@@ -79,7 +79,7 @@ export function spentByArea(inp: MonthInputs, currency: BudgetCurrency): ByArea 
   const out: ByArea = { groceries: 0, utilities: 0, quick: 0, fuel: 0, house: 0, savings: 0, shopping: 0 };
   const add = (k: SpentArea, v: number | null) => { if (v != null && Number.isFinite(v)) out[k] += v; };
   for (const g of inp.groceries) if (!(g.area === "other" && g.type_id)) add("groceries", convert(Number(g.total), g.currency, currency));
-  for (const x of inp.shopping ?? []) { const v = convert(Number(x.amount), x.currency, currency); add("shopping", v); add("groceries", v == null ? null : -v); }
+  for (const x of inp.shopping ?? []) { const v = convert(Number(x.amount), x.currency, currency); if (!x.type_id) add("shopping", v); add("groceries", v == null ? null : -v); }
   for (const u of inp.utilities) add("utilities", convert(Number(u.amount_usd) || 0, "USD", currency));
   for (const s of inp.spends) if (isHouseSpend(s) || !s.type_id) add(isHouseSpend(s) ? "house" : "quick", convert(Number(s.amount), s.currency, currency, s.amount_usd == null ? null : Number(s.amount_usd)));
   for (const f of inp.fuel ?? []) add("fuel", convert(Number(f.amount), f.currency, currency, f.amount_usd == null ? null : Number(f.amount_usd)));
@@ -98,6 +98,12 @@ export function spentByTypeId(inp: MonthInputs, currency: BudgetCurrency): Recor
     if (g.area !== "other" || !g.type_id) continue;
     const v = convert(Number(g.total), g.currency, currency);
     if (v != null && Number.isFinite(v)) out[g.type_id] = round2((out[g.type_id] ?? 0) + v);
+  }
+  // receipt lines in one of your own categories (pet food on a supermarket receipt) count in that type and come out of Groceries
+  for (const x of inp.shopping ?? []) {
+    if (!x.type_id) continue;
+    const v = convert(Number(x.amount), x.currency, currency);
+    if (v != null && Number.isFinite(v)) out[x.type_id] = round2((out[x.type_id] ?? 0) + v);
   }
   // a quick spend tagged with a type's name (a food truck under Food) counts in that type, once, and not in Quick spend
   for (const s of inp.spends) {

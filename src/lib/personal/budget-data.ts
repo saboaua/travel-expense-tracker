@@ -64,16 +64,19 @@ export async function fetchMonthInputs(supabase: SupabaseClient, monthStart: str
     // fuel fill-ups (nothing when the table is missing)
     mine(supabase.from("fuel_fillups").select("amount, currency, amount_usd").gte("fill_date", from).lte("fill_date", end).limit(500)),
   ]);
-  // receipt lines in a shopping category (notebooks, clothes...) count under Shopping, not Groceries
-  const shopNames = await fetchShoppingList(supabase);
-  const sh = await mine(supabase.from("grocery_items").select("category, line_total, grocery_receipts!inner(purchase_date, currency, prices_only, area)").in("category", shopNames).gte("grocery_receipts.purchase_date", from).lte("grocery_receipts.purchase_date", end).limit(2000));
-  const shopping = sh.error ? [] : ((sh.data ?? []) as unknown as { line_total: number | string; grocery_receipts: { currency: string; prices_only?: boolean | null; area?: string | null } | { currency: string; prices_only?: boolean | null; area?: string | null }[] }[])
-    .map((r) => ({ amount: r.line_total, rc: Array.isArray(r.grocery_receipts) ? r.grocery_receipts[0] : r.grocery_receipts }))
-    .filter((r) => r.rc && !r.rc.prices_only && r.rc.area !== "other")
-    .map((r) => ({ amount: r.amount, currency: r.rc.currency }));
-  // quick spends tagged with the name of one of your receipt types (Food, Personal care) belong to that type
+  // receipt lines in a shopping category (notebooks, clothes...) count under Shopping, not Groceries;
+  // lines in one of your own categories (Pets, Automotive) count in that type
+  const shopList = await fetchShoppingList(supabase);
   const ty = await mine(supabase.from("receipt_types").select("id, name").limit(100));
   const myTypes = ty.error ? [] : ((ty.data ?? []) as unknown as { id: string; name: string }[]);
+  const isShop = new Set(shopList.map((n) => n.trim().toLowerCase()));
+  const ownNames = myTypes.map((t) => t.name).filter((n) => !isShop.has(n.trim().toLowerCase()));
+  const shopNames = [...shopList, ...ownNames];
+  const sh = await mine(supabase.from("grocery_items").select("category, line_total, grocery_receipts!inner(purchase_date, currency, prices_only, area)").in("category", shopNames).gte("grocery_receipts.purchase_date", from).lte("grocery_receipts.purchase_date", end).limit(2000));
+  const shopping = sh.error ? [] : ((sh.data ?? []) as unknown as { category: string | null; line_total: number | string; grocery_receipts: { currency: string; prices_only?: boolean | null; area?: string | null } | { currency: string; prices_only?: boolean | null; area?: string | null }[] }[])
+    .map((r) => ({ amount: r.line_total, category: r.category, rc: Array.isArray(r.grocery_receipts) ? r.grocery_receipts[0] : r.grocery_receipts }))
+    .filter((r) => r.rc && !r.rc.prices_only && r.rc.area !== "other")
+    .map((r) => ({ amount: r.amount, currency: r.rc.currency, type_id: isShop.has((r.category ?? "").trim().toLowerCase()) ? null : myTypes.find((t) => t.name.trim().toLowerCase() === (r.category ?? "").trim().toLowerCase())?.id ?? null }));
   const homeIds = new Set(((pr.data ?? []) as { id: string }[]).map((p) => p.id));
   let projects: MonthInputs["projects"] = [];
   if (homeIds.size) {

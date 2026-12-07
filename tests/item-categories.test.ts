@@ -19,7 +19,7 @@ const items = [
   { category: "Stationery & art", line_total: 5 }, { category: "Stationery & art", line_total: 10 }, { category: "Snacks", line_total: 13.9 }, { category: "Snacks", line_total: 6.95 },
   { category: "Beverages", line_total: 11.9 }, { category: "Other", line_total: 11.85 }, { category: "Other", line_total: 6.95 }, { category: "Stationery & art", line_total: 10 },
 ];
-eq("the receipt splits into groceries, shopping and unsorted", splitReceipt(items, shop), { groceries: 32.75, shopping: 25, needs: 18.8, needsCount: 2 });
+eq("the receipt splits into groceries, shopping and unsorted", splitReceipt(items, shop), { groceries: 32.75, shopping: 25, needs: 18.8, needsCount: 2, own: [] });
 eq("areas", [areaOf("Stationery & art", shop), areaOf("stationery & ART", shop), areaOf("Snacks", shop), areaOf("Other", shop)], ["shopping", "shopping", "groceries", "groceries"]);
 eq("an admin can mark another category as shopping", areaOf("Cosmetics", shoppingSet(["Cosmetics"])), "shopping");
 eq("needs a category", [needsCategory("Other"), needsCategory("Other", true), needsCategory("Snacks")], [true, false, false]);

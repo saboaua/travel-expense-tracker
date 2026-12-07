@@ -7,7 +7,10 @@ const seededKey = (userId: string) => `lifolio:types-seeded:${userId}`;
 
 /** Your receipt types. `missing` is true when migration_receipt_types.sql has not been run yet. */
 export async function fetchReceiptTypes(supabase: SupabaseClient): Promise<{ data: { types: ReceiptType[]; missing: boolean } | null; error: unknown }> {
-  const { data, error } = await supabase.from("receipt_types").select(RECEIPT_TYPE_COLS).order("sort_order").order("created_at").limit(100);
+  // the main column comes from migration_main_categories.sql: read without it until that is run
+  const q = (cols: string) => supabase.from("receipt_types").select(cols).order("sort_order").order("created_at").limit(100);
+  let { data, error } = await q(`${RECEIPT_TYPE_COLS}, main`);
+  if (error && /main/i.test(error.message ?? "")) ({ data, error } = await q(RECEIPT_TYPE_COLS));
   if (error) {
     if (/relation|schema cache|does not exist/i.test(error.message ?? "")) return { data: { types: [], missing: true }, error: null };
     return { data: null, error };
@@ -26,12 +29,16 @@ export async function seedStarterTypes(supabase: SupabaseClient, userId: string)
   return !error;
 }
 
-export async function saveReceiptType(supabase: SupabaseClient, row: { name: string; icon: string; color: string; show_in_budget: boolean; monthly_limit: number | null }, id?: string | null): Promise<{ id: string | null; error: string | null }> {
+export async function saveReceiptType(supabase: SupabaseClient, row: { name: string; icon: string; color: string; show_in_budget: boolean; monthly_limit: number | null; main?: string | null }, id?: string | null): Promise<{ id: string | null; error: string | null }> {
+  // without the main column (migration not run yet) the type is saved without it
+  const withoutMain = ({ main: _main, ...rest }: typeof row) => rest;
   if (id) {
-    const { error } = await supabase.from("receipt_types").update(row).eq("id", id);
+    let { error } = await supabase.from("receipt_types").update(row).eq("id", id);
+    if (error && /main/i.test(error.message)) ({ error } = await supabase.from("receipt_types").update(withoutMain(row)).eq("id", id));
     return { id, error: error?.message ?? null };
   }
-  const { data, error } = await supabase.from("receipt_types").insert(row).select("id").single();
+  let { data, error } = await supabase.from("receipt_types").insert(row).select("id").single();
+  if (error && /main/i.test(error.message)) ({ data, error } = await supabase.from("receipt_types").insert(withoutMain(row)).select("id").single());
   return { id: (data as { id: string } | null)?.id ?? null, error: error?.message ?? null };
 }
 

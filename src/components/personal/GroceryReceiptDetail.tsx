@@ -26,6 +26,7 @@ import { normCountry } from "@/lib/country";
 import { arrivesText, asSite, daysUntil, siteLabel } from "@/lib/personal/online-orders";
 import { OfflineNotice } from "@/components/OfflineNotice";
 import { shoppingSet, splitReceipt } from "@/lib/personal/item-categories";
+import { useReceiptTypes } from "@/lib/use-receipt-types";
 import { fetchShoppingNames } from "@/lib/personal/item-rules";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
@@ -38,6 +39,8 @@ export function GroceryReceiptDetail({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [shop, setShop] = useState<Set<string>>(() => shoppingSet());
   useEffect(() => { fetchShoppingNames(createClient()).then(setShop); }, []);
+  const { types } = useReceiptTypes();
+  const ownMap = useMemo(() => new Map(types.map((t) => [t.name.toLowerCase(), t.name] as const)), [types]);
   const receipt = useMemo(() => (bundle ? applyRows([bundle.receipt], pending, "grocery_receipts").map((r) => ({ ...r, total: Number(r.total) }))[0] ?? null : null), [bundle, pending]);
   const items = useMemo(() => itemsWithWaiting(id, bundle?.items ?? [], pending).map((x) => ({ ...x, quantity: Number(x.quantity), unit_price: Number(x.unit_price), line_total: Number(x.line_total) })), [bundle, pending, id]);
   const waiting = pending.some((i) => i.id === id);
@@ -115,14 +118,15 @@ export function GroceryReceiptDetail({ id }: { id: string }) {
       {!receipt.prices_only && <HouseholdMark receiptId={id} />}
 
       {items.length > 0 && (() => {
-        const sp = splitReceipt(items, shop);
+        const sp = splitReceipt(items, shop, ownMap);
         // a receipt that is all groceries needs no split
-        if (sp.shopping === 0 && sp.needs === 0) return null;
+        if (sp.shopping === 0 && sp.needs === 0 && sp.own.length === 0) return null;
         return (
           <Card data-testid="receipt-split">
             <CardContent className="space-y-1.5 pt-6 text-sm">
               <b className="block text-[13px] tracking-wide text-muted-foreground">Where this receipt goes</b>
               <div className="flex justify-between"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-green-600" />Groceries</span><b><Money amount={sp.groceries} currency={receipt.currency} /></b></div>
+              {sp.own.map(([name, v]) => <div key={name} className="flex justify-between" data-testid="split-own"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: types.find((t) => t.name === name)?.color ?? "#475569" }} />{name}</span><b><Money amount={v} currency={receipt.currency} /></b></div>)}
               {sp.shopping > 0 && <div className="flex justify-between"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-fuchsia-600" />Shopping</span><b><Money amount={sp.shopping} currency={receipt.currency} /></b></div>}
               {sp.needs > 0 && <div className="flex justify-between text-amber-800 dark:text-amber-200" data-testid="split-needs"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-amber-500" />Needs a category</span><b><Money amount={sp.needs} currency={receipt.currency} /></b></div>}
               {sp.needs > 0 && (
