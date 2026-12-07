@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertTriangle, ArrowLeft, Check, Eye, Plus, Sparkles, Trash2 } from "lucide-react";
 import { ReceiptCapture } from "@/components/personal/ReceiptCapture";
+import { NewTypeForm } from "@/components/receipt-types/NewTypeForm";
 import { useReceiptTypes } from "@/lib/use-receipt-types";
 import { suggestProject } from "@/lib/personal/project-match";
 import { useUsdRate } from "@/lib/personal/use-rate";
@@ -60,6 +61,8 @@ const money = (s: string) => {
 };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+const NEW_CATEGORY = "__new_category__";
+
 export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { receiptId?: string; area?: "shopping" | "other"; typeId?: string }) {
   const router = useRouter();
   const currencies = useCurrencies();
@@ -76,6 +79,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
   const { types, missing, reload: reloadTypes } = useReceiptTypes();
   // your own categories (Other > New type) are choices for every line, so a supermarket receipt can send pet food to Pets
   const ownNames = useMemo(() => types.map((t) => t.name).filter((n) => !categoryNames.some((c) => c.toLowerCase() === n.toLowerCase())), [types, categoryNames]);
+  const [newFor, setNewFor] = useState<string | null>(null);
   const ownMap = useMemo(() => new Map(ownNames.map((n) => [n.toLowerCase(), n] as const)), [ownNames]);
   const [typeId, setTypeId] = useState<string | null>(typeProp ?? null);
   const rtype = types.find((t) => t.id === typeId) ?? null;
@@ -688,11 +692,18 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
                     <div><label htmlFor={`gr-${r.key}-price`} className="text-xs text-muted-foreground">{r.unit ? `Price per ${r.unit}` : "Price each"}</label><Input id={`gr-${r.key}-price`} type="number" step="0.01" min="0" value={r.unit_price} onChange={(e) => setUnit(r, e.target.value)} /></div>
                     <div><label htmlFor={`gr-${r.key}-line`} className="text-xs text-muted-foreground">Line total</label><Input id={`gr-${r.key}-line`} type="number" step="0.01" min="0" value={r.line_total} onChange={(e) => setLine(r, e.target.value)} /></div>
                   </div>
-                  {!typed && <Select aria-label={`Item ${rows.findIndex((x) => x.key === r.key) + 1} category`} className="h-11 px-2 py-1" value={r.category} onChange={(e) => update(r.key, { category: e.target.value, sorted: true })}>
+                  {!typed && <Select aria-label={`Item ${rows.findIndex((x) => x.key === r.key) + 1} category`} className="h-11 px-2 py-1" value={r.category} onChange={(e) => e.target.value === NEW_CATEGORY ? setNewFor(r.key) : update(r.key, { category: e.target.value, sorted: true })}>
                     {groupByMain([...categoryNames, ...ownNames].includes(r.category) ? [...categoryNames, ...ownNames] : [r.category, ...categoryNames, ...ownNames], [...groceryCategories, ...types.map((t) => ({ name: t.name, main: t.main ?? null }))]).map((g) => (
                       <optgroup key={g.main} label={g.main}>{g.names.map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
                     ))}
+                    {!missing && <option value={NEW_CATEGORY}>+ New category…</option>}
                   </Select>}
+                  {newFor === r.key && (
+                    <div className="rounded-xl border bg-card p-3" data-testid="line-new-category">
+                      <p className="mb-3 text-base font-bold">New category</p>
+                      <NewTypeForm existing={types} onCancel={() => setNewFor(null)} onSaved={(_id, t) => { reloadTypes(); update(r.key, { category: t.name, sorted: true }); setNewFor(null); }} />
+                    </div>
+                  )}
                   {!typed && needsCategory(r.category, r.sorted) && r.name.trim() && (
                     <div className="space-y-1.5" data-testid="needs-category">
                       <p className="text-[13px] font-semibold text-amber-800 dark:text-amber-200">Needs a category</p>
