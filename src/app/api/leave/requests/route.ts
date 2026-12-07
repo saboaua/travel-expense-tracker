@@ -6,7 +6,7 @@ import { notifyLeave } from "@/lib/leave/notify";
 
 export const dynamic = "force-dynamic";
 
-type Body = { action?: unknown; orgId?: unknown; from?: unknown; fromPart?: unknown; to?: unknown; toPart?: unknown; note?: unknown; memberId?: unknown; requestId?: unknown; approve?: unknown };
+type Body = { action?: unknown; orgId?: unknown; from?: unknown; fromPart?: unknown; to?: unknown; toPart?: unknown; note?: unknown; memberId?: unknown; requestId?: unknown; approve?: unknown; approveNow?: unknown };
 type Req = { id: string; org_id: string; member_id: string; status: string };
 
 /** Ask for time off, answer a request, or cancel one. The database checks who may, counts the days and keeps the balance; this route only adds the notices. */
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
 
     if (b.action === "submit") {
       if (!isUuid(b.orgId) || !isIsoDate(b.from) || !isIsoDate(b.to) || !isDayPart(b.fromPart) || !isDayPart(b.toPart)) return leaveError("bad_dates");
-      const r = await supabase.rpc("leave_submit_request", { p_org: b.orgId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null, p_member: isUuid(b.memberId) ? b.memberId : null });
+      const r = await supabase.rpc("leave_submit_request", { p_org: b.orgId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null, p_member: isUuid(b.memberId) ? b.memberId : null, p_approve_now: b.approveNow === true });
       if (r.error) return dbError(r.error.message);
       const req = await fetchReq(String(r.data));
       if (req) await notifyLeave(req.status === "pending" ? "requested" : "approved", req.org_id, req.member_id, actor, origin);

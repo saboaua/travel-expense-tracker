@@ -48,6 +48,7 @@ function VacationPanel({ s }: { s: OrgState }) {
   const [fromPart, setFromPart] = useState<DayPart>("full");
   const [toPart, setToPart] = useState<DayPart>("full");
   const [note, setNote] = useState("");
+  const [approveNow, setApproveNow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
@@ -69,10 +70,10 @@ function VacationPanel({ s }: { s: OrgState }) {
     e.preventDefault();
     if (!ready) return setError("Pick the first and last day.");
     setBusy(true); setError(null); setOkMsg(null);
-    const r = await postRequest({ action: "submit", orgId: s.org!.id, from, to: end, fromPart, toPart: single ? fromPart : toPart, note: note.trim() || undefined, memberId: own ? undefined : forId });
+    const r = await postRequest({ action: "submit", orgId: s.org!.id, from, to: end, fromPart, toPart: single ? fromPart : toPart, note: note.trim() || undefined, memberId: own ? undefined : forId, approveNow: own && me.role === "owner" && approveNow });
     setBusy(false);
     if (!r.ok) return setError(r.error);
-    setOkMsg(r.status === "approved" ? "Saved and approved." : "Sent. You will hear when it is answered.");
+    setOkMsg(r.status === "approved" ? "Saved and approved." : me.role === "owner" && own ? "Sent. Answer it in Approvals." : "Sent. You will hear when it is answered.");
     setFrom(""); setTo(""); setNote(""); setFromPart("full"); setToPart("full");
     await s.reload();
   }
@@ -107,6 +108,7 @@ function VacationPanel({ s }: { s: OrgState }) {
             </div>
           )}
           <Field id="to-note" label="Note (optional)"><Input id="to-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="to-note" /></Field>
+          {me.role === "owner" && own && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={approveNow} onChange={(e) => setApproveNow(e.target.checked)} className="h-5 w-5" data-testid="to-approve-now" /> Approve right away</label>}
           {ready && (
             <div className="rounded-xl bg-muted p-3 text-sm" data-testid="to-preview" aria-live="polite">
               <b className="block text-[15px]" data-testid="to-days">{fmtDays(days)} {days === 1 ? "day" : "days"} will come off</b>

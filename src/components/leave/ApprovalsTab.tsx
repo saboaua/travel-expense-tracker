@@ -23,7 +23,7 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
   const [error, setError] = useState<string | null>(null);
   const who = (r: RequestRow) => nameOf(s.members.find((m) => m.id === r.member_id)?.email);
   // a person the business lets approve their own requests (Mixed and ticked on their profile, or everyone) answers their own waiting ones too
-  const selfOk = s.features.self_approve && s.org != null && selfApproves(s.org.approval_mode, me);
+  const selfOk = me.role === "owner" || (s.features.self_approve && s.org != null && selfApproves(s.org.approval_mode, me)); // the owner can always answer their own request
   const waiting = s.requests.filter((r) => r.status === "pending" && (r.member_id !== me.id || selfOk)).sort((a, b) => a.from_date.localeCompare(b.from_date));
   const done = s.requests.filter((r) => r.status !== "pending" && r.member_id !== me.id).slice(0, 15);
 
