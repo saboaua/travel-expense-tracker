@@ -34,7 +34,7 @@ import { ScanChip } from "@/components/scan/ScanChip";
 import { takeQuickScan } from "@/lib/quick-scan";
 import { useGroceryCategories } from "@/lib/use-categories";
 import { groupByMain } from "@/lib/personal/main-categories";
-import { guessGroceryCategory, normalizeItemName } from "@/lib/personal/grocery";
+import { guessGroceryCategory, normalizeItemName, storeDefaultCategory } from "@/lib/personal/grocery";
 import { needsCategory, pickCategory, shoppingSet, splitReceipt } from "@/lib/personal/item-categories";
 import { fetchItemRules, fetchShoppingNames, saveItemRules } from "@/lib/personal/item-rules";
 import { extractGroceryReceipt, GLARE_NOTE, howRead, scanNote, type LateUpdate } from "@/lib/receipt-extract";
@@ -345,7 +345,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
         quantity: String(it.quantity),
         unit_price: it.unit_price.toFixed(2),
         line_total: it.line_total.toFixed(2),
-        category: sortLine(it.name, it.category),
+        category: sortLine(it.name, it.category === "Other" ? storeDefaultCategory(r.store || store) ?? "Other" : it.category),
         unit: it.unit || "",
         flag: it.flag,
         alt: it.alt,

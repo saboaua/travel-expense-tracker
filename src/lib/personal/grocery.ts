@@ -501,3 +501,22 @@ export function topItems(receipts: ReceiptLite[], items: ItemLite[], month: stri
 
 /** Percent change between two numbers, null when the base is zero. */
 export const percentChange = pct;
+
+/**
+ * What a shop mostly sells, from its name: a line the scan could not place ("Other") starts in that shop's category.
+ * Only the store name is read, and only for lines still in Other, so a clear guess (a drill) is never overridden.
+ */
+const STORE_DEFAULTS: { words: RegExp; category: string }[] = [
+  { words: /\b(pool|piscina)\b/, category: "Pool" },
+  { words: /\b(ferreteria|hardware|lumber|tools?|herramienta\w*)\b/, category: "Tools" },
+  { words: /\b(garden|jardin|nursery|plants?)\b/, category: "Garden & hardware" },
+  { words: /\b(pharmacy|farmacia|drug ?store|apoteek|botica)\b/, category: "Pharmacy" },
+  { words: /\b(clothing|boutique|fashion|shoes?|apparel|zara|h ?m|mango)\b/, category: "Clothing" },
+  { words: /\b(electronics?|computers?|phones?|digicel|setar|best buy|radioshack)\b/, category: "Electronics" },
+  { words: /\b(toys?|juguetes?|games?)\b/, category: "Toys & games" },
+  { words: /\b(stationery|office|papeleria|books?|boekhandel)\b/, category: "Stationery & art" },
+];
+export function storeDefaultCategory(store: string | null | undefined): string | null {
+  const n = (store ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return n ? STORE_DEFAULTS.find((d) => d.words.test(n))?.category ?? null : null;
+}
