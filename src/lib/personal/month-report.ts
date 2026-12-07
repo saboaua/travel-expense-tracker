@@ -7,6 +7,7 @@ import { CATEGORY_LABEL, KIND_LABEL, type FixedLine } from "@/lib/personal/fixed
 import { convert, type BudgetCurrency } from "@/lib/personal/money";
 import { kindLabel } from "@/lib/personal/utilities";
 import { isFoodName } from "@/lib/receipt-types";
+import { MAIN_CATEGORIES, mainOf, type MainCategory } from "@/lib/personal/main-categories";
 
 /** Every expense of one month, one line each, counted by the same rules as "Where it goes" and the budget. */
 
@@ -46,7 +47,29 @@ export function topicOf(line: { area: string; category: string }): string {
   return area;
 }
 
-export function monthReport(raw: MonthRaw, currency: BudgetCurrency, month: string): { lines: MonthLine[]; byArea: [string, number][]; byTopic: [string, number][]; total: number; uncounted: number } {
+/**
+ * The main category and sub-category a line belongs to: Food (Groceries, Eating out), Shopping (Clothing...), Home (Pool, Tools, a project),
+ * Transport (Fuel), Bills (Utilities, loans, insurance)... The same answer wherever the line was typed, so "where it goes" adds up by what it was for.
+ */
+export function mainLine(line: { area: string; category: string }, rows?: { name: string; main?: string | null }[] | null): { main: MainCategory; sub: string } {
+  const area = line.area, cat = (line.category || "").trim();
+  const known = (n: string) => mainOf(n, rows);
+  if (area === AREA_NAME.groceries) return { main: "Food", sub: "Groceries" };
+  if (area === AREA_NAME.quick) { const sub = cat && cat.toLowerCase() !== "other" ? cat : "Other"; return { main: known(sub), sub }; }
+  if (area === AREA_NAME.fuel) return { main: "Transport", sub: "Fuel" };
+  if (area === AREA_NAME.shopping) { const sub = cat && cat.toLowerCase() !== "other" ? cat : "Shopping"; return { main: known(sub), sub }; }
+  if (area === AREA_NAME.house) return { main: "Home", sub: !cat || cat.toLowerCase() === "house" ? AREA_NAME.house : cat };
+  if (area === AREA_NAME.utilities) return { main: "Bills", sub: "Utilities" };
+  if (area === AREA_NAME.savings) return { main: "Savings & other", sub: "Savings" };
+  if (area === AREA_NAME.gambling) return { main: "Leisure", sub: "Gambling" };
+  if (area === AREA_NAME.loans || area === AREA_NAME.insurances || area === AREA_NAME.cards) return { main: "Bills", sub: area };
+  // one of your own receipt types: Food & dining is Eating out under Food, Health under Health & care...
+  return { main: known(area), sub: isFoodName(area) ? "Eating out" : area };
+}
+
+export type MainTotal = { main: MainCategory; total: number; subs: [string, number][] };
+
+export function monthReport(raw: MonthRaw, currency: BudgetCurrency, month: string): { lines: MonthLine[]; byArea: [string, number][]; byTopic: [string, number][]; byMain: MainTotal[]; total: number; uncounted: number } {
   const lines: MonthLine[] = [];
   let uncounted = 0;
   const add = (area: keyof typeof AREA_NAME, date: string, name: string, category: string, v: number | null) => {
@@ -84,7 +107,13 @@ export function monthReport(raw: MonthRaw, currency: BudgetCurrency, month: stri
   const topics = new Map<string, number>();
   for (const l of kept) { const t = topicOf(l); topics.set(t, (topics.get(t) ?? 0) + l.amount); }
   const byTopic = [...topics.entries()].map(([k, v]) => [k, round2(v)] as [string, number]).sort((a, b) => b[1] - a[1]);
-  return { lines: kept, byArea, byTopic, total: round2(byArea.reduce((t, [, v]) => t + v, 0)), uncounted };
+  const mains = new Map<MainCategory, Map<string, number>>();
+  for (const l of kept) { const m = mainLine(l); const sub = mains.get(m.main) ?? new Map<string, number>(); sub.set(m.sub, (sub.get(m.sub) ?? 0) + l.amount); mains.set(m.main, sub); }
+  const byMain: MainTotal[] = [...mains.entries()].map(([main, sub]) => {
+    const subs = [...sub.entries()].map(([k, v]) => [k, round2(v)] as [string, number]).sort((a, b) => b[1] - a[1]);
+    return { main, total: round2(subs.reduce((t, [, v]) => t + v, 0)), subs };
+  }).sort((a, b) => b.total - a.total || MAIN_CATEGORIES.indexOf(a.main) - MAIN_CATEGORIES.indexOf(b.main));
+  return { lines: kept, byArea, byTopic, byMain, total: round2(byArea.reduce((t, [, v]) => t + v, 0)), uncounted };
 }
 
 const monthEnd = (monthStart: string) => {

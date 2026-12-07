@@ -4399,7 +4399,7 @@ try {
       await page.goto(`${BASE}/personal/reports`);
       await page.getByTestId("where-pie").waitFor();
       // The month opens by category (Groceries, House & repairs...); the area view is one tap away and is what the checks below read
-      await page.getByTestId("where-Groceries").waitFor();
+      await page.getByTestId("where-Food").waitFor();
       await page.getByTestId("where-view-area").click();
       assert((await page.getByTestId("where-groceries").getAttribute("href")) === "/personal/groceries" && (await page.getByTestId("where-house").getAttribute("href")) === "/personal/house", "Where it goes lists each part and opens it");
       const wTotal = await page.getByTestId("where-total").textContent(), wList = await page.getByTestId("where-list").textContent();
@@ -4512,7 +4512,7 @@ try {
       const st = await page.getByTestId("recap-state").textContent();
       assert(/200/.test(st) && /under budget/.test(st), "200 under budget: " + st);
       const ch = await page.getByTestId("recap-change").textContent();
-      assert(/Groceries went up 40%/.test(ch), "groceries 700 against 500 is up 40%: " + ch);
+      assert(/Food went up 40%/.test(ch), "groceries 700 against 500 is up 40% (Food is the main category): " + ch);
       assert((await page.getByTestId("recap-dismiss").boundingBox()).height >= 44, "the close button is a full tap target");
       await page.getByTestId("recap-dismiss").click();
       await page.getByTestId("recap-card").waitFor({ state: "detached" });
@@ -4528,7 +4528,7 @@ try {
       await page.getByTestId("budget-recap-link").click();
       await page.waitForURL((u) => u.pathname === "/personal/recap");
       await page.getByTestId("recap-card").waitFor();
-      assert(/Groceries/.test(await page.getByTestId("recap-areas").textContent()), "the full page lists the areas");
+      assert(/Food/.test(await page.getByTestId("recap-areas").textContent()), "the full page lists the areas");
       assert((await page.getByTestId("recap-where").getAttribute("href")) === "/personal/reports", "Where it went opens the reports");
       assert((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), "no sideways scroll");
 

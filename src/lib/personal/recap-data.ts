@@ -34,7 +34,7 @@ export async function fetchRecap(sb: SupabaseClient, uid: string, month: string)
       const { products } = buildProducts((rows.data ?? []).filter((r) => r.receipt.purchase_date <= until), decisions.data ?? []);
       saving = couldHaveSaved(products, month, currency);
     } catch { /* without prices there is just no saving line */ }
-    return { data: { recap: buildRecap({ month, currency, spent, budget: setting ? setting.amount : null, areas: now.byTopic, lastAreas: last.byTopic, saving }) }, error: null };
+    return { data: { recap: buildRecap({ month, currency, spent, budget: setting ? setting.amount : null, areas: now.byMain.map((m) => [m.main, m.total] as [string, number]), lastAreas: last.byMain.map((m) => [m.main, m.total] as [string, number]), saving }) }, error: null };
   } catch (e) {
     return { data: null, error: e };
   }

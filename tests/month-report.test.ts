@@ -18,3 +18,18 @@ import { topicOf } from "../src/lib/personal/month-report";
   chk(t("Shopping", "Shopping"), "Shopping", "a plain shopping line stays Shopping");
 }
 console.log("ok month-report topics");
+
+// Main and sub category of a line
+import { mainLine } from "../src/lib/personal/month-report";
+{
+  const eq2 = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const ok = eq2(mainLine({ area: "Groceries", category: "Groceries" }), { main: "Food", sub: "Groceries" })
+    && eq2(mainLine({ area: "Quick spend", category: "Street food" }), { main: "Food", sub: "Street food" })
+    && eq2(mainLine({ area: "Shopping", category: "Pool" }), { main: "Home", sub: "Pool" })
+    && eq2(mainLine({ area: "Shopping", category: "Clothing" }), { main: "Shopping", sub: "Clothing" })
+    && eq2(mainLine({ area: "Food & dining", category: "Food & dining" }), { main: "Food", sub: "Eating out" })
+    && eq2(mainLine({ area: "Personal care", category: "Personal care" }), { main: "Health & care", sub: "Personal care" })
+    && eq2(mainLine({ area: "Fuel", category: "Fuel" }), { main: "Transport", sub: "Fuel" })
+    && eq2(mainLine({ area: "Quick spend", category: "Other" }), { main: "Savings & other", sub: "Other" });
+  if (!ok) { console.error("FAIL mainLine"); process.exit(1); }
+}
