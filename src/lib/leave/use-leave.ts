@@ -14,9 +14,13 @@ export type MemberRow = {
   id: string; org_id: string; user_id: string | null; email: string; role: Role; can_approve: boolean; can_export: boolean; approves_own: boolean; on_schedule: boolean;
   approver_id: string | null; start_date: string; days_per_year: number | null; status: "invited" | "joined" | "removed"; invite_expires_at: string; joined_at: string | null; extra_days?: number; extra_from?: number | null;
   first_name?: string | null; last_name?: string | null; company_number?: string | null;
+  /** The custom role this person was given, if any (their built-in role and extras follow it) */
+  role_id?: string | null;
   /** The name on their own profile, when they have joined and set one; it comes before the name HR typed */
   profile_first?: string | null; profile_last?: string | null;
 };
+/** A role the owner or HR made: a name on top of a built-in role, with the extras it carries */
+export type RoleRow = { id: string; name: string; base: Role; can_approve: boolean; can_export: boolean; approves_own: boolean };
 export type HolidayRow = { id: string; holiday_date: string; name: string; region: string | null; source: string };
 export type ClosedRow = { id: string; closed_date: string; part: "full" | "am" | "pm"; name: string };
 export type RequestRow = { id: string; member_id: string; from_date: string; from_part: "full" | "am" | "pm"; to_date: string; to_part: "full" | "am" | "pm"; days: number; status: "pending" | "approved" | "declined" | "cancelled"; note: string | null; decided_by: string | null; decision_note: string | null; entered_by: string | null; created_at: string };
@@ -26,7 +30,7 @@ export const SICK_COLS = "id, member_id, from_date, from_part, to_date, to_part,
 export type NoticeRule = { id: string; event: string; role: "approver" | "hr" | "owner" | null; member_id: string | null };
 
 export const ORG_COLS = "id, owner_id, name, country, timezone, approval_mode, default_days, carry_limit, notify_push, notify_email, hr_sections, logo";
-export const MEMBER_COLS = "id, org_id, user_id, email, role, can_approve, can_export, approves_own, on_schedule, approver_id, start_date, days_per_year, status, invite_expires_at, joined_at, extra_days, extra_from, first_name, last_name, company_number";
+export const MEMBER_COLS = "id, org_id, user_id, email, role, can_approve, can_export, approves_own, on_schedule, approver_id, start_date, days_per_year, status, invite_expires_at, joined_at, extra_days, extra_from, first_name, last_name, company_number, role_id";
 
 let claimed: Promise<unknown> | null = null;
 /** Links the signed-in person to invites sent to their email. Asked once per page load. */
@@ -91,7 +95,7 @@ export function useMyOrgs() {
 }
 
 export type OrgState = {
-  loading: boolean; setup: boolean; missing: boolean; today: string; org: OrgRow | null; me: MemberRow | null; members: MemberRow[]; holidays: HolidayRow[]; closed: ClosedRow[]; rules: NoticeRule[];
+  loading: boolean; setup: boolean; missing: boolean; today: string; org: OrgRow | null; me: MemberRow | null; members: MemberRow[]; holidays: HolidayRow[]; closed: ClosedRow[]; rules: NoticeRule[]; roles: RoleRow[];
   plan: PlanRow | null; features: Record<FeatureKey, boolean>; requests: RequestRow[]; waiting: number; sick: SickRow[]; sickWaiting: number; mine: LedgerLine[]; used: number; limit: number; allowance: Map<string, number>; carried: Map<string, number>; reload: () => Promise<void>;
 };
 const NO_FEATURES: Record<FeatureKey, boolean> = { export: false, ai_scans: false, self_approve: false, audit_full: false };
@@ -100,7 +104,7 @@ const NO_FEATURES: Record<FeatureKey, boolean> = { export: false, ai_scans: fals
 export function useLeaveOrg(orgId: string): OrgState {
   const [today] = useState(() => todayISO());
   const [s, setS] = useState<Omit<OrgState, "reload">>({
-    loading: true, setup: false, missing: false, today, org: null, me: null, members: [], holidays: [], closed: [], rules: [], plan: null, features: NO_FEATURES, requests: [], waiting: 0, sick: [], sickWaiting: 0, mine: [], used: 0, limit: FREE_PLACES, allowance: new Map(), carried: new Map(),
+    loading: true, setup: false, missing: false, today, org: null, me: null, members: [], holidays: [], closed: [], rules: [], roles: [], plan: null, features: NO_FEATURES, requests: [], waiting: 0, sick: [], sickWaiting: 0, mine: [], used: 0, limit: FREE_PLACES, allowance: new Map(), carried: new Map(),
   });
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -112,7 +116,7 @@ export function useLeaveOrg(orgId: string): OrgState {
       const uid = session?.user.id;
       const year = Number(today.slice(0, 4));
       await runJobs(orgId); // adds what is due (closed days, new year, bonus); harmless to repeat
-      const [org, members, holidays, closed, rules, plan, over, free, ledger, reqs, wait, sickRows, sickWait, names] = await Promise.all([
+      const [org, members, holidays, closed, rules, plan, over, free, ledger, reqs, wait, sickRows, sickWait, roleRows, names] = await Promise.all([
         supabase.from("leave_orgs").select(ORG_COLS).eq("id", orgId).maybeSingle(),
         supabase.from("leave_members").select(MEMBER_COLS).eq("org_id", orgId).neq("status", "removed").order("created_at", { ascending: true }).limit(500),
         supabase.from("leave_holidays").select("id, holiday_date, name, region, source").eq("org_id", orgId).gte("holiday_date", `${year}-01-01`).order("holiday_date", { ascending: true }).limit(800),
@@ -126,6 +130,7 @@ export function useLeaveOrg(orgId: string): OrgState {
         supabase.rpc("leave_waiting", { p_org: orgId }),
         supabase.from("leave_sick").select(SICK_COLS).eq("org_id", orgId).order("from_date", { ascending: false }).limit(600),
         supabase.rpc("leave_sick_waiting", { p_org: orgId }),
+        supabase.from("leave_roles").select("id, name, base, can_approve, can_export, approves_own").eq("org_id", orgId).order("name", { ascending: true }).limit(100),
         supabase.rpc("leave_member_names", { p_org: orgId }), // an error here (SQL not run yet) just means no profile names
       ]);
       if (!alive.current) return;
@@ -142,7 +147,7 @@ export function useLeaveOrg(orgId: string): OrgState {
       const mine = me ? lines.filter((l) => l.member_id === me.id).map((l) => ({ kind: l.kind, days: Number(l.days) })) : [];
       setS({
         loading: false, setup: false, missing: !o || !me, today, org: o, me, members: list,
-        holidays: ((holidays.data ?? []) as unknown as HolidayRow[]), closed: ((closed.data ?? []) as unknown as ClosedRow[]), rules: ((rules.data ?? []) as unknown as NoticeRule[]),
+        holidays: ((holidays.data ?? []) as unknown as HolidayRow[]), closed: ((closed.data ?? []) as unknown as ClosedRow[]), rules: ((rules.data ?? []) as unknown as NoticeRule[]), roles: ((roleRows.data ?? []) as unknown as RoleRow[]),
         plan: pl, requests: ((reqs.data ?? []) as unknown as RequestRow[]).map((r) => ({ ...r, days: Number(r.days) })), waiting: Number(wait.data ?? 0), sick: ((sickRows.data ?? []) as unknown as SickRow[]).map((r) => ({ ...r, days: Number(r.days) })), sickWaiting: Number(sickWait.data ?? 0), mine, features: resolveFeatures(pl, (over.data ?? []) as unknown as { feature: FeatureKey; enabled: boolean }[], today),
         used: placesUsed(list, new Date()), limit: placesLimit(pl, freePlaces, today), allowance, carried,
       });

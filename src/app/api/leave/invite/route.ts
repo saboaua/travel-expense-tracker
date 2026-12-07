@@ -12,7 +12,7 @@ import { todayISO } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-type Body = { orgId?: unknown; email?: unknown; role?: unknown; canApprove?: unknown; canExport?: unknown; approvesOwn?: unknown; onSchedule?: unknown; approverId?: unknown; start?: unknown; days?: unknown; carried?: unknown; firstName?: unknown; lastName?: unknown; companyNumber?: unknown };
+type Body = { orgId?: unknown; email?: unknown; role?: unknown; roleId?: unknown; canApprove?: unknown; canExport?: unknown; approvesOwn?: unknown; onSchedule?: unknown; approverId?: unknown; start?: unknown; days?: unknown; carried?: unknown; firstName?: unknown; lastName?: unknown; companyNumber?: unknown };
 const num = (v: unknown, max: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v * 2) / 2 : null);
 
 async function mail(to: string, org: string, by: string | null, origin: string) {
@@ -55,6 +55,12 @@ export async function POST(request: Request) {
       p_on_schedule: b.onSchedule !== false, p_approver: isUuid(b.approverId) ? b.approverId : null, p_start: start, p_allowance: allowance, p_carried: carried, p_days_per_year: days,
     });
     if (r.error) return dbError(r.error.message);
+    // A custom role is given right after: it sets the built-in role and extras from the role itself
+    let roleError: string | undefined;
+    if (isUuid(b.roleId) && typeof r.data === "string") {
+      const g = await supabase.rpc("leave_set_member_role", { p_member: r.data, p_role: b.roleId });
+      if (g.error) roleError = `The person was added, but the role was not given: ${leaveMessage(leaveCode(g.error.message))}`;
+    }
     // Name and company number go on right after the person is added; the person is added either way
     let personError: string | undefined;
     const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 80) : "");
@@ -65,7 +71,7 @@ export async function POST(request: Request) {
     }
     const { data: o } = await supabase.from("leave_orgs").select("name").eq("id", b.orgId).maybeSingle();
     const sent = await mail(b.email.trim().toLowerCase(), (o as { name?: string } | null)?.name ?? "your business", by, origin);
-    return NextResponse.json({ ok: true, id: r.data, emailed: sent.ok, personError }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ ok: true, id: r.data, emailed: sent.ok, personError: personError ?? roleError }, { headers: { "Cache-Control": "no-store" } });
   });
 }
 export const GET = () => NextResponse.json({ error: "bad_action" }, { status: 405 });
