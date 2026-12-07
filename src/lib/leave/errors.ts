@@ -6,6 +6,7 @@ const MESSAGES: Record<string, string> = {
   bad_email: "Enter a valid email address.",
   bad_role: "Pick a role from the list.",
   bad_role_name: "Give the role a name of up to 40 characters.",
+  builtin_role: "The built-in roles can be renamed but not deleted.",
   role_exists: "You already have a role with that name.",
   bad_approver: "Pick an approver from the people in this business.",
   bad_name: "Enter a name for the business (up to 80 characters).",

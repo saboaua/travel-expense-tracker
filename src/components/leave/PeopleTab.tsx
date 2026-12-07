@@ -15,7 +15,7 @@ import { inviteState } from "@/lib/leave/plan";
 import { canSection } from "@/lib/leave/sections";
 import { personDetail, personName } from "@/lib/leave/person";
 import { EditIdentity, NameInputs } from "@/components/leave/PersonFields";
-import { RolesPanel, roleChoices, roleExtras } from "@/components/leave/RolesPanel";
+import { RolesPanel, roleChoices, roleExtras, roleOf } from "@/components/leave/RolesPanel";
 import type { MemberRow, OrgState } from "@/lib/leave/use-leave";
 
 const nameOf = personName;
@@ -29,7 +29,7 @@ export function PeopleTab({ s }: { s: OrgState }) {
   const [first, setFirst] = useState("");
   const [last, setLast] = useState("");
   const [number, setNumber] = useState("");
-  const [role, setRole] = useState("employee");
+  const [role, setRole] = useState("");
   const [days, setDays] = useState(String(org?.default_days ?? 20));
   const [approver, setApprover] = useState("");
   const [onSchedule, setOnSchedule] = useState(true);
@@ -49,10 +49,11 @@ export function PeopleTab({ s }: { s: OrgState }) {
     e.preventDefault();
     const d = toNum(days);
     if (Number.isNaN(d)) return setError("Days a year must be a number from 0 to 100.");
-    const custom = choices.find((c) => c.value === role)?.custom ?? null;
+    const pick = choices.find((c) => c.value === role) ?? choices.find((c) => c.value === "employee" || c.custom?.base === "employee") ?? choices[0];
+    const custom = pick?.custom ?? null;
     setBusy(true); setError(null); setNote(null);
     try {
-      const r = await fetch("/api/leave/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId: org!.id, email, role: custom ? custom.base : role, roleId: custom?.id, canApprove: custom?.can_approve, canExport: custom?.can_export, approvesOwn: custom?.approves_own, onSchedule, approverId: approver || null, days: d, start: s.today, firstName: first, lastName: last, companyNumber: number }) });
+      const r = await fetch("/api/leave/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId: org!.id, email, role: custom ? custom.base : pick?.value ?? role, roleId: custom?.id, canApprove: custom?.can_approve, canExport: custom?.can_export, approvesOwn: custom?.approves_own, onSchedule, approverId: approver || null, days: d, start: s.today, firstName: first, lastName: last, companyNumber: number }) });
       const j = (await r.json().catch(() => ({}))) as { error?: string; emailed?: boolean; personError?: string };
       if (!r.ok) setError(j.error ?? "Could not add that person.");
       else {
@@ -94,7 +95,7 @@ export function PeopleTab({ s }: { s: OrgState }) {
           <NameInputs id="lp-name" first={first} last={last} number={number} onFirst={setFirst} onLast={setLast} onNumber={setNumber} />
           <Field id="lp-email" label="Email"><Input id="lp-email" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" className="h-12" data-testid="lp-email" /></Field>
           <div className="grid grid-cols-2 gap-2">
-            <Field id="lp-role" label="Role"><Select id="lp-role" value={role} onChange={(e) => setRole(e.target.value)} className="h-12" data-testid="lp-role">{choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
+            <Field id="lp-role" label="Role"><Select id="lp-role" value={role || (choices.find((c) => c.custom?.base === "employee" && c.custom.builtin)?.value ?? "employee")} onChange={(e) => setRole(e.target.value)} className="h-12" data-testid="lp-role">{choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
             <Field id="lp-days" label="Days a year"><Input id="lp-days" inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} className="h-12" data-testid="lp-days" /></Field>
           </div>
           <Field id="lp-approver" label="Who approves their requests"><Select id="lp-approver" value={approver} onChange={(e) => setApprover(e.target.value)} className="h-12" data-testid="lp-approver"><option value="">Nobody yet</option>{approvers.map((a) => <option key={a.id} value={a.id}>{nameOf(a)}</option>)}</Select></Field>
@@ -112,7 +113,7 @@ export function PeopleTab({ s }: { s: OrgState }) {
             <li key={m.id} className="rounded-2xl border bg-card p-3" data-testid="lp-row">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{nameOf(m)}{same && <span className="font-normal text-muted-foreground"> (you)</span>}</span>{personDetail(m) && <span className="block truncate text-xs text-muted-foreground" data-testid="lp-detail">{personDetail(m)}</span>}</span>
-                <RoleBadge role={m.role} label={s.roles.find((r) => r.id === m.role_id)?.name} />
+                <RoleBadge role={m.role} label={roleOf(s.roles, m)?.name} />
                 {st.state === "joined" ? <Chip tone="good">Joined</Chip> : st.state === "invited" ? <Chip tone="warn">Invited, {st.daysLeft} day{st.daysLeft === 1 ? "" : "s"} left</Chip> : <Chip tone="warn">Invite expired</Chip>}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -138,7 +139,7 @@ export function PeopleTab({ s }: { s: OrgState }) {
 
 function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: MemberRow; same: boolean; year: number; onDone: (msg: string) => Promise<void>; onError: (m: string | null) => void }) {
   const mine = s.me!;
-  const [role, setRole] = useState<string>(m.role_id && s.roles.some((r) => r.id === m.role_id) ? `r:${m.role_id}` : m.role);
+  const [role, setRole] = useState<string>(roleOf(s.roles, m) ? `r:${roleOf(s.roles, m)!.id}` : m.role);
   const [canApprove, setCanApprove] = useState(m.can_approve);
   const [canExport, setCanExport] = useState(m.can_export);
   const [approvesOwn, setApprovesOwn] = useState(m.approves_own);
@@ -150,6 +151,7 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
   const balanceOk = canEditBalanceOf(mine, same) && canSection(mine.role, s.org?.hr_sections, "staff");
   const choices = roleChoices(s.roles, mine.role);
   const custom = choices.find((c) => c.value === role)?.custom ?? null;
+  const fixed = custom && !custom.builtin ? custom : null; // a role you made sets the extras; a built-in one leaves them per person
   const approvers = s.members.filter((a) => a.id !== m.id && (a.role === "owner" || a.role === "approver" || a.can_approve || a.role === "hr"));
 
   async function save() {
@@ -157,7 +159,7 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
     if ((d != null && Number.isNaN(d)) || c == null || Number.isNaN(c)) return onError("Days must be numbers from 0 to 100.");
     setBusy(true); onError(null);
     const r = await createClient().rpc("leave_update_member", {
-      p_member: m.id, p_role: m.role === "owner" ? null : custom ? custom.base : role, p_can_approve: custom ? custom.can_approve : canApprove, p_can_export: custom ? custom.can_export : canExport, p_approves_own: custom ? custom.approves_own : approvesOwn, p_on_schedule: onSchedule,
+      p_member: m.id, p_role: m.role === "owner" ? null : custom ? custom.base : role, p_can_approve: fixed ? fixed.can_approve : canApprove, p_can_export: fixed ? fixed.can_export : canExport, p_approves_own: fixed ? fixed.approves_own : approvesOwn, p_on_schedule: onSchedule,
       p_approver: approver || null, p_clear_approver: approver === "",
       p_year: balanceOk && (d != null || c !== (s.carried.get(m.id) ?? 0)) ? year : null,
       p_allowance: balanceOk && d != null ? proRate(d, m.start_date, year) : null,
@@ -165,7 +167,7 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
     });
     if (r.error) { setBusy(false); return onError(leaveMessage(leaveCode(r.error.message))); }
     // the name of the role follows the person (or goes, when they are back on a built-in role)
-    if (m.role !== "owner" && (custom?.id ?? null) !== (m.role_id ?? null)) {
+    if (m.role !== "owner" && (custom?.id ?? null) !== (roleOf(s.roles, m)?.id === m.role_id ? m.role_id ?? null : null)) {
       const x = await createClient().rpc("leave_set_member_role", { p_member: m.id, p_role: custom?.id ?? null });
       if (x.error) { setBusy(false); return onError(leaveMessage(leaveCode(x.error.message))); }
     }
@@ -177,12 +179,12 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
     <div className="mt-3 space-y-3 border-t pt-3" data-testid="lp-editor">
       <EditIdentity m={m} may={canSection(mine.role, s.org?.hr_sections, "people") || canSection(mine.role, s.org?.hr_sections, "staff")} onSaved={onDone} onError={onError} />
       <div className="border-t" />
-      {m.role !== "owner" && <Field id={`e-role-${m.id}`} label="Role"><Select id={`e-role-${m.id}`} value={role} onChange={(e) => setRole(e.target.value)} className="h-12">{(choices.some((c) => c.value === role) ? choices : [{ value: role, label: ROLE_LABEL[m.role], custom: null }, ...choices]).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>}
+      {m.role !== "owner" && <Field id={`e-role-${m.id}`} label="Role"><Select id={`e-role-${m.id}`} value={role} onChange={(e) => { setRole(e.target.value); const d = choices.find((c) => c.value === e.target.value)?.custom; if (d?.builtin) { setCanApprove(d.can_approve); setCanExport(d.can_export); setApprovesOwn(d.approves_own); } }} className="h-12">{(choices.some((c) => c.value === role) ? choices : [{ value: role, label: ROLE_LABEL[m.role], custom: null }, ...choices]).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>}
       <div className="space-y-1 text-sm">
-        {custom && <p className="text-xs text-muted-foreground">These come from the role{roleExtras(custom) ? ` (${roleExtras(custom)})` : ""}. Change them in Roles.</p>}
-        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={custom ? custom.can_approve : canApprove} disabled={!!custom} onChange={(e) => setCanApprove(e.target.checked)} className="h-5 w-5" /> Can approve</label>
-        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={custom ? custom.can_export : canExport} disabled={!!custom} onChange={(e) => setCanExport(e.target.checked)} className="h-5 w-5" /> Can export</label>
-        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={custom ? custom.approves_own : approvesOwn} disabled={!!custom} onChange={(e) => setApprovesOwn(e.target.checked)} className="h-5 w-5" /> Approves own requests</label>
+        {fixed && <p className="text-xs text-muted-foreground">These come from the role{roleExtras(fixed) ? ` (${roleExtras(fixed)})` : ""}. Change them in Roles.</p>}
+        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={fixed ? fixed.can_approve : canApprove} disabled={!!fixed} onChange={(e) => setCanApprove(e.target.checked)} className="h-5 w-5" /> Can approve</label>
+        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={fixed ? fixed.can_export : canExport} disabled={!!fixed} onChange={(e) => setCanExport(e.target.checked)} className="h-5 w-5" /> Can export</label>
+        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={fixed ? fixed.approves_own : approvesOwn} disabled={!!fixed} onChange={(e) => setApprovesOwn(e.target.checked)} className="h-5 w-5" /> Approves own requests</label>
         {approvesOwn && s.org && s.org.approval_mode !== "mixed" && s.org.approval_mode !== "self" && (
           <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-50" data-testid="approves-own-hint">
             This only works when requests are set to <b>Mixed</b>. They are set to &ldquo;Approvers answer every request&rdquo; now, so {same ? "your" : "this person’s"} requests still wait for another approver. Change it in Settings, under how requests are approved (a plan feature).

@@ -20,7 +20,7 @@ export type MemberRow = {
   profile_first?: string | null; profile_last?: string | null;
 };
 /** A role the owner or HR made: a name on top of a built-in role, with the extras it carries */
-export type RoleRow = { id: string; name: string; base: Role; can_approve: boolean; can_export: boolean; approves_own: boolean };
+export type RoleRow = { id: string; name: string; base: Role; can_approve: boolean; can_export: boolean; approves_own: boolean; /** One of the four roles every business starts with: its permissions are fixed, its name and starting extras can change */ builtin?: boolean };
 export type HolidayRow = { id: string; holiday_date: string; name: string; region: string | null; source: string };
 export type ClosedRow = { id: string; closed_date: string; part: "full" | "am" | "pm"; name: string };
 export type RequestRow = { id: string; member_id: string; from_date: string; from_part: "full" | "am" | "pm"; to_date: string; to_part: "full" | "am" | "pm"; days: number; status: "pending" | "approved" | "declined" | "cancelled"; note: string | null; decided_by: string | null; decision_note: string | null; entered_by: string | null; created_at: string };
@@ -130,7 +130,7 @@ export function useLeaveOrg(orgId: string): OrgState {
         supabase.rpc("leave_waiting", { p_org: orgId }),
         supabase.from("leave_sick").select(SICK_COLS).eq("org_id", orgId).order("from_date", { ascending: false }).limit(600),
         supabase.rpc("leave_sick_waiting", { p_org: orgId }),
-        supabase.from("leave_roles").select("id, name, base, can_approve, can_export, approves_own").eq("org_id", orgId).order("name", { ascending: true }).limit(100),
+        supabase.from("leave_roles").select("id, name, base, can_approve, can_export, approves_own, builtin").eq("org_id", orgId).order("name", { ascending: true }).limit(100),
         supabase.rpc("leave_member_names", { p_org: orgId }), // an error here (SQL not run yet) just means no profile names
       ]);
       if (!alive.current) return;
