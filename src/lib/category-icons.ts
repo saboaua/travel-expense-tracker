@@ -84,7 +84,7 @@ export function iconFor(key: string | null | undefined, fallback: LucideIcon = T
   return (key && ICONS[key]) || fallback;
 }
 
-export type CategoryOption = { name: string; icon: string | null };
+export type CategoryOption = { name: string; icon: string | null; /** main category (Food, Home...), when the table has the column */ main?: string | null };
 
 export const FALLBACK_EXPENSE_CATEGORIES: CategoryOption[] = [
   { name: "Meals", icon: "utensils" },

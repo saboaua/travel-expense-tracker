@@ -11,3 +11,10 @@ eq(subsOf("Home", ["Pool", "Clothing", "Tools"]), ["Pool", "Tools"], "subs of ho
 eq(MAIN_CATEGORIES.length, 8, "eight mains");
 if (fails) process.exit(1);
 console.log("main-categories ok");
+import { pickerGroups } from "../src/lib/personal/main-categories";
+{
+  const g = pickerGroups([{ name: "Coffee & snacks" }, { name: "Food" }, { name: "Personal care" }, { name: "House" }, { name: "Other" }]);
+  const food = g.find((x) => x.main === "Food");
+  const ok = JSON.stringify(food?.subs) === JSON.stringify(["Coffee & snacks", "Food"]) && g.find((x) => x.main === "Home")?.subs[0] === "House" && g.find((x) => x.main === "Transport")?.subs.includes("Fuel") && pickerGroups([], "Boat").some((x) => x.subs.includes("Boat"));
+  if (!ok) { console.error("FAIL picker groups", JSON.stringify(g)); process.exit(1); }
+}

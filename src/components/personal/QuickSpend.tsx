@@ -15,6 +15,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { resolveType } from "@/lib/personal/project-types";
 import { PERSONAL_SPEND_COLS, PERSONAL_SPEND_COLS_BASE, PERSONAL_SPEND_COLS_MID, withColumnFallback, withColumnFallback3 } from "@/lib/columns";
 import { useHouseAreas, useQuickCategories } from "@/lib/use-categories";
+import { mainOf, pickerGroups } from "@/lib/personal/main-categories";
 import { ReceiptCapture } from "@/components/personal/ReceiptCapture";
 import { toUsd } from "@/lib/currencies";
 import { useCurrencies } from "@/lib/use-currencies";
@@ -124,6 +125,11 @@ export function QuickSpend() {
 
   // the chosen category must be one on the page: when the list changes (or loads), a missing one falls back to the first
   useEffect(() => { if (!editing && !categories.includes(category)) setCategory(categories[0]); }, [categories, category, editing]);
+  // Main -> sub: the main buttons first, then the choices under the one picked
+  const groups2 = useMemo(() => pickerGroups(categories.map((n) => ({ name: n, main: adminCategories.find((a) => a.name === n)?.main ?? null })), category), [categories, adminCategories, category]);
+  const mainPicked = mainOf(category, adminCategories);
+  const pick = (label: string, on: boolean, onClick: () => void, testId?: string) => <button key={label} type="button" aria-pressed={on} onClick={onClick} className={chip(on)} data-testid={testId}>{label}</button>;
+  const subsPicked = groups2.find((g) => g.main === mainPicked)?.subs ?? [];
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -250,8 +256,13 @@ export function QuickSpend() {
         <div>
           <span className={label} id="qs-cat">Category</span>
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="qs-cat">
-            {categories.map((c) => <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c)}>{c}</button>)}
+            {groups2.map((g) => pick(g.main, mainPicked === g.main, () => { if (mainPicked !== g.main) setCategory(g.subs[0]); }, "qs-main"))}
           </div>
+          {subsPicked.length > 0 && !(subsPicked.length === 1 && subsPicked[0] === mainPicked) && (
+            <div className="mt-2 flex flex-wrap gap-2 border-l-2 border-primary/30 pl-3" role="group" aria-label={`${mainPicked} categories`} data-testid="qs-subs">
+              {subsPicked.map((c) => pick(c, category === c, () => setCategory(c)))}
+            </div>
+          )}
         </div>
 
         {isHouse && (

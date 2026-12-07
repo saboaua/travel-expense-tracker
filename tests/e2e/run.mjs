@@ -4178,6 +4178,7 @@ try {
       await page.locator("#qs-amount").fill("86");
       await page.locator("#qs-what").fill("Sliding door mechanism");
       assert((await page.getByTestId("house-extras").count()) === 0, "the house fields are hidden until the category is House");
+      await page.getByTestId("qs-main").filter({ hasText: "Home" }).click(); // Main -> sub: House is under Home
       await page.getByRole("button", { name: "House", exact: true }).click();
       await page.getByTestId("house-extras").waitFor();
       await page.locator("#qs-project").selectOption(HP);
@@ -4196,6 +4197,7 @@ try {
       await page.goto(`${BASE}/personal/spend`);
       await page.locator("#qs-amount").fill("38");
       await page.locator("#qs-what").fill("Tile grout");
+      await page.getByTestId("qs-main").filter({ hasText: "Home" }).click(); // Main -> sub: House is under Home
       await page.getByRole("button", { name: "House", exact: true }).click();
       await page.locator("#qs-project optgroup[label='Areas of the house'] option").first().waitFor({ state: "attached" });
       await page.locator("#qs-project optgroup[label='Your projects'] option").first().waitFor({ state: "attached" });
@@ -6867,6 +6869,7 @@ try {
       await signIn(page, "pat@example.com", "Correct-Horse-1");
       await page.waitForURL((u) => u.pathname === "/");
       await page.goto(`${BASE}/personal/spend`);
+      await page.getByTestId("qs-main").filter({ hasText: "Health & care" }).click();
       await page.getByRole("button", { name: "Pharmacy", exact: true }).waitFor();
       await page.locator("#qs-amount").fill("12");
       await page.getByRole("button", { name: "Pharmacy", exact: true }).click();
@@ -6880,12 +6883,12 @@ try {
       await page.reload();
       await page.getByRole("button", { name: "Street food", exact: true }).waitFor({ state: "detached" }); // the list from the back end replaces the built-in one
       assert((await page.getByRole("button", { name: "Transport", exact: true }).count()) === 1, "an enabled category stays");
-      assert((await page.getByRole("button", { name: "House", exact: true }).count()) === 1, "House stays even when switched off");
+      assert((await page.getByTestId("qs-main").filter({ hasText: "Home" }).count()) === 1, "House stays even when switched off (under Home)");
       // the old Pharmacy spend still groups, and opening it keeps its category on the page
       await page.getByTestId("spend-group").filter({ hasText: "Pharmacy" }).waitFor();
       await page.getByTestId("spend-group").filter({ hasText: "Pharmacy" }).getByRole("button").first().click();
       await page.getByRole("button", { name: "Change Pharmacy" }).click();
-      assert((await page.getByRole("button", { name: "Pharmacy", exact: true }).getAttribute("aria-pressed")) === "true", "a removed category stays on a spend being changed");
+      assert((await page.getByTestId("qs-main").filter({ hasText: "Health & care" }).getAttribute("aria-pressed")) === "true" && (await page.getByRole("button", { name: "Pharmacy", exact: true }).getAttribute("aria-pressed")) === "true", "a removed category stays on a spend being changed");
     } finally {
       await ctx.close();
       fake.table("quick_spend_categories").splice(0);

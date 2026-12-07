@@ -9,21 +9,19 @@ import {
   type CategoryOption,
 } from "@/lib/category-icons";
 
-function useCategoryTable(table: "categories" | "travel_categories" | "grocery_categories" | "house_areas" | "quick_spend_categories", fallback: CategoryOption[]) {
+function useCategoryTable(table: "categories" | "travel_categories" | "grocery_categories" | "house_areas" | "quick_spend_categories", fallback: CategoryOption[], withMain = false) {
   const [items, setItems] = useState<CategoryOption[]>(fallback);
 
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .from(table)
-      .select("name, icon")
-      .eq("enabled", true)
-      .order("sort_order")
-      .then(({ data, error }) => {
-        // If the table/column is missing (migration not run yet) keep the fallback list.
-        if (!error && data && data.length > 0) setItems(data as CategoryOption[]);
-      });
-  }, [table]);
+    const load = (cols: string) => supabase.from(table).select(cols).eq("enabled", true).order("sort_order");
+    load(withMain ? "name, icon, main" : "name, icon").then(async (r) => {
+      // the main column comes from a later migration: without it, read the plain list
+      const res = r.error && withMain ? await load("name, icon") : r;
+      // If the table/column is missing (migration not run yet) keep the fallback list.
+      if (!res.error && res.data && res.data.length > 0) setItems(res.data as unknown as CategoryOption[]);
+    });
+  }, [table, withMain]);
 
   return items;
 }
@@ -51,5 +49,5 @@ export function useGroceryCategories() {
 
 /** The Quick spend category buttons managed in Admin > Categories > Quick spend (empty until the migration is run) */
 export function useQuickCategories() {
-  return useCategoryTable("quick_spend_categories", []);
+  return useCategoryTable("quick_spend_categories", [], true);
 }
