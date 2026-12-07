@@ -5,6 +5,7 @@ import { monthSavings, readEvent, readPlan } from "@/lib/personal/savings";
 import { FIXED_COST_COLS, FIXED_COST_COLS_SHARE, FIXED_ENTRY_COLS } from "@/lib/columns";
 import { monthLines, readCost, readEntry, shareLines, type FixedCost } from "@/lib/personal/fixed-costs";
 import { fetchShoppingList } from "@/lib/personal/item-rules";
+import { spendBelongsToType } from "@/lib/personal/type-quick";
 import { readBudget, type BudgetSetting, type MonthInputs } from "@/lib/personal/budget";
 import { CALENDAR, periodFor, readPeriodRule, type Period, type PeriodRule } from "@/lib/personal/budget-period";
 
@@ -70,6 +71,9 @@ export async function fetchMonthInputs(supabase: SupabaseClient, monthStart: str
     .map((r) => ({ amount: r.line_total, rc: Array.isArray(r.grocery_receipts) ? r.grocery_receipts[0] : r.grocery_receipts }))
     .filter((r) => r.rc && !r.rc.prices_only && r.rc.area !== "other")
     .map((r) => ({ amount: r.amount, currency: r.rc.currency }));
+  // quick spends tagged with the name of one of your receipt types (Food, Personal care) belong to that type
+  const ty = await mine(supabase.from("receipt_types").select("id, name").limit(100));
+  const myTypes = ty.error ? [] : ((ty.data ?? []) as unknown as { id: string; name: string }[]);
   const homeIds = new Set(((pr.data ?? []) as { id: string }[]).map((p) => p.id));
   let projects: MonthInputs["projects"] = [];
   if (homeIds.size) {
@@ -104,7 +108,7 @@ export async function fetchMonthInputs(supabase: SupabaseClient, monthStart: str
     groceries: [...(g.error ? [] : (g.data ?? [])), ...splitRows],
     utilities: u.error ? [] : ((u.data ?? []) as MonthInputs["utilities"]),
     utilitiesDue: ud.error ? [] : ((ud.data ?? []) as MonthInputs["utilities"]),
-    spends: s.error ? [] : ((s.data ?? []) as unknown as MonthInputs["spends"]),
+    spends: s.error ? [] : ((s.data ?? []) as unknown as MonthInputs["spends"]).map((x) => { const t = myTypes.find((y) => spendBelongsToType(x.category, y.name)); return t ? { ...x, type_id: t.id } : x; }),
     fuel: fu.error ? [] : ((fu.data ?? []) as unknown as NonNullable<MonthInputs["fuel"]>),
     projects,
   };

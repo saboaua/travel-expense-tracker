@@ -1,0 +1,13 @@
+import { mainOf, subsOf, MAIN_CATEGORIES } from "../src/lib/personal/main-categories";
+let fails = 0;
+const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fails++; console.error("FAIL", m, a, b); } };
+eq(mainOf("Pool"), "Home", "pool is home");
+eq(mainOf("street food"), "Food", "street food is food");
+eq(mainOf("Produce"), "Food", "produce is food");
+eq(mainOf("Mystery"), "Savings & other", "unknown falls back");
+eq(mainOf("Pool", [{ name: "Pool", main: "Leisure" }]), "Leisure", "admin choice wins");
+eq(mainOf("Pool", [{ name: "Pool", main: "nonsense" }]), "Home", "bad admin value ignored");
+eq(subsOf("Home", ["Pool", "Clothing", "Tools"]), ["Pool", "Tools"], "subs of home");
+eq(MAIN_CATEGORIES.length, 8, "eight mains");
+if (fails) process.exit(1);
+console.log("main-categories ok");

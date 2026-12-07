@@ -33,6 +33,7 @@ import { useReceiptTypes } from "@/lib/use-receipt-types";
 import { TypeIcon } from "@/components/receipt-types/TypeIcon";
 import { TypeActions } from "@/components/receipt-types/TypeActions";
 import { PaidTag, StoreTile } from "@/components/personal/PaidIcon";
+import { typeQuickSpends, type TypeSpend } from "@/lib/personal/type-quick";
 import type { Filter, PaidWith } from "@/lib/paid-with";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { ALL_CURRENCIES, convertToLocal, type Converted } from "@/lib/personal/all-currencies";
@@ -84,6 +85,15 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
       setRemoveError(err instanceof Error ? err.message : "Could not delete.");
     }
   };
+  // Quick spends tagged with this type's name (a food truck on the Food page) belong here too
+  const [spends, setSpends] = useState<TypeSpend[]>([]);
+  useEffect(() => {
+    if (!typed || !userId) return;
+    let live = true;
+    createClient().from("personal_spends").select("id, merchant, amount, currency, amount_usd, category, expense_date").order("expense_date", { ascending: false }).limit(1000)
+      .then(({ data: rows, error: e }) => { if (live && !e && rows) setSpends(rows as TypeSpend[]); });
+    return () => { live = false; };
+  }, [typed, userId]);
   const [picked, setPicked] = useState<string | null>(null);
   const [month, setMonth] = useState(monthOf(today));
   const [monthSet, setMonthSet] = useState(false);
@@ -144,10 +154,12 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
   const prevMonth = totals.find((t) => t.month === shift(month, -1));
   const change = thisMonth && prevMonth ? percentChange(thisMonth.total, prevMonth.total) : null;
 
+  const quick = useMemo(() => (typed && rtype ? typeQuickSpends(spends, rtype.name, month, calc === "USD" ? "USD" : "AWG") : { rows: [], total: 0, skipped: 0 }), [typed, rtype, spends, month, calc]);
+  const anyQuick = typed && !!rtype && spends.some((x) => typeQuickSpends([x], rtype.name, x.expense_date.slice(0, 7), "AWG").rows.length > 0);
   const cats = useMemo(() => categoryTotals(receipts, items, month, calc), [receipts, items, month, calc]);
   const itemised = cats.reduce((s, c) => s + c.total, 0);
   const unitemised = thisMonth ? Math.round((thisMonth.total - itemised) * 100) / 100 : 0;
-  const catRows = [...cats.map((c) => ({ label: c.category, value: c.total })), ...(itemsReady && unitemised > 0.01 ? [{ label: "Tax / not itemised", value: unitemised }] : [])];
+  const catRows = [...cats.map((c) => ({ label: c.category, value: c.total })), ...(quick.total > 0 ? [{ label: "Quick spend (no receipt)", value: quick.total }] : []), ...(itemsReady && unitemised > 0.01 ? [{ label: "Tax / not itemised", value: unitemised }] : [])];
   const top = useMemo(() => topItems(receipts, items, month, calc), [receipts, items, month, calc]);
   const monthReceipts = scope.filter((r) => (everything || r.currency === cur) && monthOf(r.purchase_date) === month);
   /** What a receipt was paid in: its own currency, even when the page adds everything up in the local one */
@@ -201,14 +213,14 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
       <OfflineNotice savedAt={savedAt} writable />
       {error && <Alert>{error}</Alert>}
 
-      {!loading && !error && allReceipts.length === 0 && (
+      {!loading && !error && allReceipts.length === 0 && !anyQuick && (
         <EmptyState icon={shopping ? ShoppingBag : ShoppingCart} tone={shopping ? "shopping" : "groceries"} title={typed ? "No receipts of this type yet" : shopping ? "No shopping receipts yet" : "No grocery receipts yet"}
           action={<Link href={`${base}/new`}><Button className="h-11 px-5"><Plus className="mr-2 h-4 w-4" /> {typed ? "Scan your first receipt" : shopping ? "Scan your first shopping receipt" : "Scan your first receipt"}</Button></Link>}>
           Scan a receipt and it shows up here.
         </EmptyState>
       )}
 
-      {allReceipts.length > 0 && (
+      {(allReceipts.length > 0 || anyQuick) && (
         <div className="space-y-6 lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
           <div className="min-w-0 space-y-6">
           <div className="flex items-center justify-between gap-3">
@@ -228,7 +240,8 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
           <Card data-testid="month-summary">
             <CardContent className="p-5">
               <p className="text-sm text-muted-foreground">Spent this month</p>
-              <p className="mt-1 text-3xl font-bold md:text-4xl"><Money amount={thisMonth?.total || 0} currency={calc} /></p>
+              <p className="mt-1 text-3xl font-bold md:text-4xl"><Money amount={Math.round(((thisMonth?.total || 0) + quick.total) * 100) / 100} currency={calc} /></p>
+              {quick.rows.length > 0 && <p className="mt-1 text-xs text-muted-foreground" data-testid="quick-note">Includes <Money amount={quick.total} currency={calc} /> from {quick.rows.length} quick spend{quick.rows.length !== 1 ? "s" : ""} with no receipt.</p>}
               {everything && <p className="mt-1 text-xs text-muted-foreground" data-testid="all-note">Every receipt this month, converted to {BASE_CURRENCY}{local.skipped > 0 ? `. ${local.skipped} receipt${local.skipped !== 1 ? "s" : ""} in a currency with no rate ${local.skipped !== 1 ? "are" : "is"} left out` : ""}.</p>}
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                 <span className="rounded-full bg-muted px-2.5 py-1 font-semibold text-muted-foreground">{thisMonth?.count || 0} receipt{(thisMonth?.count || 0) !== 1 ? "s" : ""}</span>
@@ -265,6 +278,19 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
               ))}
             </CardContent>
           </Card>
+          {quick.rows.length > 0 && (
+            <Card data-testid="type-quick">
+              <CardHeader><CardTitle className="text-base">Quick spends in {monthLabel(month)}</CardTitle></CardHeader>
+              <CardContent className="space-y-2">
+                {quick.rows.map((x) => (
+                  <Link key={x.id} href="/personal/spend" className="flex items-center gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50">
+                    <div className="min-w-0 flex-1"><p className="font-medium">{x.merchant || x.category}</p><p className="text-xs text-muted-foreground">{formatDate(x.expense_date)} · No receipt</p></div>
+                    <p className="shrink-0 whitespace-nowrap font-semibold"><Money amount={Number(x.amount)} currency={x.currency} /></p>
+                  </Link>
+                ))}
+              </CardContent>
+            </Card>
+          )}
           </div>
         </div>
       )}

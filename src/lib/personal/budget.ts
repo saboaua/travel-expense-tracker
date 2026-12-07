@@ -58,7 +58,7 @@ export type MonthInputs = {
   utilities: { amount_usd: number | string | null }[];
   /** utility bills not paid yet: not counted, only mentioned (optional) */
   utilitiesDue?: { amount_usd: number | string | null; due_date?: string | null }[];
-  spends: { amount: number | string; currency: string; amount_usd?: number | string | null; category: string; project_id?: string | null; house_area?: string | null }[];
+  spends: { amount: number | string; currency: string; amount_usd?: number | string | null; category: string; project_id?: string | null; house_area?: string | null; /** the receipt type it is filed under (Food...): counted there, not in Quick spend */ type_id?: string | null }[];
   /** fill-ups of the car this month (optional: older callers have none) */
   fuel?: { amount: number | string; currency: string; amount_usd?: number | string | null }[];
   /** costs of your projects this month */
@@ -81,7 +81,7 @@ export function spentByArea(inp: MonthInputs, currency: BudgetCurrency): ByArea 
   for (const g of inp.groceries) if (!(g.area === "other" && g.type_id)) add("groceries", convert(Number(g.total), g.currency, currency));
   for (const x of inp.shopping ?? []) { const v = convert(Number(x.amount), x.currency, currency); add("shopping", v); add("groceries", v == null ? null : -v); }
   for (const u of inp.utilities) add("utilities", convert(Number(u.amount_usd) || 0, "USD", currency));
-  for (const s of inp.spends) add(isHouseSpend(s) ? "house" : "quick", convert(Number(s.amount), s.currency, currency, s.amount_usd == null ? null : Number(s.amount_usd)));
+  for (const s of inp.spends) if (isHouseSpend(s) || !s.type_id) add(isHouseSpend(s) ? "house" : "quick", convert(Number(s.amount), s.currency, currency, s.amount_usd == null ? null : Number(s.amount_usd)));
   for (const f of inp.fuel ?? []) add("fuel", convert(Number(f.amount), f.currency, currency, f.amount_usd == null ? null : Number(f.amount_usd)));
   for (const p of inp.projects) add("house", convert(Number(p.amount_usd) || 0, "USD", currency));
   for (const x of inp.savings ?? []) add("savings", convert(Number(x.amount), x.currency, currency));
@@ -98,6 +98,12 @@ export function spentByTypeId(inp: MonthInputs, currency: BudgetCurrency): Recor
     if (g.area !== "other" || !g.type_id) continue;
     const v = convert(Number(g.total), g.currency, currency);
     if (v != null && Number.isFinite(v)) out[g.type_id] = round2((out[g.type_id] ?? 0) + v);
+  }
+  // a quick spend tagged with a type's name (a food truck under Food) counts in that type, once, and not in Quick spend
+  for (const s of inp.spends) {
+    if (!s.type_id || isHouseSpend(s)) continue;
+    const v = convert(Number(s.amount), s.currency, currency, s.amount_usd == null ? null : Number(s.amount_usd));
+    if (v != null && Number.isFinite(v)) out[s.type_id] = round2((out[s.type_id] ?? 0) + v);
   }
   return out;
 }
