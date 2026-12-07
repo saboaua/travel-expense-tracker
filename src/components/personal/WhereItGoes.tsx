@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { spentByArea, spentByTypeId, uncountedEntries, utilitiesDueAmount, type SpentArea } from "@/lib/personal/budget";
 import { fetchCurrentPeriod, fetchMonthInputs } from "@/lib/personal/budget-data";
 import { periodName } from "@/lib/personal/budget-period";
@@ -105,13 +106,13 @@ export function WhereItGoes({ currency }: { currency?: BudgetCurrency | null }) 
                   {byTopic
                     ? (
                       <>
-                        <button type="button" aria-expanded={isOpen} onClick={() => setOpened(isOpen ? opened.filter((k) => k !== s.key) : [...opened, s.key])} data-testid={`where-${s.key}`} className="flex min-h-12 w-full items-center gap-2.5 py-2 text-left hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                        <Button type="button" variant="ghost" aria-expanded={isOpen} onClick={() => setOpened(isOpen ? opened.filter((k) => k !== s.key) : [...opened, s.key])} data-testid={`where-${s.key}`} className="h-auto min-h-12 w-full justify-start gap-2.5 rounded-none px-0 py-2 text-left font-normal hover:bg-accent/40">
                           <span className="h-3 w-3 shrink-0 rounded" style={{ background: colorFor(s.key) }} aria-hidden="true" />
                           <b className="flex-1 text-[15px]">{nameOf(s.key)}</b>
                           <b className="text-[15px] tabular-nums"><Money amount={s.value} currency={currencyShown} /></b>
                           <span className="w-10 text-right text-[13px] font-bold tabular-nums text-muted-foreground">{s.percent}%</span>
                           <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? "" : "-rotate-90"}`} aria-hidden="true" />
-                        </button>
+                        </Button>
                         {isOpen && (
                           <ul className="mb-2 ml-6 border-l pl-3" data-testid={`where-subs-${s.key}`}>
                             {subs.map(([sub, v]) => <li key={sub} className="flex items-center justify-between py-1.5 text-[14px]"><span>{sub}</span><span className="tabular-nums text-muted-foreground"><Money amount={v} currency={currencyShown} /></span></li>)}
