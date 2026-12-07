@@ -47,6 +47,11 @@ async function fetchAccess(): Promise<void> {
         label = (data as RoleRecord).label || label;
       }
     }
+    // Joining a business (an accepted invite) is enough to use its vacation & sick leave: the role does not have to include it
+    if (role !== "admin" && !perms.has("leave")) {
+      const joined = await supabase.from("leave_members").select("id").eq("user_id", user.id).eq("status", "joined").limit(1);
+      if (!joined.error && (joined.data ?? []).length > 0) perms = new Set([...perms, "leave"]);
+    }
     return { data: { role, label, perms: [...perms] }, error: null };
   });
   if (res.ok) {

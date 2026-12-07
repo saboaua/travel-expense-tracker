@@ -106,7 +106,11 @@ async function handle(request: NextRequest) {
     if (role !== "admin" && ruleForPath(path).kind !== "open") {
       const perms = cachedPermissions(role) ?? (await loadPermissions(supabase, role));
       rememberPermissions(role, perms);
-      if (!canAccessPath(role, perms, path)) {
+      // A person who joined a business (accepted an invite) may open its vacation & sick leave, whatever their role includes
+      const rule = ruleForPath(path);
+      const joinedLeave = !canAccessPath(role, perms, path) && rule.kind === "feature" && rule.key === "leave"
+        && ((await supabase.from("leave_members").select("id").eq("user_id", user.id).eq("status", "joined").limit(1)).data ?? []).length > 0;
+      if (!joinedLeave && !canAccessPath(role, perms, path)) {
         await writeSecurityEvent(metaFromRequest(request), {
           eventType: "access_denied",
           severity: "warning",
