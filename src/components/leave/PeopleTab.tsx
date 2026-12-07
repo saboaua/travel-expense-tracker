@@ -173,6 +173,11 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
         <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={canApprove} onChange={(e) => setCanApprove(e.target.checked)} className="h-5 w-5" /> Can approve</label>
         <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={canExport} onChange={(e) => setCanExport(e.target.checked)} className="h-5 w-5" /> Can export</label>
         <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={approvesOwn} onChange={(e) => setApprovesOwn(e.target.checked)} className="h-5 w-5" /> Approves own requests</label>
+        {approvesOwn && s.org && s.org.approval_mode !== "mixed" && s.org.approval_mode !== "self" && (
+          <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-50" data-testid="approves-own-hint">
+            This only works when requests are set to <b>Mixed</b>. They are set to &ldquo;Approvers answer every request&rdquo; now, so {same ? "your" : "this person’s"} requests still wait for another approver. Change it in Settings, under how requests are approved (a plan feature).
+          </p>
+        )}
         <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={onSchedule} onChange={(e) => setOnSchedule(e.target.checked)} className="h-5 w-5" /> On the vacation schedule</label>
       </div>
       <Field id={`e-appr-${m.id}`} label="Who approves their requests"><Select id={`e-appr-${m.id}`} value={approver} onChange={(e) => setApprover(e.target.value)} className="h-12"><option value="">Nobody yet</option>{approvers.map((a) => <option key={a.id} value={a.id}>{nameOf(a)}</option>)}</Select></Field>
