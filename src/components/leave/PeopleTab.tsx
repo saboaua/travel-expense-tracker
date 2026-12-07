@@ -89,7 +89,7 @@ export function PeopleTab({ s }: { s: OrgState }) {
       </p>
       <Msg error={error} note={note} />
       <RolesPanel s={s} onNote={setNote} onError={setError} />
-      <form onSubmit={add} className="contents">
+      <form onSubmit={add}>
         <Panel title="Add a person" hint="They join when they sign in with this email address, within 14 days." testId="leave-add">
           <NameInputs id="lp-name" first={first} last={last} number={number} onFirst={setFirst} onLast={setLast} onNumber={setNumber} />
           <Field id="lp-email" label="Email"><Input id="lp-email" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" className="h-12" data-testid="lp-email" /></Field>

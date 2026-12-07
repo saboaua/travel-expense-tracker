@@ -172,7 +172,7 @@ function ClosedPanel({ s, staff, setError, setNote }: Shared) {
   return (
     <>
       {staff && (
-        <form onSubmit={add} className="contents">
+        <form onSubmit={add}>
           <Panel title="Company closed days" hint="Days the whole business is closed. They come off everyone's days once, and a request that includes them does not count them again." testId="leave-closed-add">
             <div className="grid grid-cols-[1fr_150px] gap-2">
               <Field id="lc-name" label="Name"><Input id="lc-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className="h-12" data-testid="lc-name" /></Field>
