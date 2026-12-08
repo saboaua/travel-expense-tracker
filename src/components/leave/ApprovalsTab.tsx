@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
+import { balanceOf } from "@/lib/leave/allowance";
+import { personName } from "@/lib/leave/person";
 import { Input } from "@/components/ui/input";
 import { Chip, Msg } from "@/components/leave/parts";
 import { postRequest } from "@/components/leave/TimeOffTab";
@@ -29,6 +32,11 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
   const waiting = s.requests.filter((r) => r.status === "pending" && (r.member_id !== me.id || selfOk)).sort((a, b) => a.from_date.localeCompare(b.from_date));
   const done = s.requests.filter((r) => r.status !== "pending" && r.member_id !== me.id).slice(0, 15);
 
+  // one card for each person, the earliest request first
+  const groups = (() => { const m = new Map<string, RequestRow[]>(); for (const r of waiting) m.set(r.member_id, [...(m.get(r.member_id) ?? []), r]); return [...m.entries()].map(([id, rows]) => ({ id, rows })); })();
+  const myBalance = balanceOf(s.mine, s.requests.filter((r) => r.member_id === me.id && r.status === "pending").reduce((n, r) => n + r.days, 0));
+  const confirm = useConfirm();
+
   // may this person answer this request? (the database decides for real; this only hides buttons that would be refused)
   const decides = (r: RequestRow) => { if (r.member_id === me.id) return selfOk; const t = s.members.find((m) => m.id === r.member_id); return me.role === "owner" || (can(me, "approve") && !!t && (!t.approver_id || t.approver_id === me.id)); };
   const confirms = (r: SickRow) => { const t = s.members.find((m) => m.id === r.member_id); return me.role === "owner" || (r.member_id !== me.id && (me.role === "hr" || (me.role === "approver" && !!t && (!t.approver_id || t.approver_id === me.id)))); };
@@ -49,6 +57,20 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
     await s.reload();
   }
 
+  /** Approve a person's waiting requests one after the other; it stops at the first one the database refuses. */
+  async function approveAll(name: string, rows: RequestRow[]) {
+    const days = rows.reduce((n, r) => n + r.days, 0);
+    if (!(await confirm({ title: `Approve all for ${name}?`, message: `${rows.length} requests, ${fmtDays(days)} ${days === 1 ? "day" : "days"} in all.`, confirmLabel: "Approve all" }))) return;
+    setError(null);
+    for (const r of rows) {
+      setBusy(r.id);
+      const res = await postRequest({ action: "decide", requestId: r.id, approve: true });
+      if (!res.ok) { setError(res.error); break; }
+    }
+    setBusy(null);
+    await s.reload();
+  }
+
   async function answer(r: RequestRow, approve: boolean, note?: string) {
     setBusy(r.id); setError(null);
     const res = await postRequest({ action: "decide", requestId: r.id, approve, note });
@@ -61,44 +83,55 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
   return (
     <div className="space-y-3" data-testid="leave-approvals">
       <Msg error={error} testId="approvals" />
-      <section className="rounded-2xl border bg-card" data-testid="ap-waiting">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b p-4">
+      <section className="space-y-3" data-testid="ap-waiting" aria-label="Waiting for an answer">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <Hourglass className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-            <div><h3 className="text-base font-bold">Waiting for an answer</h3><p className="text-xs text-muted-foreground">Review time off requests and answer each in one click.</p></div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-card text-primary" aria-hidden="true"><Hourglass className="h-5 w-5" /></span>
+            <div><h3 className="text-lg font-bold leading-tight">Waiting for an answer</h3><p className="text-xs text-muted-foreground">Grouped by team member for faster review.</p></div>
           </div>
-          {waiting.length > 0 && <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium tabular-nums" data-testid="ap-total">{waiting.length} {waiting.length === 1 ? "request" : "requests"} · {fmtDays(waiting.reduce((n, r) => n + r.days, 0))} days total</span>}
+          {waiting.length > 0 && <span className="rounded-md border bg-card px-2 py-1 text-xs font-medium tabular-nums" data-testid="ap-total">{waiting.length} {waiting.length === 1 ? "request" : "requests"} · {fmtDays(waiting.reduce((n, r) => n + r.days, 0))} days total</span>}
         </div>
-        {waiting.length === 0 ? <p className="p-4 text-sm text-muted-foreground" data-testid="ap-empty">Nothing is waiting. New requests show up here.</p> : (
-          <ul className="divide-y">
-            {waiting.map((r) => (
-              <li key={r.id} className="px-4 py-3 text-sm" data-testid="ap-row">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
-                  <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary" aria-hidden="true">{initialsOf(who(r))}</span>
-                    <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2"><b className="truncate text-[15px]">{who(r)}</b><span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}</span></p>
-                      <p className="text-muted-foreground">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}</p>
-                      {r.note && <p className="text-xs text-muted-foreground">{r.note}</p>}
-                    </div>
-                  </div>
-                  {!decides(r) ? <Chip tone="warn">Waiting for an approver</Chip> : reason?.id === r.id ? (
-                    <div className="flex w-full flex-wrap gap-2">
-                      <Input aria-label="Reason (optional)" placeholder="Reason (optional)" value={reason.text} maxLength={300} onChange={(e) => setReason({ id: r.id, text: e.target.value })} className="h-11 min-w-0 flex-1" data-testid="ap-reason" />
-                      <Button variant="destructive" className="h-11" disabled={busy === r.id} onClick={() => void answer(r, false, reason.text.trim() || undefined)} data-testid="ap-confirm-decline">Decline</Button>
-                      <Button variant="outline" className="h-11" onClick={() => setReason(null)}>Back</Button>
-                    </div>
-                  ) : (
-                    <div className="flex w-full gap-2 sm:w-auto">
-                      <Button variant="outline" className="h-11 flex-1 sm:flex-none sm:px-5" disabled={busy === r.id} onClick={() => setReason({ id: r.id, text: "" })} data-testid="ap-decline">Decline</Button>
-                      <Button className="h-11 flex-1 sm:flex-none sm:px-5" disabled={busy === r.id} onClick={() => void answer(r, true)} data-testid="ap-approve">Approve</Button>
-                    </div>
-                  )}
+        {waiting.length === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground" data-testid="ap-empty">Nothing is waiting. New requests show up here.</p> : groups.map((g) => {
+          const person = s.members.find((m) => m.id === g.id);
+          const name = who({ member_id: g.id });
+          const total = g.rows.reduce((n, r) => n + r.days, 0);
+          const answerable = g.rows.filter(decides);
+          return (
+            <div key={g.id} className="overflow-hidden rounded-2xl border bg-card" data-testid="ap-group">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary" aria-hidden="true">{initialsOf(name)}</span>
+                  <div className="min-w-0"><b className="block truncate text-[15px]">{name}</b><span className="block text-xs text-muted-foreground">{g.rows.length} {g.rows.length === 1 ? "request" : "requests"} · {fmtDays(total)} {total === 1 ? "day" : "days"} total{g.id === me.id ? ` · ${fmtDays(myBalance.available)} days available` : ""}</span></div>
                 </div>
-              </li>
-            ))}
-          </ul>
-        )}
+                {answerable.length > 1 && <Button variant="outline" size="sm" className="h-9" disabled={busy !== null} onClick={() => void approveAll(person ? personName(person) : name, answerable)} data-testid="ap-approve-all">Approve all ({answerable.length})</Button>}
+              </div>
+              <ul className="divide-y">
+                {g.rows.map((r) => (
+                  <li key={r.id} className="px-4 py-3 text-sm" data-testid="ap-row">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <div className="flex min-w-0 flex-1 basis-full items-center justify-between gap-2 sm:basis-0 sm:justify-start">
+                        <span className="min-w-0"><span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}</span>{r.note && <span className="block text-xs text-muted-foreground">{r.note}</span>}</span>
+                        <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}</span>
+                      </div>
+                      {!decides(r) ? <Chip tone="warn">Waiting for an approver</Chip> : reason?.id === r.id ? (
+                        <div className="flex w-full flex-wrap gap-2">
+                          <Input aria-label="Reason (optional)" placeholder="Reason (optional)" value={reason.text} maxLength={300} onChange={(e) => setReason({ id: r.id, text: e.target.value })} className="h-11 min-w-0 flex-1" data-testid="ap-reason" />
+                          <Button variant="destructive" className="h-11" disabled={busy === r.id} onClick={() => void answer(r, false, reason.text.trim() || undefined)} data-testid="ap-confirm-decline">Decline</Button>
+                          <Button variant="outline" className="h-11" onClick={() => setReason(null)}>Back</Button>
+                        </div>
+                      ) : (
+                        <div className="flex w-full gap-2 sm:w-auto">
+                          <Button variant="outline" className="h-11 flex-1 sm:flex-none sm:px-5" disabled={busy === r.id} onClick={() => setReason({ id: r.id, text: "" })} data-testid="ap-decline">Decline</Button>
+                          <Button className="h-11 flex-1 sm:flex-none sm:px-5" disabled={busy === r.id} onClick={() => void answer(r, true)} data-testid="ap-approve">Approve</Button>
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
       </section>
       <section className="rounded-2xl border bg-card" data-testid="ap-sick">
         <div className="flex flex-wrap items-center justify-between gap-2 p-4">
