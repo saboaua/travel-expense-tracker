@@ -4,6 +4,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { BackLink } from "@/components/ui/page-header";
 import { PageTitle } from "@/components/layout/PageTitle";
 import { AccountCard } from "@/components/profile/AccountCard";
+import { AccordionGroup } from "@/components/ui/accordion";
 import { Alert } from "@/components/ui/alert";
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -206,7 +207,7 @@ export default function ProfilePage() {
 
       {/* Edit form */}
       {/* Two columns from 1024px, the same order down a phone. The column break sits after the fifth item. Sections are in A to Z order so people can find them: Community prices, Details for entry cards, Home place, Notifications, Password, Personal information, Recommend, Sharing, Sign-in email, Telegram, Your data. */}
-      <div className="space-y-3 lg:columns-2 lg:gap-4 lg:space-y-0 lg:[&>*]:mb-3 lg:[&>*]:break-inside-avoid">
+      <AccordionGroup className="lg:columns-2 lg:gap-4 lg:space-y-0 lg:[&>*]:mb-3 lg:[&>*]:break-inside-avoid">
       {/* Avatar + basic info card */}
       <div className="pb-3 lg:pb-0">
       <Card>
@@ -372,7 +373,7 @@ export default function ProfilePage() {
 
       <YourDataCard />
 
-      </div>
+      </AccordionGroup>
     </PageShell>
   );
 }

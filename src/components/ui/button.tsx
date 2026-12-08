@@ -56,9 +56,12 @@ interface ButtonProps
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, block, ...props }, ref) => {
+    // A button that sets its own height (h-auto, h-12...) must not keep the size's md:h-* too, or its content overflows on a computer
+    const base = buttonVariants({ variant, size, block });
+    const own = typeof className === "string" && /(^|\s)h-/.test(className);
     return (
       <button
-        className={cn(buttonVariants({ variant, size, block, className }))}
+        className={cn(own ? base.replace(/\bmd:h-\d+\b/g, "") : base, className)}
         ref={ref}
         {...props}
       />

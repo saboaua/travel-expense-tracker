@@ -1,20 +1,18 @@
 import type { LucideIcon } from "lucide-react";
-import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
+import { AccordionSection } from "@/components/ui/accordion";
 
 /**
- * One block on the Profile page: the shared blue-header SetupCard with the old section props
- * (summary = the help line, badge = the chip on the right, description = a first line in the body).
- * It is always open; /profile#id still lands on the card because the id is on the section.
+ * One block on the Profile page: a closed row with the brand-colour header (icon, title, one line, chip) that opens when tapped.
+ * Put them inside an AccordionGroup so only one is open at a time; /profile#id opens it.
  */
-export function AccountCard({ id, title, icon, summary, badge, description, children, className, testId }: {
+export function AccountCard({ id, title, icon: Icon, summary, badge, description, children, className, testId }: {
   id: string; title: string; icon: LucideIcon; summary?: React.ReactNode;
   badge?: { text: string; tone?: "good" | "attention" | "neutral" } | null;
   description?: React.ReactNode; children: React.ReactNode; className?: string; testId?: string;
 }) {
   return (
-    <SetupCard id={id} data-testid={testId} icon={icon} title={title} help={summary || undefined} className={`scroll-mt-20 ${className ?? ""}`} end={badge ? <HeaderChip tone={badge.tone === "good" ? "good" : "plain"}>{badge.text}</HeaderChip> : undefined}>
-      {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
-      {children}
-    </SetupCard>
+    <div data-testid={testId} className={className}>
+      <AccordionSection id={id} title={title} icon={<Icon />} summary={summary} badge={badge} description={description}>{children}</AccordionSection>
+    </div>
   );
 }
