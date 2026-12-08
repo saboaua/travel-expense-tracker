@@ -22,6 +22,13 @@ type Away = { id: string; who: string; part: DayPart; status: TeamRow["status"];
 const KIND_WORD = { vacation: "", sick: " · sick", away: "" } as const;
 
 /** Who is away, for the whole business. A compact month with dots and the chosen day listed below, or an agenda of what is coming. Names show in the cells on a wide screen. */
+/** Whole days, mornings and afternoons each get their own colour, so a half day reads at a glance. A waiting request is dashed. */
+const PART_CHIP: Record<"full" | "am" | "pm", { on: string; wait: string; dot: string }> = {
+  full: { on: "bg-primary/15 text-foreground", wait: "border border-dashed border-primary/60 text-muted-foreground", dot: "bg-primary" },
+  am: { on: "bg-sky-200 text-sky-950 dark:bg-sky-900 dark:text-sky-50", wait: "border border-dashed border-sky-500 text-sky-900 dark:text-sky-100", dot: "bg-sky-500" },
+  pm: { on: "bg-violet-200 text-violet-950 dark:bg-violet-900 dark:text-violet-50", wait: "border border-dashed border-violet-500 text-violet-900 dark:text-violet-100", dot: "bg-violet-500" },
+};
+
 export function TeamCalendar({ s }: { s: OrgState }) {
   const [now] = useState(() => ({ y: Number(s.today.slice(0, 4)), m: Number(s.today.slice(5, 7)) - 1 }));
   const [cur, setCur] = useState(now);
@@ -98,9 +105,9 @@ export function TeamCalendar({ s }: { s: OrgState }) {
                     aria-label={`${longDate(d)}${hol ? `, ${hol}` : ""}${shut ? `, company closed${shut === "full" ? "" : ` ${shut}`}` : ""}${away.length ? `, ${away.length} away` : ""}`}
                     className={cn("h-auto min-h-12 flex-col items-center justify-start gap-1 whitespace-normal rounded-lg p-1 text-sm font-normal transition-colors md:h-auto md:min-h-24 md:items-stretch md:border md:p-2", off ? "text-muted-foreground md:bg-muted/30" : "md:bg-card", hol && "bg-amber-100 md:bg-amber-100 dark:bg-amber-950/60 md:dark:bg-amber-950/60", shut && !hol && "bg-slate-200 md:bg-slate-200 dark:bg-slate-800 md:dark:bg-slate-800", d === picked ? "ring-2 ring-primary" : "hover:bg-muted", d === s.today && "font-bold")}>
                     <span className={cn("md:text-left", d === s.today && "md:flex md:h-6 md:w-6 md:items-center md:justify-center md:rounded-full md:bg-primary md:text-xs md:text-primary-foreground")}>{day}</span>
-                    <span className="flex flex-wrap justify-center gap-0.5 md:hidden">{hol && <i className="h-1.5 w-1.5 rounded-sm bg-amber-500" />}{away.slice(0, 3).map((a) => <i key={a.id + d} className={cn("h-1.5 w-1.5 rounded-full", a.status === "approved" ? "bg-primary" : "border border-primary")} />)}</span>
+                    <span className="flex flex-wrap justify-center gap-0.5 md:hidden">{hol && <i className="h-1.5 w-1.5 rounded-sm bg-amber-500" />}{away.slice(0, 3).map((a) => <i key={a.id + d} className={cn("h-1.5 w-1.5 rounded-full", a.status === "approved" ? PART_CHIP[a.part].dot : `border ${PART_CHIP[a.part].wait}`)} />)}</span>
                     <span className="hidden space-y-0.5 text-left md:block">
-                      {away.slice(0, 2).map((a) => <span key={a.id + d} className={cn("block truncate rounded px-1 text-[11px] leading-4", a.status === "approved" ? "bg-primary/15 text-foreground" : "border border-dashed border-primary/60 text-muted-foreground")}>{a.who}{a.part !== "full" ? ` ${a.part}` : ""}</span>)}
+                      {away.slice(0, 2).map((a) => <span key={a.id + d} className={cn("block truncate rounded px-1 text-[11px] leading-4", a.status === "approved" ? PART_CHIP[a.part].on : PART_CHIP[a.part].wait)}>{a.who}{a.part !== "full" ? ` ${a.part}` : ""}</span>)}
                       {away.length > 2 && <span className="block px-1 text-[11px] text-muted-foreground">+{away.length - 2} more</span>}
                       {hol && <span className="block truncate rounded bg-amber-200 px-1 text-[11px] font-medium leading-4 text-amber-950 dark:bg-amber-900 dark:text-amber-50" data-testid="tc-holiday">{hol}</span>}
                       {shut && <span className="block truncate rounded bg-slate-300 px-1 text-[11px] font-medium leading-4 text-slate-900 dark:bg-slate-600 dark:text-slate-50">Company closed{shut !== "full" ? ` ${shut}` : ""}</span>}
@@ -109,7 +116,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
                 );
               })}
             </div>
-            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-primary" />Away</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-primary" />Waiting for an answer</span><span><i className="mr-1 inline-block h-2 w-2 rounded bg-amber-300" />Holiday</span><span><i className="mr-1 inline-block h-2 w-2 rounded bg-slate-300" />Company closed</span></p>
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-primary" />Away</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-sky-500" />Morning</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-violet-500" />Afternoon</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-primary" />Waiting for an answer</span><span><i className="mr-1 inline-block h-2 w-2 rounded bg-amber-300" />Holiday</span><span><i className="mr-1 inline-block h-2 w-2 rounded bg-slate-300" />Company closed</span></p>
           </div>
           <section className="rounded-xl border px-4 md:hidden" data-testid="tc-list">
             <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">{longDate(picked)}</b></div>
