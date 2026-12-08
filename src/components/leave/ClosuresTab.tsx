@@ -45,7 +45,10 @@ function ClosedPanel({ s, staff, setError, setNote }: Shared) {
   const [deducts, setDeducts] = useState(true);
   const [editing, setEditing] = useState<ClosedRow | null>(null);
   const [busy, setBusy] = useState(false);
-  const fail = (m?: string) => setError(m && /duplicate|unique/i.test(m) ? "That day is already closed." : leaveMessage(leaveCode(m)));
+  const fail = (m?: string) => setError(
+    m && /duplicate|unique/i.test(m) ? "That day is already closed."
+    : m && /row-level security|permission denied/i.test(m) ? "Closures are not turned on for HR. The owner can turn them on under Settings."
+    : leaveCode(m) ? leaveMessage(leaveCode(m)) : `${leaveMessage(null)}${m ? ` (${m.slice(0, 160)})` : ""}`);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
