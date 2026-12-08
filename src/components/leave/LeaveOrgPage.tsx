@@ -18,11 +18,11 @@ import { useLeaveOrg, useMyBusinessPlan } from "@/lib/leave/use-leave";
 import Link from "next/link";
 
 /** One business: your days, the people, holidays and closed days, who is told, settings. The owner and HR see everything; others see their own part. */
-export function LeaveOrgPage({ id }: { id: string }) {
+export function LeaveOrgPage({ id, tab: startTab, from }: { id: string; /** Which tab to open on (a card on the dashboard opens your time off, or the approvals waiting for you) */ tab?: string; /** Where you came from, so Back returns there */ from?: string }) {
   const s = useLeaveOrg(id);
   const plan = useMyBusinessPlan();
   const locked = plan.plan.locked.includes(id);
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(startTab ?? "overview");
   const staff = !!s.me && can(s.me, "manage_people");
   const manages = !!s.me && sectionsFor(s.me.role, s.org?.hr_sections).length > 0;
   const asks = !!s.me && can(s.me, "request") && s.me.on_schedule;
@@ -38,7 +38,7 @@ export function LeaveOrgPage({ id }: { id: string }) {
 
   return (
     <div className={`${PAGE_WIDTH.formColumnSide} space-y-3 p-4 pb-28 md:p-8`}>
-      <Back href="/business/leave" text="Vacation & sick leave" />
+      {from === "home" ? <Back href="/" text="Home" /> : <Back href="/business/leave" text="Vacation & sick leave" />}
       {s.loading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : s.setup ? <Msg error={leaveMessage("setup")} testId="leave-setup" /> : s.missing || !s.org || !s.me ? (
         <p className="rounded-2xl border bg-card p-4 text-sm" data-testid="leave-missing">You are not part of this business. If you were invited, sign in with the email address the invite was sent to.</p>
       ) : (

@@ -1,6 +1,7 @@
 import { LeaveOrgPage } from "@/components/leave/LeaveOrgPage";
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; from?: string }> }) {
   const { id } = await params;
-  return <LeaveOrgPage id={id} />;
+  const { tab, from } = await searchParams;
+  return <LeaveOrgPage id={id} tab={tab} from={from} />;
 }

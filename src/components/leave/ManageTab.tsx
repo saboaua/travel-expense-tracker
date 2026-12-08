@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Tabs } from "@/components/ui/tabs";
+import { ClosuresTab } from "@/components/leave/ClosuresTab";
 import { HolidaysTab } from "@/components/leave/HolidaysTab";
 import { HistoryTab } from "@/components/leave/HistoryTab";
 import { ImportTab } from "@/components/leave/ImportTab";
@@ -25,6 +26,7 @@ export function ManageTab({ s }: { s: OrgState }) {
       {part === "staff" && <StaffTab s={s} />}
       {part === "import" && <ImportTab s={s} />}
       {part === "holidays" && <HolidaysTab s={s} />}
+      {part === "closures" && <ClosuresTab s={s} />}
       {part === "notices" && <NoticesTab s={s} />}
       {part === "history" && <HistoryTab s={s} />}
       {part === "settings" && <SettingsTab s={s} />}
