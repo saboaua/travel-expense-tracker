@@ -30,7 +30,7 @@ export function LeaveOrgPage({ id, tab: startTab, from }: { id: string; /** Whic
   const staff = !!s.me && can(s.me, "manage_people");
   const manages = !!s.me && (sectionsFor(s.me.role, s.org?.hr_sections).length > 0 || can(s.me, "export")); // Manage also holds Export, for anyone who can export
   const asks = !!s.me && can(s.me, "request") && s.me.on_schedule;
-  const answers = !!s.me && (can(s.me, "approve") || can(s.me, "confirm_sick"));
+  const answers = !!s.me && (can(s.me, "approve") || can(s.me, "confirm_sick") || s.me.role === "owner" || s.me.role === "hr"); // owner and HR always see Approvals: every request, answered or waiting
   const options = useMemo(() => [
     { id: "overview", label: "Overview", icon: LayoutGrid, iconTone: "travel" as const },
     ...(asks ? [{ id: "timeoff", label: "Time off", icon: CalendarClock, iconTone: "spend" as const }] : []),

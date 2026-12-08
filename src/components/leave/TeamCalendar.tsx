@@ -93,7 +93,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
                 const day = Number(d.slice(8));
                 return (
                   <Button key={d} type="button" variant="ghost" role="gridcell" aria-selected={d === picked} onClick={() => setPicked(d)} data-testid="tc-day" data-date={d} data-away={away.length}
-                    aria-label={`${longDate(d)}${hol ? `, ${hol}` : ""}${shut ? ", company closed" : ""}${away.length ? `, ${away.length} away` : ""}`}
+                    aria-label={`${longDate(d)}${hol ? `, ${hol}` : ""}${shut ? `, company closed${shut === "full" ? "" : ` ${shut}`}` : ""}${away.length ? `, ${away.length} away` : ""}`}
                     className={cn("h-auto min-h-12 flex-col items-center justify-start gap-1 whitespace-normal rounded-lg p-1 text-sm font-normal transition-colors md:h-auto md:min-h-24 md:items-stretch md:border md:p-2", off ? "text-muted-foreground md:bg-muted/30" : "md:bg-card", hol && "bg-amber-100 md:bg-amber-100 dark:bg-amber-950/60 md:dark:bg-amber-950/60", shut && !hol && "bg-slate-200 md:bg-slate-200 dark:bg-slate-800 md:dark:bg-slate-800", d === picked ? "ring-2 ring-primary" : "hover:bg-muted", d === s.today && "font-bold")}>
                     <span className={cn("md:text-left", d === s.today && "md:flex md:h-6 md:w-6 md:items-center md:justify-center md:rounded-full md:bg-primary md:text-xs md:text-primary-foreground")}>{day}</span>
                     <span className="flex flex-wrap justify-center gap-0.5 md:hidden">{hol && <i className="h-1.5 w-1.5 rounded-sm bg-amber-500" />}{away.slice(0, 3).map((a) => <i key={a.id + d} className={cn("h-1.5 w-1.5 rounded-full", a.status === "approved" ? "bg-primary" : "border border-primary")} />)}</span>
@@ -101,7 +101,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
                       {away.slice(0, 2).map((a) => <span key={a.id + d} className={cn("block truncate rounded px-1 text-[11px] leading-4", a.status === "approved" ? "bg-primary/15 text-foreground" : "border border-dashed border-primary/60 text-muted-foreground")}>{a.who}{a.part !== "full" ? ` ${a.part}` : ""}</span>)}
                       {away.length > 2 && <span className="block px-1 text-[11px] text-muted-foreground">+{away.length - 2} more</span>}
                       {hol && <span className="block truncate rounded bg-amber-200 px-1 text-[11px] font-medium leading-4 text-amber-950 dark:bg-amber-900 dark:text-amber-50" data-testid="tc-holiday">{hol}</span>}
-                      {shut && <span className="block truncate rounded bg-slate-300 px-1 text-[11px] font-medium leading-4 text-slate-900 dark:bg-slate-600 dark:text-slate-50">Company closed</span>}
+                      {shut && <span className="block truncate rounded bg-slate-300 px-1 text-[11px] font-medium leading-4 text-slate-900 dark:bg-slate-600 dark:text-slate-50">Company closed{shut !== "full" ? ` ${shut}` : ""}</span>}
                     </span>
                   </Button>
                 );
