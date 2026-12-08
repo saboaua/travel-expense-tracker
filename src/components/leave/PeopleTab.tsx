@@ -208,6 +208,17 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
   const [canApprove, setCanApprove] = useState(m.can_approve);
   const [canExport, setCanExport] = useState(m.can_export);
   const [approvesOwn, setApprovesOwn] = useState(m.approves_own);
+  const [modeBusy, setModeBusy] = useState(false);
+  const [modeError, setModeError] = useState<string | null>(null);
+  /** Mixed lets each person's own "Approves own requests" tick decide; the owner or HR with Settings can switch it here instead of opening Settings. */
+  async function switchToMixed() {
+    if (!s.org) return;
+    setModeBusy(true); setModeError(null);
+    const r = await createClient().from("leave_orgs").update({ approval_mode: "mixed" }).eq("id", s.org.id);
+    setModeBusy(false);
+    if (r.error) return setModeError(leaveMessage(leaveCode(r.error.message)));
+    await s.reload();
+  }
   const [onSchedule, setOnSchedule] = useState(m.on_schedule);
   const [approver, setApprover] = useState(m.approver_id ?? "");
   const [days, setDays] = useState(m.days_per_year == null ? "" : String(m.days_per_year));
@@ -256,6 +267,10 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
         {approvesOwn && s.org && s.org.approval_mode !== "mixed" && s.org.approval_mode !== "self" && (
           <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-50" data-testid="approves-own-hint">
             This only works when requests are set to <b>Mixed</b>. They are set to &ldquo;Approvers answer every request&rdquo; now, so {same ? "your" : "this person’s"} requests still wait for another approver. Change it in Settings, under how requests are approved (a plan feature).
+            {s.features.self_approve && s.me && canSection(s.me.role, s.org.hr_sections, "settings") && (
+              <Button type="button" size="sm" className="mt-2 w-full" disabled={modeBusy} onClick={() => void switchToMixed()} data-testid="approves-own-switch">{modeBusy ? "Switching…" : "Switch to Mixed"}</Button>
+            )}
+            {modeError && <span className="mt-2 block font-semibold text-red-700 dark:text-red-300" role="alert">{modeError}</span>}
           </p>
         )}
         </>}
