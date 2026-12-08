@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { useConfirm } from "@/components/ui/confirm";
-import { Chip, Field, Panel } from "@/components/leave/parts";
+import { Plus } from "lucide-react";
+import { Chip, Field } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { ASSIGNABLE_ROLES, ROLE_LABEL, isRole, type Role } from "@/lib/leave/permissions";
@@ -43,31 +44,35 @@ export function RolesPanel({ s, onNote, onError }: { s: OrgState; onNote: (m: st
   }
 
   return (
-    <Panel title="Roles" hint="Rename a built-in role or make your own for each position, such as Supervisor or Payroll. Then pick it when you add or edit a person." testId="leave-roles">
-      {(
-        <ul className="divide-y rounded-xl border" data-testid="roles-list">
-          <li className="space-y-1 p-3" data-testid="roles-owner"><div className="flex flex-wrap items-center gap-2"><b className="min-w-0 flex-1 truncate text-sm">Owner</b><Chip tone="good">Built in</Chip></div><p className="text-xs text-muted-foreground">Does everything, including plans and billing. There is one owner and it cannot be changed.</p></li>
-          {sortRoles(s.roles).map((r) => (
-            <li key={r.id} className="space-y-2 p-3" data-testid="roles-row">
-              <div className="flex flex-wrap items-center gap-2">
-                <b className="min-w-0 flex-1 truncate text-sm">{r.name}</b>
-                {r.builtin ? <Chip tone="good">Built in</Chip> : <Chip>{ROLE_LABEL[r.base]}</Chip>}
-                <span className="text-xs text-muted-foreground">{count(r)} {count(r) === 1 ? "person" : "people"}</span>
-              </div>
-              {roleExtras(r) && <p className="text-xs text-muted-foreground">{roleExtras(r)}</p>}
+    <section className="rounded-2xl border bg-card p-4 md:p-5" data-testid="leave-roles">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div><h3 className="text-lg font-bold leading-tight">Roles</h3><p className="text-xs text-muted-foreground">Rename a built-in role or make your own for each position, such as Supervisor or Payroll.</p></div>
+        <Button size="sm" className="h-11 md:h-9" onClick={() => setOpen("new")} data-testid="roles-add"><Plus className="mr-1 h-4 w-4" aria-hidden="true" />Add a role</Button>
+      </div>
+      <ul className="divide-y" data-testid="roles-list">
+        <li className="py-3" data-testid="roles-owner">
+          <div className="flex flex-wrap items-center gap-2"><b className="text-sm">Owner</b><Chip tone="good">Built in</Chip></div>
+          <p className="text-xs text-muted-foreground">Does everything, including plans and billing. There is one owner and it cannot be changed.</p>
+        </li>
+        {sortRoles(s.roles).map((r) => (
+          <li key={r.id} className="py-3" data-testid="roles-row">
+            <div className="flex flex-wrap items-center gap-2">
+              <b className="min-w-0 truncate text-sm">{r.name}</b>
+              {r.builtin ? <Chip tone="good">Built in</Chip> : <Chip>{ROLE_LABEL[r.base]}</Chip>}
+              <span className="text-xs tabular-nums text-muted-foreground">{count(r)} {count(r) === 1 ? "person" : "people"}</span>
               {(r.base !== "hr" || mine.role === "owner") && (
-                <div className="flex gap-2">
-                  <Button variant="outline" className="h-11" onClick={() => setOpen(r)} data-testid="roles-edit">Edit</Button>
-                  {!r.builtin && <Button variant="outline" className="h-11 text-red-700 dark:text-red-300" onClick={() => void remove(r)} data-testid="roles-delete">Delete</Button>}
-                </div>
+                <span className="ml-auto flex gap-2">
+                  <Button variant="outline" size="sm" className="h-11 md:h-9" onClick={() => setOpen(r)} data-testid="roles-edit">Edit</Button>
+                  {!r.builtin && <Button variant="outline" size="sm" className="h-11 text-red-700 md:h-9 dark:text-red-300" onClick={() => void remove(r)} data-testid="roles-delete">Delete</Button>}
+                </span>
               )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <Button className="h-11 w-full" onClick={() => setOpen("new")} data-testid="roles-add">Add a role</Button>
+            </div>
+            {roleExtras(r) && <p className="mt-1 text-xs text-muted-foreground">{roleExtras(r)}</p>}
+          </li>
+        ))}
+      </ul>
       {open && <RoleSheet s={s} role={open === "new" ? null : open} onClose={() => setOpen(null)} onSaved={async (m) => { setOpen(null); onNote(m); await s.reload(); }} />}
-    </Panel>
+    </section>
   );
 }
 

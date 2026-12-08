@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, ListChecks } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, ListChecks } from "lucide-react";
 import { Tabs } from "@/components/ui/tabs";
 import { Chip } from "@/components/leave/parts";
 import { eachDay, requestLines, type DayPart } from "@/lib/leave/days";
@@ -72,7 +72,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
 
   return (
     <div className="space-y-3" data-testid="leave-team-calendar">
-      <Tabs label="Calendar view" value={view} onChange={(v) => setView(v as typeof view)} size="md" fullWidth options={[{ id: "month", label: "Month" }, { id: "agenda", label: "Agenda" }]} semantics="group" />
+      <Tabs label="Calendar view" value={view} onChange={(v) => setView(v as typeof view)} size="lg" fullWidth options={[{ id: "month", label: "Month", icon: CalendarDays, iconTone: "travel" }, { id: "agenda", label: "Agenda", icon: ListChecks, iconTone: "documents" }]} semantics="group" />
       {team.failed && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" data-testid="tc-failed">The calendar could not load. Run the latest SQL file, then reload.</p>}
       {view === "month" ? (
         <>

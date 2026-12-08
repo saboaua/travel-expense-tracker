@@ -15,6 +15,7 @@ import { inviteState } from "@/lib/leave/plan";
 import { canSection } from "@/lib/leave/sections";
 import { personDetail, personName } from "@/lib/leave/person";
 import { EditIdentity, NameInputs } from "@/components/leave/PersonFields";
+import { initialsOf } from "@/lib/leave/card";
 import { RolesPanel, roleChoices, roleExtras, roleOf } from "@/components/leave/RolesPanel";
 import type { MemberRow, OrgState } from "@/lib/leave/use-leave";
 
@@ -84,13 +85,52 @@ export function PeopleTab({ s }: { s: OrgState }) {
   }
 
   return (
-    <div className="space-y-3" data-testid="leave-people">
-      <p className="text-sm" data-testid="leave-places">
-        <b>{s.used} of {s.limit}</b> places used{full ? ". Your plan has no free places left. A business plan adds more." : "."}
-      </p>
+    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]" data-testid="leave-people">
+      <div className="space-y-3 lg:col-start-1 lg:row-start-1">
       <Msg error={error} note={note} />
-      <RolesPanel s={s} onNote={setNote} onError={setError} />
-      <form onSubmit={add}>
+      <section className="rounded-2xl border bg-card p-4 md:p-5" data-testid="lp-people">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div><h3 className="text-lg font-bold leading-tight">People</h3><p className="text-xs text-muted-foreground">Active members and pending workspace invitations.</p></div>
+        <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium tabular-nums" data-testid="leave-places">{s.used} of {s.limit} places used</span>
+      </div>
+      {full && <p className="mb-3 text-xs text-muted-foreground">Your plan has no free places left. A business plan adds more.</p>}
+      <ul className="divide-y" data-testid="lp-list">
+        {sorted.map((m) => {
+          const st = inviteState(m, new Date());
+          const same = m.user_id != null && m.user_id === mine.user_id;
+          const manage = canManage(mine, m) && can(mine, "manage_people");
+          const label = nameOf(m);
+          return (
+            <li key={m.id} className="py-3" data-testid="lp-row">
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary" aria-hidden="true">{initialsOf(label)}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{label}{same && <span className="font-normal text-muted-foreground"> (you)</span>}</span>{personDetail(m) && <span className="block truncate text-xs text-muted-foreground">{personDetail(m)}</span>}</span>
+                    <span className="flex flex-wrap items-center gap-1"><RoleBadge role={m.role} label={roleOf(s.roles, m)?.name} />{st.state === "joined" ? <Chip tone="good">Joined</Chip> : st.state === "invited" ? <Chip tone="warn">Invited, {st.daysLeft} day{st.daysLeft === 1 ? "" : "s"} left</Chip> : <Chip tone="warn">Invite expired</Chip>}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {!m.on_schedule || m.role === "view" ? "Not on the schedule" : `${fmtDays(s.allowance.get(m.id) ?? 0)} days${(s.carried.get(m.id) ?? 0) ? ` · ${fmtDays(s.carried.get(m.id) ?? 0)} carried` : ""}`}
+                    {m.approver_id ? ` · approver: ${nameOf(s.members.find((x) => x.id === m.approver_id) ?? { email: "removed" })}` : ""}
+                    {m.can_approve ? " · can approve" : ""}{m.can_export ? " · can export" : ""}{m.approves_own ? " · approves own" : ""}
+                  </p>
+                  {manage && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button variant="outline" size="sm" className="h-11 md:h-9" onClick={() => setEditing(editing === m.id ? null : m.id)} aria-expanded={editing === m.id} data-testid="lp-edit">{editing === m.id ? "Close" : "Edit"}</Button>
+                      {st.state !== "joined" && <Button variant="outline" size="sm" className="h-11 md:h-9" disabled={busy} onClick={() => void resend(m)} data-testid="lp-resend">Resend invite</Button>}
+                      {m.role !== "owner" && <Button variant="outline" size="sm" className="h-11 text-red-700 md:h-9 dark:text-red-300" disabled={busy} onClick={() => void remove(m)} data-testid="lp-remove">Remove</Button>}
+                    </div>
+                  )}
+                </div>
+              </div>
+              {manage && editing === m.id && <EditPerson key={m.id} s={s} m={m} same={same} year={year} onDone={async (msg) => { setEditing(null); setNote(msg); await s.reload(); }} onError={setError} />}
+            </li>
+          );
+        })}
+      </ul>
+      </section>
+      </div>
+      <form onSubmit={add} className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <Panel title="Add a person" hint="They join when they sign in with this email address, within 14 days." testId="leave-add">
           <NameInputs id="lp-name" first={first} last={last} number={number} onFirst={setFirst} onLast={setLast} onNumber={setNumber} />
           <Field id="lp-email" label="Email"><Input id="lp-email" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" className="h-12" data-testid="lp-email" /></Field>
@@ -104,35 +144,7 @@ export function PeopleTab({ s }: { s: OrgState }) {
         </Panel>
       </form>
 
-      <ul className="space-y-2" data-testid="lp-list">
-        {sorted.map((m) => {
-          const st = inviteState(m, new Date());
-          const same = m.user_id != null && m.user_id === mine.user_id;
-          const manage = canManage(mine, m) && can(mine, "manage_people");
-          return (
-            <li key={m.id} className="rounded-2xl border bg-card p-3" data-testid="lp-row">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{nameOf(m)}{same && <span className="font-normal text-muted-foreground"> (you)</span>}</span>{personDetail(m) && <span className="block truncate text-xs text-muted-foreground" data-testid="lp-detail">{personDetail(m)}</span>}</span>
-                <RoleBadge role={m.role} label={roleOf(s.roles, m)?.name} />
-                {st.state === "joined" ? <Chip tone="good">Joined</Chip> : st.state === "invited" ? <Chip tone="warn">Invited, {st.daysLeft} day{st.daysLeft === 1 ? "" : "s"} left</Chip> : <Chip tone="warn">Invite expired</Chip>}
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {!m.on_schedule || m.role === "view" ? "Not on the schedule" : `${fmtDays(s.allowance.get(m.id) ?? 0)} days${(s.carried.get(m.id) ?? 0) ? `, ${fmtDays(s.carried.get(m.id) ?? 0)} carried` : ""}`}
-                {m.approver_id ? ` · approver: ${nameOf(s.members.find((x) => x.id === m.approver_id) ?? { email: "removed" })}` : ""}
-                {m.can_approve ? " · can approve" : ""}{m.can_export ? " · can export" : ""}{m.approves_own ? " · approves own" : ""}
-              </p>
-              {manage && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button variant="outline" className="h-11" onClick={() => setEditing(editing === m.id ? null : m.id)} aria-expanded={editing === m.id} data-testid="lp-edit">{editing === m.id ? "Close" : "Edit"}</Button>
-                  {st.state !== "joined" && <Button variant="outline" className="h-11" disabled={busy} onClick={() => void resend(m)} data-testid="lp-resend">Resend invite</Button>}
-                  {m.role !== "owner" && <Button variant="outline" className="h-11 text-red-700 dark:text-red-300" disabled={busy} onClick={() => void remove(m)} data-testid="lp-remove">Remove</Button>}
-                </div>
-              )}
-              {manage && editing === m.id && <EditPerson key={m.id} s={s} m={m} same={same} year={year} onDone={async (msg) => { setEditing(null); setNote(msg); await s.reload(); }} onError={setError} />}
-            </li>
-          );
-        })}
-      </ul>
+      <div className="lg:col-start-1 lg:row-start-2"><RolesPanel s={s} onNote={setNote} onError={setError} /></div>
     </div>
   );
 }

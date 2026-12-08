@@ -29,6 +29,7 @@ export function ManageTab({ s }: { s: OrgState }) {
     <div className="space-y-3" data-testid="leave-manage">
       <Tabs options={parts} value={part} onChange={setPart} label="Set up" chips semantics="group" />
       {part === "people" && <PeopleTab s={s} />}
+      <div className={part === "people" ? undefined : "max-w-2xl"}>
       {part === "staff" && <StaffTab s={s} />}
       {part === "import" && <ImportTab s={s} />}
       {part === "holidays" && <HolidaysTab s={s} />}
@@ -37,6 +38,7 @@ export function ManageTab({ s }: { s: OrgState }) {
       {part === "notices" && <NoticesTab s={s} />}
       {part === "history" && <HistoryTab s={s} />}
       {part === "settings" && <SettingsTab s={s} />}
+      </div>
     </div>
   );
 }

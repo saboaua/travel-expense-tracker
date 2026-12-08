@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { HeartPulse, Palmtree } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -32,7 +33,7 @@ export function TimeOffTab({ s }: { s: OrgState }) {
   const [kind, setKind] = useState<"vacation" | "sick">("vacation");
   return (
     <div className="space-y-3" data-testid="leave-timeoff-tab">
-      <Tabs className="lg:max-w-[calc(50%-0.375rem)]" label="Kind of time off" value={kind} onChange={(v) => setKind(v as typeof kind)} size="md" fullWidth semantics="group" options={[{ id: "vacation", label: "Vacation" }, { id: "sick", label: "Sick" }]} />
+      <Tabs className="lg:max-w-[calc(50%-0.375rem)]" label="Kind of time off" value={kind} onChange={(v) => setKind(v as typeof kind)} size="lg" fullWidth semantics="group" options={[{ id: "vacation", label: "Vacation", icon: Palmtree, iconTone: "travel" }, { id: "sick", label: "Sick", icon: HeartPulse, iconTone: "security" }]} />
       {kind === "vacation" ? <VacationPanel s={s} /> : <div className="max-w-2xl"><SickPanel s={s} /></div>}
     </div>
   );

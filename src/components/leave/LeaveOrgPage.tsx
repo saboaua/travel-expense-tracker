@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { OrgLogo } from "@/components/leave/OrgLogo";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { Back, Title } from "@/components/personal/FixedCosts";
+import { CalendarClock, LayoutGrid, ListChecks, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { ApprovalsTab } from "@/components/leave/ApprovalsTab";
@@ -28,10 +29,10 @@ export function LeaveOrgPage({ id, tab: startTab, from }: { id: string; /** Whic
   const asks = !!s.me && can(s.me, "request") && s.me.on_schedule;
   const answers = !!s.me && (can(s.me, "approve") || can(s.me, "confirm_sick"));
   const options = useMemo(() => [
-    { id: "overview", label: "Overview" },
-    ...(asks ? [{ id: "timeoff", label: "Time off" }] : []),
-    ...(answers ? [{ id: "approvals", label: "Approvals", count: s.waiting + s.sickWaiting > 0 ? s.waiting + s.sickWaiting : undefined, badge: true }] : []),
-    ...(manages ? [{ id: "manage", label: "Manage" }] : []),
+    { id: "overview", label: "Overview", icon: LayoutGrid, iconTone: "travel" as const },
+    ...(asks ? [{ id: "timeoff", label: "Time off", icon: CalendarClock, iconTone: "spend" as const }] : []),
+    ...(answers ? [{ id: "approvals", label: "Approvals", icon: ListChecks, iconTone: "documents" as const, count: s.waiting + s.sickWaiting > 0 ? s.waiting + s.sickWaiting : undefined, badge: true }] : []),
+    ...(manages ? [{ id: "manage", label: "Manage", icon: Settings, iconTone: "admin" as const }] : []),
   ], [asks, answers, manages, s.waiting, s.sickWaiting]);
   const active = options.some((o) => o.id === tab) ? tab : "overview";
 
@@ -55,8 +56,8 @@ export function LeaveOrgPage({ id, tab: startTab, from }: { id: string; /** Whic
               <Link href="/business/leave/plans" className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-bold text-primary-foreground" data-testid="leave-locked-renew">Renew Business Pro</Link>
             </div>
           )}
-          <Tabs options={options} value={active} onChange={setTab} label="Business sections" fullWidth />
-          <div role="tabpanel" className={active === "overview" || active === "timeoff" ? "md:!max-w-none" : undefined} data-testid="leave-panel" aria-label={options.find((o) => o.id === active)?.label as string}>
+          <Tabs options={options} value={active} onChange={setTab} label="Business sections" size="lg" />
+          <div role="tabpanel" className={active === "overview" || active === "timeoff" || active === "manage" ? "md:!max-w-none" : undefined} data-testid="leave-panel" aria-label={options.find((o) => o.id === active)?.label as string}>
             {active === "overview" && <OverviewTab s={s} go={setTab} />}
             {active === "timeoff" && asks && <TimeOffTab s={s} />}
             {active === "approvals" && answers && <ApprovalsTab s={s} />}
