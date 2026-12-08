@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BellRing, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { RenewalAlert } from "@/lib/documents";
 import { daysBetween, formatDate, todayISO } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -59,9 +60,9 @@ export function PassportBalloon({ alert }: { alert: RenewalAlert }) {
         <Link href="/documents" className="mt-2 inline-block text-sm font-semibold underline underline-offset-2">Open my documents</Link>
       </div>
       {alert.level !== "expired" && (
-        <button onClick={dismiss} className="absolute right-3 top-3 rounded p-1 opacity-70 hover:opacity-100" aria-label="Dismiss for a week">
+        <Button type="button" variant="ghost" size="icon" onClick={dismiss} className="absolute right-1 top-1 h-9 w-9 opacity-70 hover:bg-transparent hover:opacity-100 md:h-9 md:w-9" aria-label="Dismiss for a week">
           <X className="h-4 w-4" />
-        </button>
+        </Button>
       )}
     </div>
   );

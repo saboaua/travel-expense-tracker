@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Clock, Copy, Crown, Landmark } from "lucide-react";
+import { Banknote, Check, Clock, Copy, Crown, Landmark, ListChecks } from "lucide-react";
 import { BitcoinPay } from "@/components/pro/BitcoinPay";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { Back, Title } from "@/components/personal/FixedCosts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { SetupCard } from "@/components/ui/setup-card";
+import { Tabs } from "@/components/ui/tabs";
 import { Money } from "@/components/ui/money";
 import { Msg } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
@@ -16,7 +18,7 @@ import { BUSINESS_PLAN_COLS, businessesText, onSale, placesText, planMonthsFree,
 import { useMyBusinessPlan } from "@/lib/leave/use-leave";
 import { cn, formatDate } from "@/lib/utils";
 
-const pick = "flex-1 rounded-2xl border-2 p-3 text-left";
+const pick = "h-auto flex-1 flex-col items-stretch justify-start whitespace-normal rounded-2xl border-2 p-3 text-left font-normal md:h-auto";
 const FEATURES = ["More than one business", "Excel and PDF export", "AI receipt scans", "Self-approve and mixed approval", "Full audit log"];
 
 /** Pick a Business Pro plan and pay for it the same way as Pro: bank transfer with a reference, or Bitcoin. The admin confirms when the money is in. */
@@ -88,24 +90,22 @@ export function BusinessPlans() {
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
       <Back href="/business/leave" text="Vacation & sick leave" />
-      <Title title="Business Pro plans" sub={btc.available ? "Pay by bank transfer or Bitcoin" : "Pay by bank transfer from your bank app"} />
+      <Title title="Business Pro plans" sub={btc.available ? "Pay by bank transfer or Bitcoin" : "Pay by bank transfer from your bank app"} icon={Crown} tone="badges" />
       {state === "loading" && <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>}
       {state === "setup" && <Msg error="Business Pro plans are not set up yet. Ask your admin." testId="bp-setup" />}
       {state === "ready" && (
         <>
-          {mine.plan.running && <Card><CardContent className="flex items-center gap-3 py-4" data-testid="bp-active"><Crown className="h-6 w-6 text-amber-600" aria-hidden="true" /><div className="text-sm"><b className="block">You have Business Pro: {mine.plan.plan_name}</b><span className="text-muted-foreground">Up to {businessesText(mine.plan.cap)}{mine.plan.ends_on ? `, until ${formatDate(mine.plan.ends_on)}` : ""}. Paying again adds time.</span></div></CardContent></Card>}
+          {mine.plan.running && <Card><CardContent className="flex items-center gap-3 py-4" data-testid="bp-active"><Crown className="h-6 w-6 text-yellow-600" aria-hidden="true" /><div className="text-sm"><b className="block">You have Business Pro: {mine.plan.plan_name}</b><span className="text-muted-foreground">Up to {businessesText(mine.plan.cap)}{mine.plan.ends_on ? `, until ${formatDate(mine.plan.ends_on)}` : ""}. Paying again adds time.</span></div></CardContent></Card>}
           {!mine.plan.running && mine.plan.locked.length > 0 && <Msg error={`Your plan ended. ${mine.plan.locked.length} business${mine.plan.locked.length === 1 ? " is" : "es are"} read only until you renew.`} testId="bp-ended" />}
           {rejected && !pending && <Msg error="Your last payment could not be matched. Check the amount and the reference, then try again or tell your admin." testId="bp-rejected" />}
-          {plans.length === 0 && <p className="rounded-2xl border bg-card p-4 text-sm" data-testid="bp-none">No Business Pro plan is on sale yet. Ask your admin.</p>}
+          {plans.length === 0 && <SetupCard icon={Crown} title="Business Pro plans" help="Nothing to buy yet"><p className="text-sm" data-testid="bp-none">No Business Pro plan is on sale yet. Ask your admin.</p></SetupCard>}
           {plans.length > 0 && !ready && <Msg error="Payment details are not set up yet. Ask your admin." testId="bp-not-ready" />}
 
           {ready && pending && !btcOpen && (
             <>
-              <Card><CardContent className="space-y-2 py-4" data-testid="bp-pending">
-                <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200"><Clock className="h-6 w-6" aria-hidden="true" /></span>
-                  <div><p className="font-semibold">We are checking your payment</p><p className="text-sm text-muted-foreground">{plan?.name} · {pending.period === "yearly" ? "Yearly" : "Monthly"} · <Money amount={Number(pending.amount)} currency={pending.currency} /></p></div></div>
+              <SetupCard icon={Clock} title="We are checking your payment" help={<>{plan?.name} · {pending.period === "yearly" ? "Yearly" : "Monthly"} · <Money amount={Number(pending.amount)} currency={pending.currency} /></>} data-testid="bp-pending">
                 <p className="text-sm leading-relaxed text-muted-foreground">Usually within a day. Your plan turns on once your admin sees the money.</p>
-              </CardContent></Card>
+              </SetupCard>
               <p className="text-center text-sm text-muted-foreground">Paid the wrong amount or no reference? Tell your admin and give them this reference: <b>{pending.reference}</b></p>
             </>
           )}
@@ -113,58 +113,59 @@ export function BusinessPlans() {
 
           {ready && !pending && plan && (
             <>
+              <SetupCard icon={Crown} title="Choose a plan" help="More businesses and more people in each">
               <div className="space-y-2" role="radiogroup" aria-label="Plan">
                 {plans.map((p) => (
-                  <button key={p.id} type="button" role="radio" aria-checked={plan.id === p.id} onClick={() => setPlanId(p.id)} data-testid="bp-plan" className={cn("w-full rounded-2xl border-2 p-4 text-left", plan.id === p.id ? "border-primary bg-primary/5" : "bg-card")}>
+                  <Button key={p.id} type="button" variant="ghost" role="radio" aria-checked={plan.id === p.id} onClick={() => setPlanId(p.id)} data-testid="bp-plan" className={cn("h-auto w-full flex-col items-stretch justify-start whitespace-normal rounded-2xl border-2 p-4 text-left font-normal md:h-auto", plan.id === p.id ? "border-primary bg-primary/5 hover:bg-primary/5" : "bg-card")}>
                     <span className="flex items-center justify-between gap-2"><span className="text-[15px] font-extrabold">{p.name}</span>{plan.id === p.id && <Check className="h-5 w-5 text-primary" aria-hidden="true" />}</span>
                     <span className="mt-0.5 block text-sm text-muted-foreground">{businessesText(p.businesses)} · {placesText(p.seats)}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
-              <Card><CardContent className="space-y-1 py-4 text-sm" data-testid="bp-includes">
-                <p className="font-semibold">{plan.name} includes</p>
+              </SetupCard>
+              <SetupCard icon={ListChecks} title={`${plan.name} includes`} help="Everything in the plan" bodyClassName="space-y-1 p-4 text-sm" data-testid="bp-includes">
                 {FEATURES.map((f) => <p key={f} className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />{f}</p>)}
-              </CardContent></Card>
+              </SetupCard>
+              {periods.length > 1 && <SetupCard icon={Banknote} title="How often do you pay?" help="Yearly can save you months">
               <div className="flex gap-3" role="radiogroup" aria-label="Billing">
-                {periods.length > 1 && (["monthly", "yearly"] as PayPeriod[]).map((p) => (
-                  <button key={p} type="button" role="radio" aria-checked={wanted === p} onClick={() => setPeriod(p)} data-testid={`bp-${p}`} className={cn(pick, wanted === p ? "border-primary bg-primary/5" : "bg-card")}>
+                {(["monthly", "yearly"] as PayPeriod[]).map((p) => (
+                  <Button key={p} type="button" variant="ghost" role="radio" aria-checked={wanted === p} onClick={() => setPeriod(p)} data-testid={`bp-${p}`} className={cn(pick, wanted === p ? "border-primary bg-primary/5 hover:bg-primary/5" : "bg-card")}>
                     <span className="text-sm font-extrabold">{p === "yearly" ? "Yearly" : "Monthly"}</span>
                     <span className="mt-1 block"><Money amount={planPrice(plan, p)} currency={currency} className="text-xl" /></span>
                     <span className="block text-xs text-muted-foreground">{p === "yearly" ? (planMonthsFree(plan) > 0 ? `${planMonthsFree(plan)} month${planMonthsFree(plan) === 1 ? "" : "s"} free` : "One payment a year") : "Pay each month"}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
+              </SetupCard>}
               {periods.length === 1 && wanted && <p className="text-sm font-semibold" data-testid="bp-only-period">{wanted === "yearly" ? "Yearly" : "Monthly"}: <Money amount={planPrice(plan, wanted)} currency={currency} /></p>}
               {bankReady && btcReady && (
-                <div className="flex gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="How to pay">
-                  {(["bank", "bitcoin"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={t === "bitcoin" ? showBtc : !showBtc} onClick={() => setTab(t)} data-testid={`bp-tab-${t}`} className={cn("flex min-h-[44px] flex-1 items-center justify-center rounded-xl text-sm font-bold", (t === "bitcoin") === showBtc ? "bg-card shadow" : "text-muted-foreground")}>{t === "bank" ? "Bank transfer" : "Bitcoin"}</button>)}
-                </div>
+                <Tabs label="How to pay" value={showBtc ? "bitcoin" : "bank"} onChange={(id) => setTab(id as "bank" | "bitcoin")} size="lg" fullWidth idPrefix="bp-pay" testIdPrefix="bp-tab" options={[{ id: "bank", label: "Bank transfer", icon: Landmark }, { id: "bitcoin", label: "Bitcoin" }]} />
               )}
               {showBtc && wanted && <BitcoinPay period={wanted} pending={null} confirmations={btc.confirmations} onChanged={load} planId={plan.id} product="Business Pro" />}
               {!showBtc && wanted && settings && (
                 <>
-                  <Card><CardContent className="space-y-1.5 py-4 text-sm leading-relaxed">
-                    <p className="font-semibold">How to pay</p>
+                  <SetupCard icon={ListChecks} title="How to pay" help="Four steps in your bank app" bodyClassName="space-y-1.5 p-4 text-sm leading-relaxed">
                     <p>1. Open your bank app.</p>
                     <p>2. Send <b>{currency} {planPrice(plan, wanted).toFixed(2)}</b> to one of the accounts below.</p>
                     <p>3. Put your reference in the description.</p>
                     <p>4. Tap <b>I have paid</b>. Your plan turns on within a day.</p>
                     {settings.instructions && <p className="pt-1 text-muted-foreground">{settings.instructions}</p>}
-                  </CardContent></Card>
-                  <Card><CardContent className="py-4"><div className="flex items-center gap-3 rounded-2xl bg-muted p-3">
-                    <div className="flex-1"><p className="text-xs font-semibold text-muted-foreground">Your payment reference</p><p className="text-2xl font-black tracking-wider" data-testid="bp-reference">{reference}</p></div>
-                    <Button type="button" variant="outline" onClick={copy}>{copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}{copied ? "Copied" : "Copy"}</Button>
-                  </div></CardContent></Card>
+                  </SetupCard>
+                  <SetupCard icon={Copy} title="Your payment reference" help="Put it in the description of your payment">
+                    <div className="flex items-center gap-3 rounded-2xl bg-muted p-3">
+                      <p className="flex-1 text-2xl font-black tracking-wider" data-testid="bp-reference">{reference}</p>
+                      <Button type="button" variant="outline" onClick={copy}>{copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}{copied ? "Copied" : "Copy"}</Button>
+                    </div>
+                  </SetupCard>
                   {settings.accounts.map((a, i) => (
-                    <Card key={i}><CardContent className="space-y-1 py-4 text-sm" data-testid="bp-account">
-                      <p className="flex items-center gap-2 font-extrabold"><Landmark className="h-4 w-4 text-muted-foreground" aria-hidden="true" />{a.bank}</p>
+                    <SetupCard key={i} icon={Landmark} title={a.bank} help="Send your payment here" bodyClassName="space-y-1 p-4 text-sm" data-testid="bp-account">
                       {a.name && <p className="flex justify-between gap-3"><span className="text-muted-foreground">Account name</span><b>{a.name}</b></p>}
                       <p className="flex justify-between gap-3"><span className="text-muted-foreground">Account number</span><b>{a.number}</b></p>
                       <p className="flex justify-between gap-3"><span className="text-muted-foreground">Currency</span><b>{a.currency}</b></p>
-                    </CardContent></Card>
+                    </SetupCard>
                   ))}
                   <Msg error={error} />
-                  <Button className="min-h-[52px] w-full text-[15px]" onClick={iPaid} disabled={busy} data-testid="bp-paid"><Check className="h-5 w-5" aria-hidden="true" />I have paid</Button>
+                  <div className="flex justify-end"><Button size="xl" className="w-full sm:w-auto sm:px-8" onClick={iPaid} disabled={busy} data-testid="bp-paid"><Check className="h-5 w-5" aria-hidden="true" />I have paid</Button></div>
                 </>
               )}
             </>

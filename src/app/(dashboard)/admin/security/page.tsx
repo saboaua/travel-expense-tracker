@@ -1,15 +1,17 @@
 "use client";
 
-import { PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
+import { HeaderAction, HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
 import { Tabs } from "@/components/ui/tabs";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { addDaysISO, dayEndInstant, dayStartInstant, todayISO } from "@/lib/utils";
 import { useEffect, useState, useCallback } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AlertTriangle, Activity, Globe, RefreshCw, Filter, X } from "lucide-react";
+import { AlertTriangle, Activity, Globe, RefreshCw, Filter, ShieldCheck, X } from "lucide-react";
 import { actionText, actorName, changedText, groupOf, AUDIT_GROUPS, GROUP_HELP } from "@/lib/audit-view";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
@@ -154,10 +156,14 @@ export default function AdminSecurityPage() {
 
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 md:p-8 pb-24 space-y-6`}>
-      <PageHeader
-        title="Security & Audit"
-        description="Filter logins, threats, and user actions"
-        actions={<>
+      <BackLink href="/admin/settings">Admin</BackLink>
+      <AdminTitle
+        title="Security & audit"
+        sub="Filter logins, threats, and user actions"
+        icon={ShieldCheck}
+        tone="security"
+        chips={<StatusChip soft>{events.length} events</StatusChip>}
+        action={<>
           <Button variant="outline" size="sm" onClick={testWrite} disabled={testing}>
             {testing ? "Writing\u2026" : "Write test event"}
           </Button>
@@ -188,19 +194,14 @@ export default function AdminSecurityPage() {
         <Card><CardHeader className="pb-2"><CardDescription>Password changes</CardDescription></CardHeader><CardContent><p className="text-2xl font-bold">{stats.pwChanges}</p></CardContent></Card>
       </div>
 
-      <Card>
-        <CardHeader className="pb-3 flex flex-row items-center justify-between">
-          <CardTitle className="text-base flex items-center gap-2"><Filter className="h-4 w-4" /> Filters</CardTitle>
-          <Button type="button" variant="ghost" size="sm" className="gap-1" onClick={clearFilters}>
-            <X className="h-3.5 w-3.5" /> Clear
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <SetupCard icon={Filter} title="Filters" help="Choose the days and narrow the list" end={
+        <HeaderAction onClick={clearFilters}><X className="h-3.5 w-3.5" /> Clear</HeaderAction>
+      } bodyClassName="space-y-3">
           <div className="flex flex-wrap gap-2">
             {[1, 7, 30, 90].map((d) => (
-              <button key={d} type="button" onClick={() => setRange(d)} className="min-h-11 px-3.5 rounded-lg border text-sm hover:bg-accent">
+              <Button key={d} type="button" variant="outline" onClick={() => setRange(d)} className="px-3.5 font-normal">
                 {d === 1 ? "Last 24h" : `Last ${d} days`}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -275,8 +276,7 @@ export default function AdminSecurityPage() {
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+      </SetupCard>
 
       <Tabs
         semantics="group"
@@ -287,12 +287,7 @@ export default function AdminSecurityPage() {
       />
 
       {tab === "security" && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Security events</CardTitle>
-            <CardDescription>{events.length} result{events.length === 1 ? "" : "s"} from {from} to {to}</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <SetupCard icon={Activity} title="Security events" help={`${events.length} result${events.length === 1 ? "" : "s"} from ${from} to ${to}`} end={<HeaderChip>{events.length}</HeaderChip>}>
             {loading ? <p className="text-sm text-muted-foreground">Loading...</p> : events.length === 0 ? (
               <p className="text-sm text-muted-foreground py-8 text-center">No security events match these filters.</p>
             ) : (
@@ -312,17 +307,11 @@ export default function AdminSecurityPage() {
                 ))}
               </div>
             )}
-          </CardContent>
-        </Card>
+        </SetupCard>
       )}
 
       {tab === "audit" && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Audit trail</CardTitle>
-            <CardDescription>{audits.length} result{audits.length === 1 ? "" : "s"} from {from} to {to}</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <SetupCard icon={Globe} title="Audit trail" help={`${audits.length} result${audits.length === 1 ? "" : "s"} from ${from} to ${to}`} end={<HeaderChip>{audits.length}</HeaderChip>}>
             {loading ? <p className="text-sm text-muted-foreground">Loading...</p> : audits.length === 0 ? (
               <p className="text-sm text-muted-foreground py-8 text-center">No audit entries match these filters.</p>
             ) : (
@@ -349,8 +338,7 @@ export default function AdminSecurityPage() {
                 })}
               </div>
             )}
-          </CardContent>
-        </Card>
+        </SetupCard>
       )}
 
       <p className="text-xs text-muted-foreground flex items-center gap-1">

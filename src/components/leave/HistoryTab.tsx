@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { History } from "lucide-react";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Msg } from "@/components/leave/parts";
@@ -49,13 +51,13 @@ export function HistoryTab({ s }: { s: OrgState }) {
       {full ? (
         <div><label htmlFor="hist-group" className="mb-1 block text-xs text-muted-foreground">Show</label><Select id="hist-group" value={group} onChange={(e) => setGroup(e.target.value)} className="h-12" data-testid="hist-group">{AUDIT_GROUPS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}</Select></div>
       ) : <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground" data-testid="hist-limited">Showing the latest {BASIC} changes. The full history, with filters and older entries, is part of a business plan.</p>}
-      <section className="rounded-2xl border bg-card px-4">
+      <SetupCard icon={History} title="Changes" help="Who changed what, newest first" end={shown.length > 0 ? <HeaderChip>{shown.length}</HeaderChip> : undefined} bodyClassName="space-y-0 px-4 py-0">
         {busy && rows.length === 0 ? <p className="py-4 text-sm text-muted-foreground">Loading…</p> : shown.length === 0 ? <p className="py-4 text-sm text-muted-foreground" data-testid="hist-empty">Nothing here yet.</p> : (
           <ul className="divide-y">
             {shown.map(({ r, d }) => <li key={r.id} className="py-2.5 text-sm" data-testid="hist-row"><span className="block">{d.text}</span><span className="block text-xs text-muted-foreground">{when(r.created_at)}</span></li>)}
           </ul>
         )}
-      </section>
+      </SetupCard>
       {more && <Button variant="outline" className="h-11 w-full" disabled={busy} onClick={() => void load(rows.length)} data-testid="hist-more">Show older</Button>}
     </div>
   );

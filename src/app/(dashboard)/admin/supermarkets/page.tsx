@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ChevronRight, FileSpreadsheet, MapPin } from "lucide-react";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
-import { Card, CardContent } from "@/components/ui/card";
+import { ChevronRight, FileSpreadsheet, MapPin, ShoppingCart } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
 import { IconTile } from "@/components/ui/icon-tile";
 import { HubCountryChips } from "@/components/admin/HubCountryChips";
 import { SUPERMARKET_TOOLS } from "@/lib/admin-tools";
@@ -14,9 +15,9 @@ const ICONS = { doit: FileSpreadsheet, places: MapPin, community: FileSpreadshee
 export default function AdminSupermarketsPage() {
   return (
     <div className={`${PAGE_WIDTH.wide} space-y-5 p-4 md:p-8`}>
-      <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader title="Directory" description="Prices and places for supermarkets and other stores, for the Price tracker and the Best store map" />
-      <Card><CardContent className="divide-y p-0">
+      <BackLink href="/admin/settings">Admin</BackLink>
+      <AdminTitle title="Directory" sub="Prices and places for supermarkets and other stores, for the Price tracker and the Best store map" icon={ShoppingCart} tone="shop" chips={<StatusChip soft>{SUPERMARKET_TOOLS.length} tools</StatusChip>} />
+      <SetupCard icon={ShoppingCart} title="Directory tools" help="Tap a tool to open it" end={<HeaderChip>{SUPERMARKET_TOOLS.length} tools</HeaderChip>} bodyClassName="divide-y space-y-0 p-0">
         {SUPERMARKET_TOOLS.map((t) => {
           const Icon = ICONS[t.id];
           return (
@@ -27,7 +28,7 @@ export default function AdminSupermarketsPage() {
             </Link>
           );
         })}
-      </CardContent></Card>
+      </SetupCard>
     </div>
   );
 }

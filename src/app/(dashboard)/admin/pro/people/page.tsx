@@ -3,13 +3,12 @@
 import { ProSubHeader } from "@/components/admin/ProSubHeader";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Input } from "@/components/ui/input";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Tabs } from "@/components/ui/tabs";
-import { ToggleChip } from "@/components/ui/chip";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Crown, Lock, Briefcase } from "lucide-react";
+import { Check, Crown, Lock, Briefcase, Users, List, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { extendedEndsOn, planSummary, type ManualPeriod, type PlanRow } from "@/lib/plans";
 import { METHOD_LABEL, priceFor, userReference, type PayMethod, type PaymentSettings } from "@/lib/payments";
@@ -91,33 +90,33 @@ export default function AdminPlansPage() {
   return (
     <div className="space-y-6 p-4 md:p-8">
       <ProSubHeader active="people" title="People and access" description="Who has Pro, and until when. Pro switches off by itself after its end date." />
-      <Card><CardContent className="space-y-1 py-4 text-sm">
-        <p className="font-semibold">Plans</p>
+      <SetupCard icon={Info} title="Plans" help="Choose a person to give or end a plan" bodyClassName="space-y-1 text-sm">
         <p className="text-muted-foreground">Pro is for personal use. Business includes Pro for its owner, plus the business features. Choose a person to give or end a plan. What each plan includes is under Plan features.</p>
-      </CardContent></Card>
+      </SetupCard>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert variant="success">{notice}</Alert>}
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter">
-        {(["all", "business", "pro", "free"] as const).map((f) => (
-          <ToggleChip key={f} on={filter === f} onClick={() => setFilter(f)} className="inline-flex items-center gap-1.5">
-            {f === "business" && <Briefcase className="h-4 w-4" aria-hidden="true" />}{f === "pro" && <Crown className="h-4 w-4" aria-hidden="true" />}{f === "free" && <Lock className="h-4 w-4" aria-hidden="true" />}{f === "all" ? "All" : f === "business" ? "Business" : f === "pro" ? "Pro" : "Free"}
-          </ToggleChip>
-        ))}
-      </div>
+      <Tabs
+        label="Filter"
+        semantics="group"
+        fullWidth
+        value={filter}
+        onChange={(id) => setFilter(id as typeof filter)}
+        options={[{ id: "all", label: "All", icon: List }, { id: "business", label: "Business", icon: Briefcase }, { id: "pro", label: "Pro", icon: Crown }, { id: "free", label: "Free", icon: Lock }]}
+      />
 
       <div>
-      <Card><CardContent className="divide-y p-0">
+      <SetupCard icon={Users} title="People" help="Tap a person to change their plan" end={<HeaderChip>{rows.length}</HeaderChip>} bodyClassName="divide-y space-y-0 p-0">
         {loading && <p className="p-4 text-sm text-muted-foreground">Loading…</p>}
         {!loading && rows.length === 0 && <p className="p-4 text-sm text-muted-foreground">Nobody here yet.</p>}
         {rows.map(({ p, s, biz }) => (
-          <button key={p.id} type="button" onClick={() => choose(p.id)} className={cn("flex w-full items-center gap-3 p-4 text-left hover:bg-accent", pick === p.id && "bg-accent")} data-testid={`plan-person-${p.email}`}>
+          <Button key={p.id} type="button" variant="ghost" onClick={() => choose(p.id)} className={cn("h-auto w-full justify-start gap-3 whitespace-normal rounded-none p-4 text-left font-normal", pick === p.id && "bg-accent")} data-testid={`plan-person-${p.email}`}>
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 font-extrabold text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200" aria-hidden="true">{(p.name || "?")[0].toUpperCase()}</span>
             <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block truncate text-sm text-muted-foreground">{p.email}</span></span>
             <span className="text-right"><span className={cn("block text-sm font-extrabold", biz ? "text-indigo-700 dark:text-indigo-300" : s.pro ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>{biz ? `Business, ${p.business?.plan_name}` : s.title}</span><span className="block text-xs text-muted-foreground">{biz ? (p.business?.ends_on ? `Until ${p.business.ends_on}` : "No end date") : s.sub}</span></span>
-          </button>
+          </Button>
         ))}
-      </CardContent></Card>
+      </SetupCard>
 
       {chosen && (
         <BottomSheet title={`Plan for ${chosen.name}`} onClose={() => setPick(null)} testId="plan-editor" tall>
@@ -153,9 +152,7 @@ export default function AdminPlansPage() {
                     <div className="space-y-1"><label htmlFor="plan-amount" className="text-xs font-medium">Amount ({cfg?.currency ?? "USD"})</label><Input id="plan-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
                     <div className="space-y-1"><label htmlFor="plan-paid-on" className="text-xs font-medium">Date received</label><Input id="plan-paid-on" type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></div>
                   </div>
-                  <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Paid with">
-                    {(Object.keys(METHOD_LABEL) as PayMethod[]).map((m) => <ToggleChip key={m} on={method === m} onClick={() => setMethod(m)}>{METHOD_LABEL[m]}</ToggleChip>)}
-                  </div>
+                  <Tabs label="Paid with" semantics="group" wrap fullWidth value={method} onChange={(id) => setMethod(id as PayMethod)} options={(Object.keys(METHOD_LABEL) as PayMethod[]).map((m) => ({ id: m, label: METHOD_LABEL[m] }))} />
                   <div className="space-y-1"><label htmlFor="plan-ref" className="text-xs font-medium">Reference</label><Input id="plan-ref" value={ref} onChange={(e) => setRef(e.target.value)} /></div>
                   <div className="space-y-1"><label htmlFor="plan-note" className="text-xs font-medium">Note (optional)</label><Input id="plan-note" value={note} onChange={(e) => setNote(e.target.value)} /></div>
                 </>

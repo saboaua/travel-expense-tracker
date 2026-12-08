@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PageHeader } from "@/components/ui/page-header";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
 import Link from "next/link";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAccess } from "@/lib/use-access";
 import { IconTile } from "@/components/ui/icon-tile";
 import type { IconTone } from "@/lib/icon-tones";
 import { BRANDING_TOOLS, CATEGORY_TOOLS, CURRENCY_TOOLS, LEAVE_TOOLS, PRO_TOOL_COUNT, SUPERMARKET_TOOLS, TELEGRAM_TOOLS, USER_TOOLS } from "@/lib/admin-tools";
-import { Palette, Coins, Send, Tag, Users, LifeBuoy, CircleHelp, Tv, ShoppingCart, UserPlus, Crown, Images, CalendarDays, SwatchBook } from "lucide-react";
+import { Settings, Palette, Coins, Send, Tag, Users, LifeBuoy, CircleHelp, Tv, ShoppingCart, UserPlus, Crown, Images, CalendarDays, SwatchBook } from "lucide-react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
 const sections: { href: string; feature: string; title: string; description: string; icon: typeof Palette; tone: IconTone; tools?: number }[] = [
@@ -146,30 +146,32 @@ export default function AdminSettingsPage() {
   const visible = sections.filter((s) => role === "admin" || (s.feature !== "admin.only" && perms.has(s.feature)));
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 md:p-8 pb-24 space-y-6`}>
-      <PageHeader title="Global Settings" description={<>Configure branding, currencies, categories, Telegram, and users.</>} />
+      <AdminTitle title="Global settings" sub="Configure branding, currencies, categories, Telegram, and users." icon={Settings} chips={loaded ? <StatusChip soft>{visible.length} tools</StatusChip> : undefined} />
 
       {loaded && visible.length === 0 && <p className="text-sm text-muted-foreground">Nothing here is available for your role.</p>}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {visible.length > 0 && (
+      <SetupCard icon={Settings} title="All tools" help="Tap a tool to open it" end={<HeaderChip>{visible.filter((s) => s.tools != null).length} with sub-tools</HeaderChip>}>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {visible.map((s) => {
           const Icon = s.icon;
           return (
-            <Link key={s.href} href={s.href}>
-              <Card className="h-full hover:border-primary/50 transition-colors">
-                <CardHeader className="flex flex-row items-center gap-3 space-y-0 pb-2">
-                  <IconTile tone={s.tone} className="h-11 w-11"><Icon className="h-6 w-6" /></IconTile>
-                  <CardTitle className="min-w-0 flex-1 text-lg">{s.title}</CardTitle>
+            <Link key={s.href} href={s.href} className="flex h-full items-start gap-3 rounded-xl border p-3 transition-colors hover:border-primary/50 hover:bg-accent/40">
+              <IconTile tone={s.tone} className="h-11 w-11"><Icon className="h-6 w-6" /></IconTile>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 text-[15px] font-extrabold leading-tight">{s.title}</span>
                   {s.tools != null && <span className="rounded-full border bg-muted/60 px-2.5 py-0.5 text-xs font-semibold text-muted-foreground" data-testid={`tools-count-${s.href.split("/").pop()}`}>{s.tools} tools</span>}
                   {s.href === "/admin/pro" && waiting > 0 && <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-xs font-bold text-white" data-testid="pro-tile-waiting">{waiting} waiting</span>}
-                </CardHeader>
-                <CardContent>
-                  <CardDescription>{s.description}</CardDescription>
-                </CardContent>
-              </Card>
+                </span>
+                <span className="mt-1 block text-sm text-muted-foreground">{s.description}</span>
+              </span>
             </Link>
           );
         })}
       </div>
+      </SetupCard>
+      )}
     </div>
   );
 }

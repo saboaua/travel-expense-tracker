@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ToggleChip } from "@/components/ui/chip";
 import Link from "next/link";
 import { Bell, CheckCircle2, Coins, Fuel, Lock, Plus, ShoppingCart, Store, Zap } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SetupCard } from "@/components/ui/setup-card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { Money } from "@/components/ui/money";
 import { AmountField } from "@/components/personal/AmountField";
@@ -23,8 +25,6 @@ import { browserOutbox } from "@/lib/outbox";
 import { makeRowApi, saveRow } from "@/lib/row-outbox";
 import { addDaysISO, cn, formatCurrency, todayISO } from "@/lib/utils";
 
-const chip = (on: boolean) =>
-  `inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900" : "bg-background hover:bg-accent"}`;
 const label = "mb-1.5 block text-[13px] font-bold text-foreground/80";
 
 const TILES: { id: Dest; icon: typeof Coins; tone: "groceries" | "projects" | "utilities" | "spend" }[] = [
@@ -39,11 +39,11 @@ export function DestinationTiles({ value, onChange }: { value: Dest; onChange: (
         const on = value === t.id;
         const Icon = t.icon;
         return (
-          <button key={t.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(t.id)} data-testid={`dest-${t.id}`}
-            className={cn("flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border px-1 py-2.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", on ? "border-primary bg-primary/5 font-extrabold" : "bg-card font-semibold hover:bg-accent")}>
+          <Button variant="ghost" key={t.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(t.id)} data-testid={`dest-${t.id}`}
+            className={cn("h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto", "flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border px-1 py-2.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", on ? "border-primary bg-primary/5 font-extrabold" : "bg-card font-semibold hover:bg-accent")}>
             <IconTile tone={t.tone} className="h-9 w-9"><Icon className="h-[18px] w-[18px]" /></IconTile>
             {DESTS.find((d) => d.id === t.id)?.label}
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -58,9 +58,9 @@ function DateRow({ date, setDate }: { date: string; setDate: (d: string) => void
     <div>
       <span className={label}>Date</span>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Date">
-        <button type="button" aria-pressed={!pick && date === today} onClick={() => { setPick(false); setDate(today); }} className={chip(!pick && date === today)}>Today</button>
-        <button type="button" aria-pressed={!pick && date === yesterday} onClick={() => { setPick(false); setDate(yesterday); }} className={chip(!pick && date === yesterday)}>Yesterday</button>
-        <button type="button" aria-pressed={pick} onClick={() => setPick(true)} className={chip(pick)}>Pick a date</button>
+        <ToggleChip onClick={() => { setPick(false); setDate(today); }} on={!pick && date === today}>Today</ToggleChip>
+        <ToggleChip onClick={() => { setPick(false); setDate(yesterday); }} on={!pick && date === yesterday}>Yesterday</ToggleChip>
+        <ToggleChip onClick={() => setPick(true)} on={pick}>Pick a date</ToggleChip>
       </div>
       {pick && <Input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className="mt-2 h-12" aria-label="Date" />}
     </div>
@@ -119,13 +119,14 @@ export function QuickGroceries() {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-2xl border bg-card p-4" data-testid="quick-groceries">
+    <form onSubmit={submit} data-testid="quick-groceries">
+    <SetupCard icon={ShoppingCart} title="Groceries total" help="Just the amount and the store" bodyClassName="space-y-4">
       <div><label htmlFor="qg-amount" className={label}>Amount</label><AmountField id="qg-amount" amount={m.amount} onAmount={m.setAmount} currency={m.currency} onCurrency={m.setCurrency} choices={m.choices} others={[]} rate={m.rate} onRate={m.setRate} /></div>
       <div>
         <span className={label} id="qg-store">Which store?</span>
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby="qg-store">
-          {stores.map((s) => <button key={s} type="button" aria-pressed={store === s && !other} onClick={() => { setStore(s); setOther(false); }} className={chip(store === s && !other)}><Store className="h-4 w-4" aria-hidden="true" />{s}</button>)}
-          <button type="button" aria-pressed={other || stores.length === 0} onClick={() => { setOther(true); setStore(""); }} className={chip(other || stores.length === 0)} data-testid="store-other">{stores.length ? "Other store…" : "Type the store"}</button>
+          {stores.map((s) => <ToggleChip key={s} onClick={() => { setStore(s); setOther(false); }} on={store === s && !other}><Store className="h-4 w-4" aria-hidden="true" />{s}</ToggleChip>)}
+          <ToggleChip onClick={() => { setOther(true); setStore(""); }} on={other || stores.length === 0} data-testid="store-other">{stores.length ? "Other store…" : "Type the store"}</ToggleChip>
         </div>
         {(other || stores.length === 0) && <Input value={store} onChange={(e) => setStore(e.target.value)} placeholder="Store name" maxLength={120} className="mt-2 h-12 text-base" aria-label="Store name" data-testid="store-name" />}
       </div>
@@ -137,6 +138,7 @@ export function QuickGroceries() {
       {error && <Alert>{error}</Alert>}
       {done && <Alert variant="success" data-testid="quick-dest-done">{done}. <Link href="/personal/groceries" className="font-semibold underline">See Groceries</Link></Alert>}
       <Button type="submit" disabled={saving} className="h-12 w-full text-base" data-testid="quick-dest-save">{saving ? "Saving..." : "Save"}</Button>
+    </SetupCard>
     </form>
   );
 }
@@ -169,13 +171,14 @@ export function QuickFuel() {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-2xl border bg-card p-4" data-testid="quick-fuel">
+    <form onSubmit={submit} data-testid="quick-fuel">
+    <SetupCard icon={Fuel} title="Fuel fill-up" help="Amount, station and litres" bodyClassName="space-y-4">
       <div><label htmlFor="qf-amount" className={label}>Amount</label><AmountField id="qf-amount" amount={m.amount} onAmount={m.setAmount} currency={m.currency} onCurrency={m.setCurrency} choices={m.choices} others={[]} rate={m.rate} onRate={m.setRate} /></div>
       <div>
         <span className={label} id="qf-station">Which station? <span className="font-normal text-muted-foreground">(optional)</span></span>
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby="qf-station">
-          {stations.map((s) => <button key={s} type="button" aria-pressed={station === s && !other} onClick={() => { setStation(s); setOther(false); }} className={chip(station === s && !other)}><Fuel className="h-4 w-4" aria-hidden="true" />{s}</button>)}
-          <button type="button" aria-pressed={other || stations.length === 0} onClick={() => { setOther(true); setStation(""); }} className={chip(other || stations.length === 0)}>{stations.length ? "Other station…" : "Type the station"}</button>
+          {stations.map((s) => <ToggleChip key={s} onClick={() => { setStation(s); setOther(false); }} on={station === s && !other}><Fuel className="h-4 w-4" aria-hidden="true" />{s}</ToggleChip>)}
+          <ToggleChip onClick={() => { setOther(true); setStation(""); }} on={other || stations.length === 0}>{stations.length ? "Other station…" : "Type the station"}</ToggleChip>
         </div>
         {(other || stations.length === 0) && <Input value={station} onChange={(e) => setStation(e.target.value)} placeholder="Station name" maxLength={120} className="mt-2 h-12 text-base" aria-label="Station name" />}
       </div>
@@ -184,6 +187,7 @@ export function QuickFuel() {
       {error && <Alert>{error}</Alert>}
       {done && <Alert variant="success" data-testid="quick-dest-done">{done}. <Link href="/personal/fuel" className="font-semibold underline">See Fuel</Link></Alert>}
       <Button type="submit" disabled={saving} className="h-12 w-full text-base" data-testid="quick-dest-save">{saving ? "Saving..." : "Save"}</Button>
+    </SetupCard>
     </form>
   );
 }
@@ -197,7 +201,7 @@ export function QuickUtilities() {
   const kindsWaiting = new Set(waiting.map((b) => b.kind));
 
   return (
-    <div className="space-y-4 rounded-2xl border bg-card p-4" data-testid="quick-utilities">
+    <SetupCard icon={Zap} title="Utilities" help="Mark a bill paid or add one" bodyClassName="space-y-4" data-testid="quick-utilities">
       {loadError && <Alert>{loadError}</Alert>}
       {done && <Alert variant="success" data-testid="quick-dest-done"><CheckCircle2 className="mr-1 inline h-4 w-4" aria-hidden="true" />{done}</Alert>}
       {waiting.length > 0 && (
@@ -208,11 +212,11 @@ export function QuickUtilities() {
               const due = dueLabel(b, todayISO());
               return (
                 <li key={b.id}>
-                  <button type="button" onClick={() => { setDone(null); setPaying(b); }} data-testid="quick-bill" className="flex min-h-[62px] w-full items-center gap-3 rounded-2xl border bg-background px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <Button variant="ghost" type="button" onClick={() => { setDone(null); setPaying(b); }} data-testid="quick-bill" className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto flex min-h-[62px] w-full items-center gap-3 rounded-2xl border bg-background px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                     <IconTile tone="utilities" className="h-10 w-10"><Zap className="h-5 w-5" /></IconTile>
                     <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-extrabold">{kindLabel(b.kind)}{b.provider ? ` · ${b.provider}` : ""}</span><span className="block text-[12.5px] text-muted-foreground">{due.text} · <Money amount={Number(b.amount)} currency={b.currency} /></span></span>
                     <span className="shrink-0 text-xs font-bold text-primary">Mark paid</span>
-                  </button>
+                  </Button>
                 </li>
               );
             })}
@@ -223,17 +227,17 @@ export function QuickUtilities() {
       <div>
         {waiting.length > 0 && <span className={label}>Or</span>}
         {!another ? (
-          <button type="button" onClick={() => setAnother(true)} data-testid="quick-another" className="flex min-h-[62px] w-full items-center gap-3 rounded-2xl border bg-background px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <Button variant="ghost" type="button" onClick={() => setAnother(true)} data-testid="quick-another" className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto flex min-h-[62px] w-full items-center gap-3 rounded-2xl border bg-background px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             <IconTile tone="fixed" className="h-10 w-10"><Plus className="h-5 w-5" /></IconTile>
             <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-extrabold">Another utility</span><span className="block text-[12.5px] text-muted-foreground">Water, phone, internet, trash…</span></span>
-          </button>
+          </Button>
         ) : (
           <AnotherUtility rows={rows ?? []} waitingKinds={kindsWaiting} onSaved={(t) => { setDone(t); setAnother(false); reload(); }} onCancel={() => setAnother(false)} />
         )}
       </div>
       {rows !== null && waiting.length === 0 && !another && <p className="text-sm text-muted-foreground">No bills waiting. Add the one you just paid.</p>}
       {paying && <MarkPaidSheet bill={paying} onClose={() => setPaying(null)} onSaved={() => { setDone(`${kindLabel(paying.kind)} marked paid`); setPaying(null); reload(); }} />}
-    </div>
+    </SetupCard>
   );
 }
 
@@ -268,7 +272,7 @@ function AnotherUtility({ rows, waitingKinds, onSaved, onCancel }: { rows: BillR
       <div>
         <span className={label} id="qu-kind">Which utility?</span>
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby="qu-kind">
-          {UTILITY_KINDS.map((k) => <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => { setKind(k.id); setTouched(false); }} className={chip(kind === k.id)}>{k.label}</button>)}
+          {UTILITY_KINDS.map((k) => <ToggleChip key={k.id} onClick={() => { setKind(k.id); setTouched(false); }} on={kind === k.id}>{k.label}</ToggleChip>)}
         </div>
         {waitingKinds.has(kind) && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300" data-testid="quick-kind-waiting">You already have a {kindLabel(kind).toLowerCase()} bill waiting. Pick it above if this is the same one.</p>}
       </div>

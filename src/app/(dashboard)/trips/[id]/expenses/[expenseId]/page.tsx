@@ -9,8 +9,9 @@ import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Camera, Loader2, ScanText, Trash2, Upload, X } from "lucide-react";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { SetupCard } from "@/components/ui/setup-card";
+import { Camera, Loader2, Receipt, ScanText, Trash2, Upload, X } from "lucide-react";
 import { CategoryButtons } from "@/components/ui/category-buttons";
 import { useExpenseCategories } from "@/lib/use-categories";
 import { toUsd } from "@/lib/currencies";
@@ -214,33 +215,29 @@ export default function EditExpensePage() {
 
   const shownImage = preview || receiptUrl;
 
+  const lab = "text-sm font-bold";
   return (
-    <div className={`${PAGE_WIDTH.formColumn} p-4 md:p-8 pb-28`}>
-      <BackLink href={`/trips/${tripId}`} className="mb-6">Trip</BackLink>
-      <Card>
-        <CardHeader>
-          <CardTitle>Edit Expense</CardTitle>
-          <CardDescription>Change the details, replace the receipt, or delete this entry</CardDescription>
-          <OfflineNotice savedAt={savedAt} writable />
-        </CardHeader>
-        <CardContent>
-          {!loaded ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
-          ) : (
-            <form onSubmit={save} className="space-y-4">
+    <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 md:p-8 pb-28`}>
+      <BackLink href={`/trips/${tripId}`}>Trip</BackLink>
+      <PageTitle title="Edit Expense" sub="Change the details, replace the receipt, or delete this entry" icon={Receipt} tone="travel" />
+      <OfflineNotice savedAt={savedAt} writable />
+      {!loaded ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : (
+        <form onSubmit={save} className="space-y-4">
+          <SetupCard icon={Camera} title="Receipt" help="New photos are resized automatically">
               <div className="space-y-2">
-                <label className="text-sm font-medium">Receipt</label>
                 {shownImage ? (
                   <div className="relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={shownImage} alt="Receipt" decoding="async" className="w-full rounded-lg border max-h-80 object-contain bg-muted" />
-                    {preview && <button type="button" onClick={clearNew} className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 text-white" aria-label="Cancel new receipt"><X className="h-4 w-4" /></button>}
+                    {preview && <Button type="button" variant="secondary" size="icon" onClick={clearNew} className="absolute right-2 top-2 h-9 w-9 rounded-full bg-black/60 text-white hover:bg-black/70 md:h-9 md:w-9" aria-label="Cancel new receipt"><X className="h-4 w-4" /></Button>}
                     {preview && <p className="absolute bottom-2 left-2 text-xs bg-black/60 text-white px-2 py-1 rounded">New receipt — save to keep it</p>}
                   </div>
                 ) : <p className="text-sm text-muted-foreground">No receipt uploaded yet.</p>}
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => { fileInputRef.current?.setAttribute("capture", "environment"); fileInputRef.current?.click(); }} className="flex items-center justify-center gap-2 h-10 rounded-lg border text-sm"><Camera className="h-4 w-4" /> Take photo</button>
-                  <button type="button" onClick={() => { fileInputRef.current?.removeAttribute("capture"); fileInputRef.current?.click(); }} className="flex items-center justify-center gap-2 h-10 rounded-lg border text-sm"><Upload className="h-4 w-4" /> Upload new</button>
+                  <Button type="button" variant="outline" onClick={() => { fileInputRef.current?.setAttribute("capture", "environment"); fileInputRef.current?.click(); }} className="gap-2"><Camera className="h-4 w-4" /> Take photo</Button>
+                  <Button type="button" variant="outline" onClick={() => { fileInputRef.current?.removeAttribute("capture"); fileInputRef.current?.click(); }} className="gap-2"><Upload className="h-4 w-4" /> Upload new</Button>
                 </div>
                 {shownImage && (
                   <Button type="button" variant="tint" block onClick={readAgain} disabled={reading || saving}>
@@ -250,21 +247,22 @@ export default function EditExpensePage() {
                 )}
                 {readNote && <p className="text-xs text-muted-foreground flex items-start gap-1.5"><ScanText className="h-3.5 w-3.5 mt-0.5 shrink-0" />{readNote}</p>}
                 <input ref={fileInputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) pickFile(file); }} />
-                <p className="text-xs text-muted-foreground">New photos are resized automatically.</p>
               </div>
+          </SetupCard>
 
+          <SetupCard icon={Receipt} title="Details" help="Check them before you save">
               <div className="space-y-2">
-                <label className="text-sm font-medium">Merchant</label>
+                <label className={lab}>Merchant</label>
                 <Input value={merchant} onChange={(e) => setMerchant(e.target.value)} />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2 min-w-0">
-                  <label className="text-sm font-medium">Amount *</label>
+                  <label className={lab}>Amount *</label>
                   <Input type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} required className="w-full min-w-0" />
                 </div>
                 <div className="space-y-2 min-w-0">
-                  <label className="text-sm font-medium">Currency</label>
+                  <label className={lab}>Currency</label>
                   <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
                     {currencies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
                   </Select>
@@ -272,35 +270,38 @@ export default function EditExpensePage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">Rate to USD</label>
+                <label className={lab}>Rate to USD</label>
                 <Input type="number" step="0.000001" min="0" value={rate} onChange={(e) => setRate(e.target.value)} />
                 <p className="text-xs text-muted-foreground">1 {currency} = {rate || "0"} USD{usd != null && ` \u00b7 ${formatCurrency(usd, "USD")}`}</p>
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">Date *</label>
+                <label className={lab}>Date *</label>
                 <Input type="date" value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} required className="w-full min-w-0" />
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">Category</label>
+                <label className={lab}>Category</label>
                 <CategoryButtons options={categories} value={category} onChange={setCategory} />
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">Notes</label>
+                <label className={lab}>Notes</label>
                 <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
               </div>
 
               {error && <Alert>{error}</Alert>}
-              <Button type="submit" className="w-full" disabled={saving}>{saving ? "Saving\u2026" : "Save changes"}</Button>
-              <Button type="button" variant="outline" className="w-full gap-2 text-red-600" disabled={saving} onClick={remove}>
-                <Trash2 className="h-4 w-4" /> Delete expense
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
+          </SetupCard>
+          <SetupCard icon={Trash2} title="Danger zone" help="Deleting removes this expense and its receipt photo.">
+            <Button type="button" variant="dangerOutline" className="gap-2" disabled={saving} onClick={remove}>
+              <Trash2 className="h-4 w-4" /> Delete expense
+            </Button>
+          </SetupCard>
+          <div className="flex justify-end border-t pt-4 max-sm:sticky max-sm:bottom-20 max-sm:bg-background max-sm:pb-2">
+            <Button type="submit" size="xl" className="w-full sm:w-auto sm:px-10" disabled={saving}>{saving ? "Saving\u2026" : "Save changes"}</Button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

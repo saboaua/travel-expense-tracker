@@ -12,10 +12,11 @@ import { buildProducts } from "@/lib/personal/price-compare";
 import { TravelerUnlock } from "@/components/profile/TravelerBadge";
 import { knownCountry } from "@/components/personal/use-country";
 import { lastSharedLabel, oldPriceCount, sharedRows, shareNow } from "@/lib/personal/community";
-import { AccordionSection } from "@/components/ui/accordion";
+import { AccountCard } from "@/components/profile/AccountCard";
 import { TIERS, plural, progress, readBadge, tierOf, type BadgeState } from "@/lib/personal/badges";
 import { BadgeShield } from "@/components/profile/BadgeShield";
 import { LevelUpNotice } from "@/components/profile/LevelUpNotice";
+import { Switch } from "@/components/ui/switch";
 
 /** Profile > Community prices: the switch for sharing receipt prices (store, item name and price only), and a way to delete what was shared. */
 export function CommunityCard() {
@@ -125,28 +126,25 @@ export function CommunityCard() {
 
   if (!available) {
     return (
-      <AccordionSection id="community-prices" title="Community prices" icon={<Share2 />} tone="badges" summary="Not set up yet" description="Help everyone find cheaper groceries.">
+      <AccountCard id="community-prices" title="Community prices" icon={Share2} summary="Not set up yet" description="Help everyone find cheaper groceries.">
         <Alert variant="info">Community prices are not set up yet. An admin needs to run supabase/migration_shared_prices.sql.</Alert>
-      </AccordionSection>
+      </AccountCard>
     );
   }
   return (
     <>
     <LevelUpNotice check={check} />
     <TravelerUnlock check={check} />
-    <AccordionSection id="community-prices" title="Community prices" icon={<Share2 />} tone="badges" summary={on == null ? "" : on ? "Sharing is on" : "Off"} description="Help everyone find cheaper groceries. Off until you turn it on.">
+    <AccountCard id="community-prices" title="Community prices" icon={Share2} summary={on == null ? "" : on ? "Sharing is on" : "Off"} description="Help everyone find cheaper groceries. Off until you turn it on.">
       <div className="space-y-4" data-testid="community-card">
         {err && <Alert variant="error">{err}</Alert>}
         {msg && <Alert variant="success">{msg}</Alert>}
         <div className="flex items-center justify-between gap-3">
           <div>
-            <label htmlFor="profile-share-toggle" className="text-base font-semibold">Share my prices</label>
+            <span className="block text-base font-semibold">Share my prices</span>
             <p className="text-sm text-muted-foreground">{on ? "On. Thank you for helping." : "Off. Nothing is shared."}</p>
           </div>
-          <button id="profile-share-toggle" type="button" role="switch" aria-checked={on === true} disabled={busy || on == null} onClick={toggle} data-testid="profile-share-toggle" className={`relative h-8 w-14 shrink-0 rounded-full transition-colors disabled:opacity-60 ${on ? "bg-emerald-600" : "bg-slate-300 dark:bg-slate-600"}`}>
-            <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? "left-7" : "left-1"}`} />
-            <span className="sr-only">{on ? "On" : "Off"}</span>
-          </button>
+          <Switch checked={on === true} onChange={() => void toggle()} label="Share my prices" disabled={busy || on == null} testId="profile-share-toggle" />
         </div>
         {on && ruleNote && (
           <Alert variant="info">
@@ -175,7 +173,7 @@ export function CommunityCard() {
         {on && badge && <p className="text-xs text-muted-foreground">Deleting restarts your count at 0. Badges you earned stay on your shelf.</p>}
         <p className="text-center text-xs text-muted-foreground">Read the <Link href="/privacy" className="underline">Privacy Policy</Link></p>
       </div>
-    </AccordionSection>
+    </AccountCard>
     </>
   );
 }

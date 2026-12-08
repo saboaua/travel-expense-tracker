@@ -2,8 +2,9 @@
 
 import { Tabs } from "@/components/ui/tabs";
 import { useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock, Eye, EyeOff, FileText, FolderOpen, Image as ImageIcon, MoreVertical, Pencil, Search, ShieldCheck, Trash2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Eye, EyeOff, FileText, FolderOpen, Image as ImageIcon, Layers, MoreVertical, Pencil, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { cn, formatDate } from "@/lib/utils";
 import { DOC_SCOPES, docScope, documentStatus, expiryMeter, kindLabel, maskNumber, type DocLevel, type TravelDocument } from "@/lib/documents";
 
@@ -15,7 +16,6 @@ const CHIP: Record<DocLevel, string> = {
   none: "bg-muted text-muted-foreground",
 };
 const BAR: Record<DocLevel, string> = { ok: "bg-emerald-500", soon: "bg-amber-500", critical: "bg-red-500", expired: "bg-red-500", none: "bg-muted-foreground" };
-const ACCENT = BAR;
 const ICON_TILE: Record<DocLevel, string> = {
   ok: "bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300",
   none: "bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300",
@@ -30,26 +30,13 @@ type Filter = "all" | "attention" | "valid";
 
 function Tile({ icon: Icon, label, value, hint, tone }: { icon: typeof Clock; label: string; value: number; hint: string; tone: string }) {
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+    <div className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-muted-foreground sm:text-sm">{label}</span>
         <span className={cn("flex h-7 w-7 items-center justify-center rounded-lg sm:h-8 sm:w-8", tone)}><Icon className="h-4 w-4" aria-hidden="true" /></span>
       </div>
-      <p className="mt-2 text-2xl font-bold leading-none tracking-tight sm:text-3xl">{value}</p>
+      <p className="mt-2 font-mono text-2xl font-bold leading-none tracking-tight sm:text-3xl">{value}</p>
       <p className="mt-1.5 truncate text-xs text-muted-foreground">{hint}</p>
-    </div>
-  );
-}
-
-function SectionTitle({ dot, title, count, right }: { dot: string; title: string; count: number; right?: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
-        <span className={cn("h-2 w-2 rounded-full", dot)} aria-hidden="true" />
-        {title}
-        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground">{count}</span>
-      </h2>
-      {right && <span className="text-sm text-muted-foreground">{right}</span>}
     </div>
   );
 }
@@ -64,7 +51,7 @@ function RowActions({ doc, canView, onView, onEdit, onRemove }: { doc: TravelDoc
     const box = menu.current?.getBoundingClientRect();
     if (box && menu.current?.open) setUp(window.innerHeight - 96 - box.bottom < 170 && box.top > 170);
   };
-  const item = "flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm hover:bg-accent";
+  const item = "h-auto w-full justify-start gap-2 rounded-md px-3 py-2.5 text-left text-sm font-normal md:h-auto";
   return (
     <>
       <div className="hidden shrink-0 items-center gap-2 md:flex">
@@ -81,9 +68,9 @@ function RowActions({ doc, canView, onView, onEdit, onRemove }: { doc: TravelDoc
           <MoreVertical className="h-5 w-5" />
         </summary>
         <div className={cn("absolute right-0 z-20 w-40 rounded-lg border bg-card p-1 shadow-lg", up ? "bottom-full mb-1" : "mt-1")}>
-          {doc.file_path && canView && <button type="button" className={item} onClick={() => { close(); onView(); }}><Eye className="h-4 w-4" /> View</button>}
-          <button type="button" className={item} onClick={() => { close(); onEdit(); }}><Pencil className="h-4 w-4" /> Edit</button>
-          <button type="button" className={cn(item, "text-red-600")} onClick={() => { close(); onRemove(); }}><Trash2 className="h-4 w-4" /> Delete</button>
+          {doc.file_path && canView && <Button type="button" variant="ghost" className={item} onClick={() => { close(); onView(); }}><Eye className="h-4 w-4" /> View</Button>}
+          <Button type="button" variant="ghost" className={item} onClick={() => { close(); onEdit(); }}><Pencil className="h-4 w-4" /> Edit</Button>
+          <Button type="button" variant="ghost" className={cn(item, "text-red-600 hover:text-red-600")} onClick={() => { close(); onRemove(); }}><Trash2 className="h-4 w-4" /> Delete</Button>
         </div>
       </details>
     </>
@@ -98,9 +85,8 @@ function DocumentTile({ doc, today, url, revealed, toggleReveal, onView, onEdit,
   const isPdf = doc.file_path?.toLowerCase().endsWith(".pdf");
   const Icon = doc.kind === "passport" ? ShieldCheck : isPdf ? FileText : ImageIcon;
   return (
-    <li className="relative rounded-xl border bg-card p-4 pl-5 shadow-sm sm:pl-6 md:p-5 md:pl-7">
-      {/* No overflow clipping on the card, so the phone menu can open over the cards below; the bar rounds itself */}
-      <span className={cn("absolute inset-y-0 left-0 w-1.5 rounded-l-xl", meter ? ACCENT[st.level] : "bg-muted-foreground/30")} aria-hidden="true" />
+    <li className="relative py-3.5">
+      {/* No overflow clipping on the row, so the phone menu can open over the rows below */}
       <div className="grid items-center gap-x-6 gap-y-3 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)_auto]">
         <div className="flex min-w-0 items-center gap-3 pr-10 md:pr-0">
           <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl md:h-11 md:w-11", ICON_TILE[st.level])}><Icon className="h-5 w-5" aria-hidden="true" /></div>
@@ -115,9 +101,9 @@ function DocumentTile({ doc, today, url, revealed, toggleReveal, onView, onEdit,
               {doc.document_number && (
                 <span className="inline-flex items-center gap-1">
                   · <span className="font-mono">{revealed ? doc.document_number : maskNumber(doc.document_number)}</span>
-                  <button type="button" onClick={toggleReveal} className="rounded p-0.5 hover:bg-accent" aria-label={revealed ? "Hide number" : "Show number"}>
+                  <Button type="button" variant="ghost" size="icon" onClick={toggleReveal} className="h-6 w-6 md:h-6 md:w-6" aria-label={revealed ? "Hide number" : "Show number"}>
                     {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  </button>
+                  </Button>
                 </span>
               )}
             </p>
@@ -168,12 +154,12 @@ export function DocumentList({ docs, urls, revealed, toggleReveal, today, compac
   const matches = (d: TravelDocument) =>
     !q || [d.title, kindLabel(d.kind), d.issuing_country, d.document_number, d.notes].some((v) => (v || "").toLowerCase().includes(q));
   const groups = [
-    { key: "attention", title: "Needs attention", dot: "bg-amber-500", right: "Renew these first", list: attention.filter(matches), show: filter !== "valid" },
-    { key: "valid", title: "Valid", dot: "bg-emerald-500", right: "", list: valid.filter(matches), show: filter !== "attention" },
+    { key: "attention", title: "Needs attention", icon: AlertTriangle, help: "Renew these first", list: attention.filter(matches), show: filter !== "valid" },
+    { key: "valid", title: "Valid", icon: CheckCircle2, help: "Not close to expiry", list: valid.filter(matches), show: filter !== "attention" },
   ].filter((g) => g.show && g.list.length > 0);
 
-  const tiles = (list: TravelDocument[]) => (
-    <ul className="space-y-3">
+  const tiles = (list: TravelDocument[], bare = false) => (
+    <ul className={cn("divide-y", !bare && "px-4")}>
       {list.map((d) => (
         <DocumentTile
           key={d.id} doc={d} today={today} url={d.file_path ? urls[d.file_path] ?? null : null} revealed={revealed.has(d.id)} toggleReveal={() => toggleReveal(d.id)}
@@ -183,7 +169,7 @@ export function DocumentList({ docs, urls, revealed, toggleReveal, today, compac
     </ul>
   );
 
-  if (compact) return tiles(docs);
+  if (compact) return tiles(docs, true);
 
   const tabs: { id: Filter; label: string; count: number }[] = [
     { id: "all", label: "All", count: docs.length },
@@ -201,7 +187,7 @@ export function DocumentList({ docs, urls, revealed, toggleReveal, today, compac
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs label="Document filter" value={filter} onChange={(id) => setFilter(id as typeof filter)} options={tabs.map((t) => ({ id: t.id, label: t.id === "attention" ? <><span className="sm:hidden">Attention</span><span className="hidden sm:inline">Needs attention</span></> : t.label, count: t.count }))} />
+        <Tabs label="Document filter" value={filter} onChange={(id) => setFilter(id as typeof filter)} options={tabs.map((t) => ({ id: t.id, icon: t.id === "all" ? Layers : t.id === "attention" ? AlertTriangle : CheckCircle2, label: t.id === "attention" ? <><span className="sm:hidden">Attention</span><span className="hidden sm:inline">Needs attention</span></> : t.label, count: t.count }))} />
         <div className="relative sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <input
@@ -209,7 +195,7 @@ export function DocumentList({ docs, urls, revealed, toggleReveal, today, compac
             className="h-10 w-full rounded-lg border bg-background pl-9 pr-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
-            <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+            <Button type="button" variant="ghost" size="icon" onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-0 top-1/2 h-9 w-9 -translate-y-1/2 text-muted-foreground md:h-9 md:w-9"><X className="h-4 w-4" /></Button>
           )}
         </div>
       </div>
@@ -218,10 +204,9 @@ export function DocumentList({ docs, urls, revealed, toggleReveal, today, compac
         <p className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">{q ? "No document matches your search." : "Nothing in this list."}</p>
       ) : (
         groups.map((g) => (
-          <section key={g.key} className="space-y-3">
-            <SectionTitle dot={g.dot} title={g.title} count={g.list.length} right={g.right} />
+          <SetupCard key={g.key} icon={g.icon} title={g.title} help={g.help} end={<HeaderChip>{g.list.length}</HeaderChip>} bodyClassName="space-y-0 p-0">
             {tiles(g.list)}
-          </section>
+          </SetupCard>
         ))
       )}
     </div>

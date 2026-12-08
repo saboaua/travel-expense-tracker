@@ -5,14 +5,15 @@ import { Repeat } from "lucide-react";
 import { createPortal } from "react-dom";
 import { Money } from "@/components/ui/money";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, CalendarPlus, ExternalLink, Plus, TrendingUp, Upload, X, Clock } from "lucide-react";
+import { AlertTriangle, Bell, CalendarPlus, ExternalLink, ListChecks, Plus, TrendingUp, Upload, X, Clock } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { SUBSCRIPTION_COLS, SUBSCRIPTION_COLS_LOGO, SUBSCRIPTION_COLS_PAY, isMissingColumn } from "@/lib/columns";
 import { PaidWithPicker } from "@/components/personal/PaidWithPicker";
 import { paidLabel, type PaidWith } from "@/lib/paid-with";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { HeaderAction, HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { SubLogo } from "@/components/logos/SubLogo";
 import { SubLogoChoice } from "@/components/logos/SubLogoChoice";
 import { cleanDomain, type LibraryLogo } from "@/lib/logo-match";
@@ -31,7 +32,6 @@ import { Tabs } from "@/components/ui/tabs";
 const FILTERS = ["All", "Yearly", "Paused"] as const;
 const blank = (today: string): SubInput => ({ name: "", price: "", currency: "USD", cycle: "monthly", next_payment: today, category: "", trial_ends: "", split_count: "1", remind_days: "3", cancel_url: "", notes: "" });
 
-const label = "text-xs font-semibold uppercase tracking-wider text-muted-foreground";
 const field = "flex flex-col gap-1.5 text-sm font-medium";
 
 function whenText(days: number) {
@@ -155,13 +155,8 @@ export function SubscriptionsView() {
 
   return (
     <>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight md:text-3xl"><TileButton id="subscriptions" icon={Repeat} tone="subscriptions" />Subscriptions</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Only you see these. No bank login needed.</p>
-        </div>
-        <Button onClick={() => open()} className="w-full shrink-0 sm:w-auto"><Plus className="h-4 w-4" /> Add subscription</Button>
-      </div>
+      <PageHeader plain icon={<TileButton id="subscriptions" icon={Repeat} tone="subscriptions" />} title="Subscriptions" description="Only you see these. No bank login needed."
+        actions={<>{subs && <StatusChip soft>{active.length} active</StatusChip>}<Button onClick={() => open()} className="shrink-0"><Plus className="h-4 w-4" /> Add subscription</Button></>} />
 
       {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">{error}</p>}
       {note && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">{note}</p>}
@@ -169,50 +164,46 @@ export function SubscriptionsView() {
 
       {subs && (
         <>
-          <section className="rounded-2xl bg-primary p-5 text-primary-foreground">
-            <p className="text-sm opacity-85">You spend per month</p>
+          <section className="rounded-2xl border bg-card p-5 shadow-sm">
+            <p className="text-[13px] font-bold text-muted-foreground">You spend per month</p>
             <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-4xl font-bold tracking-tight"><Money amount={monthly} currency={headCurrency} /></span>
-              <span className="text-sm opacity-85">{formatCurrency(Math.round(monthly * 12), headCurrency)} a year</span>
+              <span className="text-sm text-muted-foreground">{formatCurrency(Math.round(monthly * 12), headCurrency)} a year</span>
             </p>
-            <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-              <span className="rounded-full bg-white/15 px-2.5 py-1">{active.length} active</span>
-              <span className="rounded-full bg-white/15 px-2.5 py-1">Yearly plans counted per month</span>
-              {usd == null && totals.length > 1 && <span className="rounded-full bg-white/15 px-2.5 py-1">{totals.map((t) => formatCurrency(t.monthly, t.currency)).join(" + ")}</span>}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <StatusChip soft>{active.length} active</StatusChip>
+              <StatusChip>Yearly plans counted per month</StatusChip>
+              {usd == null && totals.length > 1 && <StatusChip>{totals.map((t) => formatCurrency(t.monthly, t.currency)).join(" + ")}</StatusChip>}
             </div>
           </section>
 
           {looks.length > 0 && (
             <>
-              <h2 className={label}>Needs a look</h2>
-              <Card className="divide-y">
+              <SetupCard icon={AlertTriangle} title="Needs a look" help="Trials ending and price rises" end={<HeaderChip>{looks.length}</HeaderChip>} bodyClassName="space-y-0 p-0">
                 {looks.map((a) => {
                   const s = subs.find((x) => x.id === a.id)!;
                   return (
-                    <div key={`${a.kind}-${a.id}`} className="flex items-center gap-3 p-3">
-                      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", a.kind === "trial" ? "bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300" : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300")}>
+                    <div key={`${a.kind}-${a.id}`} className="flex items-center gap-3 border-t p-3 first:border-0">
+                      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", a.kind === "trial" ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300")}>
                         {a.kind === "trial" ? <Clock className="h-5 w-5" /> : <TrendingUp className="h-5 w-5" />}
                       </span>
-                      <button type="button" onClick={() => open(s)} className="min-w-0 flex-1 text-left">
+                      <Button type="button" variant="ghost" onClick={() => open(s)} className="h-auto min-w-0 flex-1 flex-col items-start justify-start whitespace-normal p-0 text-left font-normal hover:bg-transparent md:h-auto">
                         <span className="block text-sm font-semibold">{a.name}</span>
                         <span className="block text-sm text-muted-foreground">{a.text}</span>
-                      </button>
+                      </Button>
                       {s.cancel_url && <a href={s.cancel_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-semibold hover:bg-accent">Cancel link</a>}
                     </div>
                   );
                 })}
-              </Card>
+              </SetupCard>
             </>
           )}
 
-          <div className="flex items-center justify-between">
-            <h2 className={label}>Coming up</h2>
-            {active.length > 0 && <button type="button" onClick={download} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary"><CalendarPlus className="h-4 w-4" /> Add to my calendar</button>}
-          </div>
-          {soon.length === 0 ? <p className="text-sm text-muted-foreground">Nothing is due in the next 30 days.</p> : (
-            <Card className="divide-y">
+          <SetupCard icon={Clock} title="Coming up" help="Due in the next 30 days" end={active.length > 0 ? <HeaderAction onClick={download}><CalendarPlus className="h-3.5 w-3.5" /> Add to my calendar</HeaderAction> : undefined} bodyClassName="space-y-0 p-0">
+          {soon.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nothing is due in the next 30 days.</p> : (
+            <div className="divide-y">
               {soon.map((s) => (
-                <button key={s.id} type="button" onClick={() => open(s)} className="flex min-h-14 w-full items-center gap-3 p-3 text-left">
+                <Button key={s.id} type="button" variant="ghost" onClick={() => open(s)} className="h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-none p-3 text-left font-normal md:h-auto">
                   <SubLogo logo={s.logo} name={s.name} tone="primary" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{s.name}</span>
@@ -220,12 +211,13 @@ export function SubscriptionsView() {
                     <RenewalBar s={s} today={today} />
                   </span>
                   <span className="text-right text-sm font-semibold"><Money amount={myShare(s)} currency={s.currency} />{s.split_count > 1 && <span className="block text-xs font-normal text-muted-foreground">of {formatCurrency(s.price, s.currency)}</span>}</span>
-                </button>
+                </Button>
               ))}
-            </Card>
+            </div>
           )}
+          </SetupCard>
 
-          <h2 className={label}>All my subscriptions</h2>
+          <SetupCard icon={ListChecks} title="All my subscriptions" help="Filter by plan or category" end={<HeaderChip>{shown.length}</HeaderChip>}>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter">
             {FILTERS.map((f) => (
               <ToggleChip key={f} on={filter === f} onClick={() => setFilter(f)}>{f}</ToggleChip>
@@ -237,9 +229,9 @@ export function SubscriptionsView() {
           {shown.length === 0 ? (
             <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{subs.length === 0 ? "Add your first subscription, or import a CSV file." : "Nothing matches this filter."}</p>
           ) : (
-            <Card className="divide-y">
+            <div className="-mx-4 divide-y border-y">
               {shown.map((s) => (
-                <button key={s.id} type="button" onClick={() => open(s)} className="flex min-h-14 w-full items-center gap-3 p-3 text-left">
+                <Button key={s.id} type="button" variant="ghost" onClick={() => open(s)} className="h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-none p-3 text-left font-normal md:h-auto">
                   <SubLogo logo={s.logo} name={s.name} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{s.name}{s.status !== "active" && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{s.status}</span>}</span>
@@ -247,15 +239,16 @@ export function SubscriptionsView() {
                     <RenewalBar s={s} today={today} />
                   </span>
                   <span className="text-sm font-semibold"><Money amount={myShare(s)} currency={s.currency} /></span>
-                </button>
+                </Button>
               ))}
-            </Card>
+            </div>
           )}
           <div className="flex items-center justify-between rounded-xl border bg-muted/40 p-3 text-sm text-muted-foreground">
             <span>Import a CSV with columns: name, price, currency, billing, date.</span>
-            <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-primary"><Upload className="h-4 w-4" /> Import</button>
+            <Button type="button" variant="tint" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" /> Import</Button>
             <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" aria-label="Import a CSV file" onChange={(e) => void onCsv(e.target.files?.[0])} />
           </div>
+          </SetupCard>
         </>
       )}
 
@@ -264,7 +257,7 @@ export function SubscriptionsView() {
           <div className="flex max-h-full w-full max-w-lg flex-col rounded-t-2xl bg-background md:rounded-2xl">
             <div className="flex shrink-0 items-center justify-between px-5 pt-4">
               <h2 className="text-lg font-bold">{editing.id ? "Edit subscription" : "Add a subscription"}</h2>
-              <button type="button" onClick={() => setEditing(null)} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-accent"><X className="h-5 w-5" /></button>
+              <Button type="button" variant="ghost" size="icon" onClick={() => setEditing(null)} aria-label="Close"><X className="h-5 w-5" /></Button>
             </div>
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-3">
             <label className={field}>Name<Input value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={80} /></label>

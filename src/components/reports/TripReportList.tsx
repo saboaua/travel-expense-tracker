@@ -4,7 +4,8 @@ import { Select } from "@/components/ui/select";
 import { Money } from "@/components/ui/money";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Archive, Check, Crown, Download, Image as ImageIcon, MapPin, CalendarDays, Search, ArrowUpRight } from "lucide-react";
+import { Archive, Check, CheckSquare, Crown, Download, Image as ImageIcon, Layers, MapPin, CalendarDays, Plane, Search, ArrowUpRight } from "lucide-react";
+import { Tabs } from "@/components/ui/tabs";
 import { formatDateRange } from "@/lib/utils";
 
 export type TripReportRow = {
@@ -35,17 +36,6 @@ export function TripReportList({ trips, year, locked = false, upgradeHref = "/pl
       .sort((a, b) => (sort === "spend" ? b.total - a.total : b.start_date.localeCompare(a.start_date)));
   }, [trips, query, filter, sort]);
 
-  const chip = (value: Filter, label: string) => (
-    <button
-      type="button"
-      onClick={() => setFilter(value)}
-      aria-pressed={filter === value}
-      className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-xs font-medium transition-colors md:min-h-8 md:px-3 ${filter === value ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-accent"}`}
-    >
-      {label}
-    </button>
-  );
-
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -60,9 +50,7 @@ export function TripReportList({ trips, year, locked = false, upgradeHref = "/pl
           />
         </div>
         <div className="flex items-center gap-2">
-          {chip("all", "All")}
-          {chip("active", "Active")}
-          {chip("completed", "Completed")}
+          <Tabs label="Trip status" semantics="group" size="sm" value={filter} onChange={(id) => setFilter(id as Filter)} options={[{ id: "all", label: "All", icon: Layers }, { id: "active", label: "Active", icon: Plane }, { id: "completed", label: "Completed", icon: CheckSquare }]} />
           <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="w-auto min-w-fit h-11 px-2 text-xs py-0 md:h-9" aria-label="Sort trips">
             <option value="recent">Newest</option>
             <option value="spend">Highest spend</option>
@@ -77,7 +65,7 @@ export function TripReportList({ trips, year, locked = false, upgradeHref = "/pl
           {list.map((t) => {
             const completed = t.status === "completed";
             return (
-              <li key={t.id} className="rounded-xl border bg-card p-4 shadow-sm">
+              <li key={t.id} className="rounded-xl border bg-card p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -85,7 +73,7 @@ export function TripReportList({ trips, year, locked = false, upgradeHref = "/pl
                       {completed ? (
                         <span className="inline-flex items-center gap-1 rounded-full border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"><Check className="h-3 w-3" /> Completed</span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Active</span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Active</span>
                       )}
                     </div>
                     <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">

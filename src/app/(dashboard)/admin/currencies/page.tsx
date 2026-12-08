@@ -1,13 +1,15 @@
 "use client";
 
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
 import { Alert } from "@/components/ui/alert";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AccordionGroup, AccordionSection } from "@/components/ui/accordion";
-import { Coins, Plus } from "lucide-react";
+import { ArrowRightLeft, Coins, Plus } from "lucide-react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { getUsdAwgRate, validRate } from "@/lib/usd-rate";
 
@@ -91,13 +93,13 @@ export default function AdminCurrenciesPage() {
 
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 md:p-8 pb-24 space-y-6`}>
-      <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader title="Currencies" description={<>Turn currencies on or off. Only enabled ones appear when adding a trip or expense.</>} />
+      <BackLink href="/admin/settings">Admin</BackLink>
+      <AdminTitle title="Currencies" sub="Turn currencies on or off. Only enabled ones appear when adding a trip or expense." icon={Coins} tone="money" chips={loading ? undefined : <StatusChip soft>{rows.filter((r) => r.enabled).length} of {rows.length} on</StatusChip>} />
 
       {error && <Alert>{error}</Alert>}
 
-      <form onSubmit={saveAwgRate} className="space-y-3 rounded-2xl border bg-card p-4" data-testid="usd-awg-form">
-        <h2 className="text-base font-bold">USD to AWG rate</h2>
+      <SetupCard icon={ArrowRightLeft} title="USD to AWG rate" help="One rate for the card, subscriptions and IPTV">
+      <form onSubmit={saveAwgRate} className="space-y-3" data-testid="usd-awg-form">
         <p className="text-sm text-muted-foreground">One rate for the credit card, subscriptions on the card and new IPTV payments. The florin is pegged at 1.79. Rates already saved on past IPTV payments do not change.</p>
         <div className="flex items-end gap-3">
           <label className="flex-1 text-sm font-medium">AWG for 1 USD<Input inputMode="decimal" value={awgRate} onChange={(e) => setAwgRate(e.target.value)} data-testid="usd-awg-input" className="mt-1.5" /></label>
@@ -105,6 +107,7 @@ export default function AdminCurrenciesPage() {
         </div>
         {rateNote && <p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-300" data-testid="usd-awg-note">{rateNote}</p>}
       </form>
+      </SetupCard>
 
       <AccordionGroup className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
       <AccordionSection id="available" title="Available currencies" icon={<Coins />} tone="money" summary={loading ? "Loading…" : `${rows.filter((r) => r.enabled).length} of ${rows.length} turned on`} description="Rate is USD per 1 unit. Leave it empty to use the live market rate.">

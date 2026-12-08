@@ -8,9 +8,8 @@ import { SharedTrips } from "@/components/sharing/SharedTrips";
 import { tripBadge } from "@/lib/trip-card";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { ChevronRight, Camera } from "lucide-react";
+import { HeaderAction, SetupCard } from "@/components/ui/setup-card";
+import { ChevronRight, Camera, Plane } from "lucide-react";
 import { formatDate, formatDateRange, todayISO, daysBetween } from "@/lib/utils";
 import { DashboardHeader } from "@/components/DashboardHeader";
 import { buildScanOptions } from "@/lib/scan-destination";
@@ -255,17 +254,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       <LeaveCards />
 
       {/* Active Trips: hidden when there are none */}
-      {activeTripsList.length > 0 && <Card className="max-md:border-0 max-md:bg-transparent max-md:shadow-none">
-        <CardHeader className="flex flex-row items-center justify-between gap-3 max-md:px-0">
-          <div className="min-w-0 space-y-1">
-            <CardTitle>Active Trips</CardTitle>
-            <CardDescription>Your ongoing and upcoming travels. Completed trips are in Trips.</CardDescription>
-          </div>
-          <Link href="/trips">
-            <Button variant="outline" size="sm">See all</Button>
-          </Link>
-        </CardHeader>
-        <CardContent className="space-y-4 max-md:px-0 max-md:pb-0">
+      {activeTripsList.length > 0 && <SetupCard icon={Plane} title="Active Trips" help="Your ongoing and upcoming travels. Completed trips are in Trips." end={<Link href="/trips"><HeaderAction>See all</HeaderAction></Link>}>
+        <div className="space-y-4">
           {(
             <>
               {featured && (() => {
@@ -329,8 +319,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
               )}
             </>
           )}
-        </CardContent>
-      </Card>}
+        </div>
+      </SetupCard>}
 
       {/* Trips partners shared with me: photo, dates and flights, no amounts */}
       <SharedTrips kind="trip" />

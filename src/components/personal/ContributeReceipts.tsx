@@ -2,9 +2,11 @@
 
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Loader2, ImagePlus, Users } from "lucide-react";
+import { Loader2, ImagePlus, Users } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { IconTile } from "@/components/ui/icon-tile";
+import { SetupCard } from "@/components/ui/setup-card";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { compressReceiptImage } from "@/lib/compress-image";
@@ -139,8 +141,8 @@ export function ContributeReceipts() {
 
   const head = (
     <>
-      <Link href="/personal/groceries" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
-      <h1 className="text-2xl font-bold">Contribute receipts</h1>
+      <BackLink href="/personal/groceries">Groceries</BackLink>
+      <PageHeader plain icon={<IconTile tone="groceries" className="h-11 w-11"><Users className="h-[22px] w-[22px]" /></IconTile>} title="Contribute receipts" />
     </>
   );
   const box = `${PAGE_WIDTH.formColumn} p-4 pb-28 md:p-8`;
@@ -151,13 +153,12 @@ export function ContributeReceipts() {
     return (
       <div className={box} data-testid="contribute-gate">
         {head}
-        <div className="mt-4 space-y-3 rounded-2xl border bg-card p-4">
-          <div className="flex items-center gap-2"><Users className="h-5 w-5 shrink-0 text-teal-700" aria-hidden="true" /><h2 className="text-lg font-bold leading-tight">Turn on community sharing first</h2></div>
+        <SetupCard icon={Users} title="Turn on community sharing first" help="Sharing has to be on" className="mt-4" bodyClassName="space-y-3 p-4">
           <p className="text-sm leading-relaxed text-muted-foreground">Prices from your receipts are shared with other shoppers, so sharing has to be on. Only the shop, products, sizes and prices are used. Your name, card and loyalty numbers never are.</p>
           {err && <Alert>{err}</Alert>}
           {setupMissing && <Alert>Community receipts are not set up yet. Ask the admin to run migration_receipt_batches.sql.</Alert>}
           <Button type="button" onClick={turnOn} disabled={busy || setupMissing} className="h-12 w-full text-base" data-testid="contribute-turn-on">{busy ? "Turning on..." : "Turn on and continue"}</Button>
-        </div>
+        </SetupCard>
       </div>
     );
   }
@@ -177,7 +178,8 @@ export function ContributeReceipts() {
       {err && <Alert className="mt-3">{err}</Alert>}
 
       {rows.length > 0 && (
-        <ul className="mt-4 overflow-hidden rounded-2xl border bg-card" data-testid="contribute-list">
+        <SetupCard icon={ImagePlus} title="Your receipts" help={`${rows.length} so far`} className="mt-4" bodyClassName="p-0" data-testid="contribute-list">
+        <ul>
           {rows.map((r) => {
             const st = statusOf(r.status);
             return (
@@ -187,12 +189,13 @@ export function ContributeReceipts() {
                   {r.path && thumbs[r.path] ? <img src={thumbs[r.path]} alt="" className="h-full w-full object-cover" /> : null}
                 </span>
                 <span className="min-w-0 flex-1"><b className="block truncate text-sm font-semibold">{r.store || `Receipt from ${formatDate(r.created_at)}`}</b><span className="block text-[12.5px] text-muted-foreground">{uploadNote(r)}</span></span>
-                {(r.status === "uploaded" || r.status === "failed") ? <button type="button" onClick={() => remove(r)} className="min-h-9 rounded-full px-3 text-xs font-semibold text-muted-foreground" data-testid="contribute-remove">Remove</button> : null}
+                {(r.status === "uploaded" || r.status === "failed") ? <Button variant="ghost" type="button" onClick={() => remove(r)} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto min-h-9 rounded-full px-3 text-xs font-semibold text-muted-foreground" data-testid="contribute-remove">Remove</Button> : null}
                 <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${TONE[st.tone]}`}>{st.label}</span>
               </li>
             );
           })}
         </ul>
+        </SetupCard>
       )}
 
       <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">Only the shop, products, sizes and prices are kept. Not your name, card or loyalty number. Photos are deleted after review{limits ? `, and never kept longer than ${limits.keep_days} days` : ""}.</p>

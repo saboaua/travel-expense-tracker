@@ -3,6 +3,7 @@
 import { useBrand } from "@/lib/use-brand";
 import { useEffect, useState } from "react";
 import { CalendarCheck, CalendarPlus, Check, CloudOff, MapPin, RefreshCw, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   REMINDERS,
@@ -113,15 +114,15 @@ export function CalendarSheet({
         <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-muted sm:hidden" aria-hidden="true" />
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold">{state === "none" ? "Add to calendar" : "In your calendar"}</h2>
-          <button type="button" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground" aria-label="Close">
+          <Button type="button" variant="ghost" size="icon" onClick={onClose} className="rounded-full bg-muted text-muted-foreground hover:text-foreground" aria-label="Close">
             <X className="h-5 w-5" />
-          </button>
+          </Button>
         </div>
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-1">
           <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-3">
             <div className="flex h-14 w-[52px] shrink-0 flex-col items-center justify-center rounded-lg bg-background shadow-sm" aria-hidden="true">
-              <span className="text-[11px] font-bold tracking-wide text-red-600">{month}</span>
+              <span className="text-[11px] font-bold tracking-wide text-primary">{month}</span>
               <span className="text-xl font-bold leading-tight">{start.getUTCDate()}</span>
             </div>
             <div className="min-w-0">
@@ -143,9 +144,9 @@ export function CalendarSheet({
                 {state === "changed"
                   ? `This trip changed after you added it to ${targetLabel(mark.target, iPhone)} on ${addedOn}. Add it again to update the event.`
                   : `Added to ${targetLabel(mark.target, iPhone)} on ${addedOn}.`}{" "}
-                <button type="button" onClick={forget} className="font-medium underline underline-offset-2">
+                <Button type="button" variant="link" onClick={forget} className="h-auto p-0 font-medium text-current md:h-auto">
                   Not in my calendar
-                </button>
+                </Button>
               </span>
             </p>
           )}
@@ -154,20 +155,18 @@ export function CalendarSheet({
             <legend className="mb-2 text-sm font-semibold text-muted-foreground">Remind me</legend>
             <div role="radiogroup" aria-label="Remind me" className="flex flex-wrap gap-2">
               {REMINDERS.map((r) => (
-                <button
+                <Button
                   key={r.id}
                   type="button"
                   role="radio"
                   aria-checked={reminder === r.id}
                   onClick={() => setReminder(r.id)}
                   disabled={target === "google"}
-                  className={cn(
-                    "h-9 rounded-full border-[1.5px] px-3.5 text-sm transition-colors disabled:opacity-50",
-                    reminder === r.id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border font-medium hover:bg-muted"
-                  )}
+                  variant={reminder === r.id ? "tint" : "outline"}
+                  className={cn("h-9 rounded-full px-3.5 md:h-9", reminder === r.id ? "font-semibold" : "font-medium")}
                 >
                   {r.label}
-                </button>
+                </Button>
               ))}
             </div>
             <p className="mt-1.5 text-xs text-muted-foreground">
@@ -185,7 +184,7 @@ export function CalendarSheet({
               aria-hidden="true"
               className={cn(
                 "relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary",
-                details ? "bg-emerald-500" : "bg-muted-foreground/30"
+                details ? "bg-primary" : "bg-muted-foreground/30"
               )}
             >
               <span className={cn("absolute top-0.5 h-[27px] w-[27px] rounded-full bg-white shadow transition-all", details ? "left-[22px]" : "left-0.5")} />
@@ -198,13 +197,14 @@ export function CalendarSheet({
               {TARGETS.map((t, i) => {
                 const on = target === t;
                 return (
-                  <button
+                  <Button
                     key={t}
                     type="button"
+                    variant="ghost"
                     role="radio"
                     aria-checked={on}
                     onClick={() => setTarget(t)}
-                    className={cn("flex min-h-14 w-full items-center gap-3 px-3.5 text-left transition-colors", i > 0 && "border-t", on ? "bg-primary/5" : "hover:bg-muted")}
+                    className={cn("h-auto min-h-14 w-full justify-start gap-3 rounded-none px-3.5 text-left font-normal md:h-auto", i > 0 && "border-t", on && "bg-primary/5")}
                   >
                     <span className={cn("flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2", on ? "border-primary" : "border-muted-foreground/40")}>
                       {on && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}
@@ -214,7 +214,7 @@ export function CalendarSheet({
                       {t === "ics" && <span className="block text-xs text-muted-foreground">Downloads a calendar file (.ics)</span>}
                     </span>
                     {on && <Check className="h-5 w-5 text-primary" aria-hidden="true" />}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -226,15 +226,10 @@ export function CalendarSheet({
             <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" /> You are offline. Connect to add this trip to your calendar.
           </p>
         )}
-        <button
-          type="button"
-          onClick={add}
-          disabled={!online}
-          className="mt-3 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-60"
-        >
+        <Button type="button" size="xl" onClick={add} disabled={!online} className="mt-3 w-full gap-2 font-bold">
           <CalendarPlus className="h-5 w-5" aria-hidden="true" />
           {state === "none" ? (target === "ics" ? "Download calendar file" : `Add to ${label}`) : state === "changed" ? `Update in ${label}` : `Add to ${label} again`}
-        </button>
+        </Button>
       </div>
     </div>
   );

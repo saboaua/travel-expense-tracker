@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Users } from "lucide-react";
+import { Briefcase, Check, Crown, Gift, Sparkles, Users } from "lucide-react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
+import { PageTitle } from "@/components/layout/PageTitle";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Money } from "@/components/ui/money";
 import { Tabs } from "@/components/ui/tabs";
@@ -71,16 +73,15 @@ export function PlansPage() {
   return (
     <div className={`${PAGE_WIDTH.wide} space-y-5 p-4 md:p-8`}>
       <BackLink href="/personal">Personal</BackLink>
-      <PageHeader title="Plans" description="Start free. Pay only for what you use." />
+      <PageTitle title="Plans" sub="Start free. Pay only for what you use." icon={Crown} tone="badges" />
       {lim && (() => {
         const st = planStatus({ admin: lim.who.admin, today: todayISO(), pro: own, business: { name: biz.plan.plan_name, ends_on: biz.plan.ends_on, running: biz.plan.running }, spouse, keeps, rules: lim.limits.plan, proPrice: settings && settings.monthly_price > 0 ? `${formatCurrency(settings.monthly_price, settings.currency)} a month` : null });
         return (
-          <section className="space-y-1.5 rounded-2xl border bg-card p-4" aria-label="Your plan" data-testid="plan-status">
-            <p className="text-xs font-semibold text-muted-foreground">Your plan</p>
+          <SetupCard icon={Sparkles} title="Your plan" help="What you have right now" data-testid="plan-status" bodyClassName="space-y-1.5">
             <p className="text-lg font-extrabold" data-testid="plan-status-title">{st.title}</p>
             {st.lines.map((l) => <p key={l} className="text-sm text-muted-foreground">{l}</p>)}
             {st.change && <p className="mt-2 rounded-xl bg-muted p-3 text-sm" data-testid="plan-status-change"><b className="font-bold">What changes for you. </b>{st.change}</p>}
-          </section>
+          </SetupCard>
         );
       })()}
       {periods.length > 1 && (
@@ -92,11 +93,8 @@ export function PlansPage() {
           const price = c.tier === "free" ? null : c.tier === "pro" ? (settings && shown ? priceFor(settings, shown) : null) : lowestBiz ? planPrice(lowestBiz, shown ?? "monthly") : null;
           const cur = settings?.currency ?? "USD";
           return (
-            <section key={c.tier} aria-label={`${c.title} plan`} data-testid={`plan-${c.tier}`} className={cn("flex flex-col rounded-2xl border bg-card p-5", c.tier === "business" && "border-2 border-primary")}>
-              {c.tier === "business" && <span className="mb-2 w-fit rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">Includes Pro for the owner</span>}
-              <h2 className="text-lg font-bold">{c.title}</h2>
-              <p className="text-sm text-muted-foreground">{c.tier === "free" ? "Try everything at a small scale" : c.tier === "pro" ? "For you and your spouse" : "For your company and your team"}</p>
-              <p className="mt-3 flex items-baseline gap-1.5">
+            <SetupCard key={c.tier} icon={c.tier === "free" ? Gift : c.tier === "pro" ? Crown : Briefcase} title={c.title} help={c.tier === "free" ? "Try everything at a small scale" : c.tier === "pro" ? "For you and your spouse" : "For your company and your team"} end={here ? <HeaderChip tone="good">Your plan</HeaderChip> : c.tier === "business" ? <HeaderChip>Includes Pro</HeaderChip> : undefined} data-testid={`plan-${c.tier}`} className={cn("flex flex-col", here && "border-2 border-primary")} bodyClassName="flex flex-1 flex-col space-y-0">
+              <p className="mt-0 flex items-baseline gap-1.5">
                 {c.tier === "free" ? <><Money amount={0} currency={cur} className="text-2xl" /><span className="text-sm text-muted-foreground">forever</span></>
                   : price != null && price > 0 ? <>{c.tier === "business" && tiers.length > 1 && <span className="text-sm text-muted-foreground">from</span>}<Money amount={price} currency={cur} className="text-2xl" /><span className="text-sm text-muted-foreground">{shown === "yearly" ? "a year" : "a month"}</span></>
                   : <span className="text-sm text-muted-foreground">Price coming soon</span>}
@@ -116,7 +114,7 @@ export function PlansPage() {
                   : c.tier === "free" ? <span className="block text-center text-sm text-muted-foreground">Included for everyone</span>
                   : <Link href={c.tier === "pro" ? "/personal/pro" : "/business/leave/plans"} className={buttonVariants({ variant: c.tier === "business" ? "default" : "outline", block: true })} data-testid={`plan-${c.tier}-cta`}>{c.tier === "pro" ? "Get Pro" : "Start a business plan"}</Link>}
               </div>
-            </section>
+            </SetupCard>
           );
         })}
       </div>

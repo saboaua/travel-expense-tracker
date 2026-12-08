@@ -46,14 +46,14 @@ export function CommunityByStore({ country, all, onMoved }: { country: string; a
           const list = more === cat.id ? cat.list : cat.list.slice(0, SHOWN);
           return (
             <li key={cat.id} data-testid={`community-category-${cat.id}`}>
-              <button type="button" aria-expanded={open} onClick={() => setOpenCat(open ? null : cat.id)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Button type="button" variant="ghost" aria-expanded={open} onClick={() => setOpenCat(open ? null : cat.id)} className="h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-none px-0 py-2 text-left font-normal hover:bg-transparent">
                 <span aria-hidden="true" className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-sm font-extrabold", TILE[cat.id])}>{categoryLabel(cat.id)[0]}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-bold">{categoryLabel(cat.id)}</span>
                   <span className="block text-xs text-muted-foreground">{n(cat.stores)} {cat.stores === 1 ? "store" : "stores"} · {n(cat.products)} {cat.products === 1 ? "product" : "products"}</span>
                 </span>
                 <ChevronDown aria-hidden="true" className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
-              </button>
+              </Button>
               {open && (
                 cat.list.length === 0 ? <p className="pb-3 pl-12 text-sm text-muted-foreground">No stores here yet. Use Move on a store to put it in {categoryLabel(cat.id)}.</p> : (
                   <ul className="pb-2 pl-12">
@@ -67,7 +67,7 @@ export function CommunityByStore({ country, all, onMoved }: { country: string; a
                         <Button variant="outline" className="min-h-11 px-3" onClick={() => { setNotice(null); setMoving(s); }} aria-label={`Move ${s.name} to another category`} data-testid="community-store-move">Move</Button>
                       </li>
                     ))}
-                    {cat.list.length > SHOWN && more !== cat.id && <li><button type="button" className="min-h-11 text-sm font-semibold text-primary" onClick={() => setMore(cat.id)}>Show {cat.list.length - SHOWN} more {cat.list.length - SHOWN === 1 ? "store" : "stores"}</button></li>}
+                    {cat.list.length > SHOWN && more !== cat.id && <li><Button type="button" variant="link" className="px-0 font-semibold" onClick={() => setMore(cat.id)}>Show {cat.list.length - SHOWN} more {cat.list.length - SHOWN === 1 ? "store" : "stores"}</Button></li>}
                   </ul>
                 )
               )}

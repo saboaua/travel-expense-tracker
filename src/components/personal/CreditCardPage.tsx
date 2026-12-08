@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { Back, Title } from "@/components/personal/FixedCosts";
 import { Button } from "@/components/ui/button";
+import { Tabs } from "@/components/ui/tabs";
 import { SetupCard } from "@/components/ui/setup-card";
 import { CalendarClock, CreditCard, Settings2, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -87,17 +88,15 @@ export function CreditCardPage() {
       {cc.setup && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="cc-setup">{SETUP}</p>}
       {cc.loading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : (
         <>
-          <div className="rounded-2xl bg-muted p-4">
+          <SetupCard icon={CreditCard} title="Still on the card" help="What is owed right now" bodyClassName="p-4">
             <div className="flex items-start justify-between gap-3">
               <div><p className="text-[13px] text-muted-foreground">Still on the card</p><p className="text-2xl font-semibold" data-testid="cc-page-balance">{formatCurrency(pick(cc.view.balance, lead), lead)}</p><p className="text-sm text-muted-foreground" data-testid="cc-page-balance-other">{formatCurrency(pick(cc.view.balance, other(lead)), other(lead))}</p></div>
-              <div role="group" aria-label="Show amounts in" className="flex gap-1 rounded-xl bg-background p-1">
-                {(["AWG", "USD"] as const).map((c) => <button key={c} type="button" aria-pressed={lead === c} onClick={() => setLead(c)} data-testid={`cc-lead-${c}`} className={`min-h-11 rounded-lg px-3 text-sm ${lead === c ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground"}`}>{c}</button>)}
-              </div>
+              <Tabs semantics="group" size="sm" label="Show amounts in" testIdPrefix="cc-lead" value={lead} onChange={(v) => setLead(v as "AWG" | "USD")} options={[{ id: "AWG", label: "AWG" }, { id: "USD", label: "USD" }]} />
             </div>
             <p className="mt-2 text-xs text-muted-foreground" data-testid="cc-rate">1 USD = {cc.rate} AWG. An admin can change the rate under Currencies.</p>
             {next && <p className="mt-1 text-xs text-muted-foreground" data-testid="cc-page-next">Next bank payment {day(next.date)} · {formatCurrency(next.amount, next.currency)}</p>}
             {!paying && <Button className="mt-3 h-11 w-full" onClick={() => { setPaying(true); setAmount(cc.view.balance.awg > 0 ? String(cc.view.balance.awg) : ""); setCur("AWG"); setNote2(null); }} data-testid="cc-pay-btn">Record a payment</Button>}
-          </div>
+          </SetupCard>
 
           {paying && (
             <form onSubmit={savePayment} data-testid="cc-pay-form"><SetupCard icon={Wallet} title="Paid to the card" help="What you paid to clear the card">
@@ -112,17 +111,17 @@ export function CreditCardPage() {
             </SetupCard></form>
           )}
 
-          <h2 className="text-sm font-bold">Month by month</h2>
+          <SetupCard icon={CalendarClock} title="Month by month" help="What was charged, and what is left" bodyClassName="p-3">
           {sorted.every((m) => m.charges.length === 0) ? (
-            <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground" data-testid="cc-empty">Nothing charged to the card yet. Mark a purchase, receipt or subscription as paid with Credit card and it shows here.</p>
+            <p className="text-sm text-muted-foreground" data-testid="cc-empty">Nothing charged to the card yet. Mark a purchase, receipt or subscription as paid with Credit card and it shows here.</p>
           ) : (
             <ul className="space-y-2" data-testid="cc-months">
               {sorted.filter((m) => m.charges.length > 0 || m === m0).map((m) => (
-                <li key={m.month} className="rounded-2xl border bg-card p-3" data-testid="cc-month">
-                  <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 text-left" aria-expanded={open === m.month} onClick={() => setOpen(open === m.month ? null : m.month)}>
+                <li key={m.month} className="rounded-xl border bg-background p-3" data-testid="cc-month">
+                  <Button variant="ghost" type="button" className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 flex min-h-11 w-full items-center justify-between gap-2 text-left" aria-expanded={open === m.month} onClick={() => setOpen(open === m.month ? null : m.month)}>
                     <span><b className="block text-[15px]">{monthLabel(m.month)}</b><span className="block text-sm text-muted-foreground">Charged {both(m.charged, lead)}</span></span>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${m.status === "open" ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100" : "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200"}`} data-testid="cc-month-status">{m.status === "open" ? "Open" : "Cleared"}</span>
-                  </button>
+                  </Button>
                   {m.charged.awg > 0 && <p className="text-xs text-muted-foreground">Paid {formatCurrency(pick(m.covered, lead), lead)}{m.status === "open" ? ` · left ${formatCurrency(pick(m.left, lead), lead)}` : ""}</p>}
                   {open === m.month && (
                     <ul className="mt-2 divide-y text-sm" data-testid="cc-charges">
@@ -133,25 +132,25 @@ export function CreditCardPage() {
               ))}
             </ul>
           )}
+          </SetupCard>
 
-          <h2 className="text-sm font-bold">Paid to the card</h2>
-          <div className="rounded-2xl border bg-card px-4" data-testid="cc-payments">
+          <SetupCard icon={Wallet} title="Payments" help="What you paid to clear the card" bodyClassName="px-4 py-0" data-testid="cc-payments">
             {cc.view.payments.length === 0 ? <p className="py-3 text-sm text-muted-foreground">No payments yet.</p> : (
               <ul className="divide-y">
                 {cc.view.payments.map((p) => (
                   <li key={p.id} className="flex min-h-12 items-center justify-between gap-2 py-2 text-sm" data-testid="cc-payment">
                     <span className="min-w-0"><span className="block">{day(p.paid_on)} · {formatCurrency(p.amount, p.currency)}</span><span className="block truncate text-xs text-muted-foreground">{p.source === "auto" ? "Bank paid automatically" : p.note ?? "Recorded by you"}</span></span>
-                    <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" disabled={busy} onClick={() => void removePayment(p.id)} data-testid="cc-payment-remove">Remove</button>
+                    <Button variant="ghost" type="button" className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto min-h-11 px-2 text-sm font-semibold text-primary" disabled={busy} onClick={() => void removePayment(p.id)} data-testid="cc-payment-remove">Remove</Button>
                   </li>
                 ))}
               </ul>
             )}
-          </div>
+          </SetupCard>
 
           <SetupCard icon={CalendarClock} title="Bank pays it automatically" data-testid="cc-auto">
             <div className="flex items-center justify-between gap-3">
               <div><span className="text-sm text-muted-foreground">{s.auto_day ? `${formatCurrency(s.auto_amount ?? 0, s.auto_currency ?? "AWG")} on day ${s.auto_day} of each month` : "Recorded on its day, by itself."}</span></div>
-              {!autoOpen && <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" data-testid="cc-auto-edit" onClick={() => { setAutoOpen(true); setAAmount(s.auto_amount ? String(s.auto_amount) : ""); setACur(s.auto_currency ?? "AWG"); setADay(s.auto_day ? String(s.auto_day) : ""); setNote2(null); }}>{s.auto_day ? "Change" : "Set up"}</button>}
+              {!autoOpen && <Button variant="ghost" type="button" className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto min-h-11 px-2 text-sm font-semibold text-primary" data-testid="cc-auto-edit" onClick={() => { setAutoOpen(true); setAAmount(s.auto_amount ? String(s.auto_amount) : ""); setACur(s.auto_currency ?? "AWG"); setADay(s.auto_day ? String(s.auto_day) : ""); setNote2(null); }}>{s.auto_day ? "Change" : "Set up"}</Button>}
             </div>
             {autoOpen && (
               <form onSubmit={saveAuto} className="mt-3 space-y-3">

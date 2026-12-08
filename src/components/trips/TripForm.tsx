@@ -10,9 +10,10 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { CategoryButtons } from "@/components/ui/category-buttons";
-import { BedDouble, FileText, Trash2, X } from "lucide-react";
+import { BedDouble, DollarSign, FileText, Flag, Info, Plane, Trash2, X } from "lucide-react";
 import { DOC_KINDS, type DocKind } from "@/lib/documents";
 import { DOC_ACCEPT, DOC_BUCKET } from "@/lib/document-upload";
 import { makeDocumentApi, saveDocument } from "@/lib/document-outbox";
@@ -175,142 +176,139 @@ export function TripForm({ tripId }: { tripId?: string }) {
     }
   };
 
+  const label = "text-sm font-bold";
   return (
-    <div className={`${PAGE_WIDTH.formColumn} p-4 pb-28 md:p-8`}>
-      <BackLink href={tripId ? `/trips/${tripId}` : "/trips"} className="mb-6">{tripId ? "Trip" : "Trips"}</BackLink>
+    <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
+      <BackLink href={tripId ? `/trips/${tripId}` : "/trips"}>{tripId ? (name || "Trip") : "Trips"}</BackLink>
+      <PageTitle title={editing ? "Edit trip" : "New trip"} sub={editing ? "Change the name, dates or hotel" : "Create a business trip to track its expenses"} icon={Plane} tone="travel" chips={editing && loaded ? <StatusChip soft={status === "active"}>{status === "completed" ? "Completed" : "Active"}</StatusChip> : undefined} />
+      <OfflineNotice savedAt={savedAt} writable />
+      {!loaded ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <SetupCard icon={Plane} title="Trip details" help="Used for the photo and description on the dashboard and trip page">
+            <div className="space-y-2">
+              <label htmlFor="name" className={label}>Trip name <span className="text-red-500">*</span></label>
+              <Input id="name" placeholder="e.g. Winlott Meeting 2026" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
+            </div>
 
-      <Card className="rounded-xl">
-        <CardHeader>
-          <CardTitle as="h1">{editing ? "Edit trip" : "New trip"}</CardTitle>
-          <CardDescription>{editing ? "Change the name, destination, dates, currency or status" : "Create a business trip to track its expenses"}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <OfflineNotice savedAt={savedAt} writable />
-          {!loaded ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
-          ) : (
-            <form onSubmit={submit} className="space-y-5">
+            <div className="space-y-2">
+              <label htmlFor="destination" className={label}>Destination</label>
+              <Input id="destination" placeholder="e.g. Panama City, Panama" value={destination} onChange={(e) => setDestination(e.target.value)} />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <label htmlFor="name" className="text-sm font-medium">Trip name <span className="text-red-500">*</span></label>
-                <Input id="name" placeholder="e.g. Winlott Meeting 2026" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
+                <label htmlFor="startDate" className={label}>Start date <span className="text-red-500">*</span></label>
+                <Input id="startDate" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required className="w-full min-w-0" />
               </div>
-
               <div className="space-y-2">
-                <label htmlFor="destination" className="text-sm font-medium">Destination</label>
-                <Input id="destination" placeholder="e.g. Panama City, Panama" value={destination} onChange={(e) => setDestination(e.target.value)} />
-                <p className="text-xs text-muted-foreground">Used for the photo and description on the dashboard and trip page.</p>
+                <label htmlFor="endDate" className={label}>End date</label>
+                <Input id="endDate" type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} className="w-full min-w-0" />
               </div>
+            </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <label htmlFor="startDate" className="text-sm font-medium">Start date <span className="text-red-500">*</span></label>
-                  <Input id="startDate" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required className="w-full min-w-0" />
-                </div>
-                <div className="space-y-2">
-                  <label htmlFor="endDate" className="text-sm font-medium">End date</label>
-                  <Input id="endDate" type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} className="w-full min-w-0" />
-                </div>
-              </div>
+            <div className="space-y-2">
+              <label htmlFor="notes" className={label}>Notes</label>
+              <textarea id="notes" placeholder="Optional notes about this trip..." value={notes} onChange={(e) => setNotes(e.target.value)} className="flex min-h-[80px] w-full rounded-xl border border-input bg-background px-3 py-2 text-sm" />
+            </div>
+          </SetupCard>
 
+          <SetupCard icon={DollarSign} title="Money" help="Each expense can still use a different currency">
+            <div className="space-y-2">
+              <label className={label}>Travel category</label>
+              <CategoryButtons options={travelCategories} value={category} onChange={setCategory} />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="currency" className={label}>Default currency</label>
+              <Select id="currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                {currencies.map((c) => (
+                  <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
+                ))}
+              </Select>
+              <p className="flex items-start gap-2 rounded-xl bg-muted px-3 py-2.5 text-[13px] leading-snug text-muted-foreground"><Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />Totals are also shown in USD.</p>
+            </div>
+          </SetupCard>
+
+          <SetupCard id="hotel" icon={BedDouble} title="Hotel" help="Optional. The trip page gets a Directions button that opens your maps app." className="scroll-mt-4">
+            {showHotel ? (
               <div className="space-y-2">
-                <label className="text-sm font-medium">Travel category</label>
-                <CategoryButtons options={travelCategories} value={category} onChange={setCategory} />
+                <label htmlFor="hotelName" className={label}>Hotel <span className="font-normal text-muted-foreground">(optional)</span></label>
+                <Input id="hotelName" placeholder="e.g. Courtyard Marriott" value={hotelName} onChange={(e) => setHotelName(e.target.value)} maxLength={120} autoComplete="off" />
+                <label htmlFor="hotelAddress" className="sr-only">Hotel address</label>
+                <Input id="hotelAddress" placeholder="Address, e.g. Multiplaza Mall, Ave. Israel, Panama" value={hotelAddress} onChange={(e) => setHotelAddress(e.target.value)} maxLength={240} autoComplete="off" />
               </div>
+            ) : (
+              <Button type="button" variant="outline" onClick={() => setShowHotel(true)} className="min-h-12 w-full gap-2 border-2 border-dashed font-semibold text-primary" data-testid="hotel-open">
+                <BedDouble className="h-4 w-4" aria-hidden="true" /> Add hotel
+              </Button>
+            )}
+          </SetupCard>
 
+          {editing && (
+            <SetupCard icon={Flag} title="Status" help={status === "completed" ? "Completed: every invoice is in" : "Active: receipts can still be added"}>
               <div className="space-y-2">
-                <label htmlFor="currency" className="text-sm font-medium">Default currency</label>
-                <Select id="currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-                  {currencies.map((c) => (
-                    <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
-                  ))}
+                <label htmlFor="status" className={label}>Status</label>
+                <Select id="status" value={status} onChange={(e) => setStatus(e.target.value === "completed" ? "completed" : "active")}>
+                  <option value="active">Active: receipts can still be added</option>
+                  <option value="completed">Completed: every invoice is in</option>
                 </Select>
-                <p className="text-xs text-muted-foreground">Each expense can still use a different currency. Totals are also shown in USD.</p>
               </div>
+            </SetupCard>
+          )}
 
-              {editing && (
-                <div className="space-y-2">
-                  <label htmlFor="status" className="text-sm font-medium">Status</label>
-                  <Select id="status" value={status} onChange={(e) => setStatus(e.target.value === "completed" ? "completed" : "active")}>
-                    <option value="active">Active: receipts can still be added</option>
-                    <option value="completed">Completed: every invoice is in</option>
-                  </Select>
-                </div>
-              )}
-
+          {!editing && (
+            <SetupCard icon={FileText} title="Documents" help="Optional. Ticket, booking, visa or insurance, saved with the trip.">
               <div className="space-y-2">
-                <label htmlFor="notes" className="text-sm font-medium">Notes</label>
-                <textarea id="notes" placeholder="Optional notes about this trip..." value={notes} onChange={(e) => setNotes(e.target.value)} className="flex min-h-[80px] w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" />
-              </div>
-
-              <div id="hotel" className="scroll-mt-4 space-y-2">
-                {showHotel ? (
-                  <>
-                    <label htmlFor="hotelName" className="text-sm font-medium">Hotel <span className="font-normal text-muted-foreground">(optional)</span></label>
-                    <Input id="hotelName" placeholder="e.g. Courtyard Marriott" value={hotelName} onChange={(e) => setHotelName(e.target.value)} maxLength={120} autoComplete="off" />
-                    <label htmlFor="hotelAddress" className="sr-only">Hotel address</label>
-                    <Input id="hotelAddress" placeholder="Address, e.g. Multiplaza Mall, Ave. Israel, Panama" value={hotelAddress} onChange={(e) => setHotelAddress(e.target.value)} maxLength={240} autoComplete="off" />
-                    <p className="text-xs text-muted-foreground">The trip page gets a Directions button that opens your maps app.</p>
-                  </>
-                ) : (
-                  <button type="button" onClick={() => setShowHotel(true)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm font-semibold text-primary hover:bg-accent" data-testid="hotel-open">
-                    <BedDouble className="h-4 w-4" aria-hidden="true" /> Add hotel
-                  </button>
+                <label className={label}>Add a document</label>
+                <div className="flex gap-2">
+                  <Select value={docKind} onChange={(e) => setDocKind(e.target.value as DocKind)} className="w-auto min-w-fit px-2" aria-label="Document type">
+                    {DOC_KINDS.filter((k) => k.value !== "passport").map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+                  </Select>
+                  <Input
+                    type="file"
+                    accept={DOC_ACCEPT}
+                    multiple
+                    onChange={(e) => {
+                      const picked = Array.from(e.target.files || []).map((file) => ({ id: crypto.randomUUID(), kind: docKind, file }));
+                      setPendingDocs((p) => [...p, ...picked]);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
+                {pendingDocs.length > 0 && (
+                  <ul className="space-y-1">
+                    {pendingDocs.map((d) => (
+                      <li key={d.id} className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm">
+                        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 flex-1 truncate">{d.file.name}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">{DOC_KINDS.find((k) => k.value === d.kind)?.label}</span>
+                        <Button type="button" variant="ghost" size="icon" className="h-9 w-9 md:h-9 md:w-9" onClick={() => setPendingDocs((p) => p.filter((x) => x.id !== d.id))} aria-label={`Remove ${d.file.name}`}><X className="h-4 w-4" /></Button>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
-
-              {!editing && (
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Documents <span className="font-normal text-muted-foreground">(optional)</span></label>
-                  <p className="text-xs text-muted-foreground">Ticket, booking, visa or insurance. They are saved with the trip so you have them close by.</p>
-                  <div className="flex gap-2">
-                    <Select value={docKind} onChange={(e) => setDocKind(e.target.value as DocKind)} className="w-auto min-w-fit px-2" aria-label="Document type">
-                      {DOC_KINDS.filter((k) => k.value !== "passport").map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
-                    </Select>
-                    <Input
-                      type="file"
-                      accept={DOC_ACCEPT}
-                      multiple
-                      onChange={(e) => {
-                        const picked = Array.from(e.target.files || []).map((file) => ({ id: crypto.randomUUID(), kind: docKind, file }));
-                        setPendingDocs((p) => [...p, ...picked]);
-                        e.target.value = "";
-                      }}
-                    />
-                  </div>
-                  {pendingDocs.length > 0 && (
-                    <ul className="space-y-1">
-                      {pendingDocs.map((d) => (
-                        <li key={d.id} className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm">
-                          <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-                          <span className="min-w-0 flex-1 truncate">{d.file.name}</span>
-                          <span className="shrink-0 text-xs text-muted-foreground">{DOC_KINDS.find((k) => k.value === d.kind)?.label}</span>
-                          <button type="button" onClick={() => setPendingDocs((p) => p.filter((x) => x.id !== d.id))} aria-label={`Remove ${d.file.name}`}><X className="h-4 w-4" /></button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-
-              {error && <Alert>{error}</Alert>}
-
-              <Button type="submit" className="w-full" disabled={saving}>
-                {saving ? "Saving…" : editing ? "Save changes" : "Create trip"}
-              </Button>
-
-              {editing && (
-                <div className="mt-2 rounded-xl border border-red-200 bg-red-50/40 p-4 dark:border-red-900/60 dark:bg-red-950/50">
-                  <p className="text-sm font-medium text-red-700 dark:text-red-300">Danger zone</p>
-                  <p className="mb-3 mt-1 text-xs text-muted-foreground">Deleting removes the trip, all of its expenses, receipt photos and documents.</p>
-                  <Button type="button" variant="outline" className="gap-2 border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60" disabled={saving} onClick={remove}>
-                    <Trash2 className="h-4 w-4" /> Delete trip
-                  </Button>
-                </div>
-              )}
-            </form>
+            </SetupCard>
           )}
-        </CardContent>
-      </Card>
+
+          {editing && (
+            <SetupCard icon={Trash2} title="Danger zone" help="Deleting removes the trip, all of its expenses, receipt photos and documents.">
+              <Button type="button" variant="dangerOutline" className="gap-2" disabled={saving} onClick={remove}>
+                <Trash2 className="h-4 w-4" /> Delete trip
+              </Button>
+            </SetupCard>
+          )}
+
+          {error && <Alert>{error}</Alert>}
+
+          <div className="flex justify-end border-t pt-4 max-sm:sticky max-sm:bottom-20 max-sm:bg-background max-sm:pb-2">
+            <Button type="submit" size="xl" className="w-full sm:w-auto sm:px-10" disabled={saving}>
+              {saving ? "Saving…" : editing ? "Save changes" : "Create trip"}
+            </Button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

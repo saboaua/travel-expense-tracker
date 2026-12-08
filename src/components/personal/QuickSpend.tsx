@@ -1,11 +1,15 @@
 "use client";
 
 import { TileButton } from "@/components/ui/TileButton";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { SetupCard } from "@/components/ui/setup-card";
+import { Tabs } from "@/components/ui/tabs";
+import { ToggleChip } from "@/components/ui/chip";
 import { Coins } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Money } from "@/components/ui/money";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -34,9 +38,6 @@ import { DEST_KEY, isDest, type Dest } from "@/lib/personal/quick-targets";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
 type Listed = SpendRow & { waiting?: boolean };
-
-const chip = (on: boolean) =>
-  `inline-flex min-h-10 items-center rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900" : "bg-card hover:bg-accent"}`;
 
 /** Personal purchases with no receipt. Never touches business trips, which still need a receipt or invoice. */
 export function QuickSpend() {
@@ -130,7 +131,7 @@ export function QuickSpend() {
   // Main -> sub: the main buttons first, then the choices under the one picked
   const groups2 = useMemo(() => pickerGroups(categories.map((n) => ({ name: n, main: adminCategories.find((a) => a.name === n)?.main ?? null })), category), [categories, adminCategories, category]);
   const mainPicked = mainOf(category, adminCategories);
-  const pick = (label: string, on: boolean, onClick: () => void, testId?: string) => <button key={label} type="button" aria-pressed={on} onClick={onClick} className={chip(on)} data-testid={testId}>{label}</button>;
+  const pick = (label: string, on: boolean, onClick: () => void, testId?: string) => <ToggleChip key={label} onClick={onClick} on={on} data-testid={testId}>{label}</ToggleChip>;
   const subsPicked = groups2.find((g) => g.main === mainPicked)?.subs ?? [];
 
   const submit = async (e: React.FormEvent) => {
@@ -210,14 +211,14 @@ export function QuickSpend() {
 
   const renderRow = (r: Listed) => (
     <li key={r.id} className="flex min-h-14 items-center gap-3 py-2" data-testid="spend-row">
-      <button type="button" onClick={() => startEdit(r)} className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="spend-open" aria-label={`Change ${r.merchant || r.category}`}>
+      <Button variant="ghost" type="button" onClick={() => startEdit(r)} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="spend-open" aria-label={`Change ${r.merchant || r.category}`}>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-semibold">{r.merchant || r.category}</span>
         <span className="block text-[13px] text-muted-foreground">{formatDate(r.expense_date)} · {r.category}{r.waiting ? " · waiting to send" : ""}</span>
       </span>
       <span className="text-[15px] font-bold tabular-nums"><Money amount={Number(r.amount)} currency={r.currency} /></span>
-      </button>
-      <button type="button" onClick={() => remove(r)} aria-label={`Delete ${r.merchant || r.category}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-red-600 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-red-950"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+      </Button>
+      <Button variant="ghost" type="button" onClick={() => remove(r)} aria-label={`Delete ${r.merchant || r.category}`} className="justify-start whitespace-normal font-normal p-0 flex h-11 w-11 items-center justify-center rounded-lg text-red-600 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-red-950"><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
     </li>
   );
 
@@ -226,15 +227,15 @@ export function QuickSpend() {
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 pb-28 md:p-8 lg:grid lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] lg:gap-x-8`}>
       <div className="lg:col-span-2">
-      <Link href="/personal" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Personal</Link>
-      <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight md:text-3xl">{!editing && <TileButton id="spend" icon={Coins} tone="spend" />}{editing ? "Change spend" : "Quick spend"}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">For purchases with no receipt. It counts toward your personal spending and never goes to a business trip, which still needs a receipt or invoice.</p>
+      <BackLink href="/personal">Personal</BackLink>
+      <PageHeader plain icon={!editing ? <TileButton id="spend" icon={Coins} tone="spend" /> : undefined} title={editing ? "Change spend" : "Quick spend"} description="For purchases with no receipt. It counts toward your personal spending and never goes to a business trip, which still needs a receipt or invoice." />
 
       {!editing && <div className="mt-4"><DestinationTiles value={dest} onChange={pickDest} /></div>}
       </div>
       {dest === "everyday" || editing ? (
       <>
-      <form onSubmit={submit} className="mt-4 space-y-4 self-start rounded-2xl border bg-card p-4 lg:col-start-1 lg:row-start-2" data-testid="quick-spend-form">
+      <form onSubmit={submit} className="mt-4 self-start lg:col-start-1 lg:row-start-2" data-testid="quick-spend-form">
+      <SetupCard icon={Coins} title={editing ? "The spend" : "New spend"} help="Amount, what it was and when">
         <div>
           <label htmlFor="qs-amount" className={label}>Amount</label>
           <AmountField id="qs-amount" amount={amount} onAmount={setAmount} currency={currency} onCurrency={setCurrency} choices={choices} others={others} rate={rate} onRate={(v) => { setRateTouched(true); setRate(v); }} />
@@ -247,7 +248,7 @@ export function QuickSpend() {
             <div className="mt-2" data-testid="recent-names">
               <div className="flex flex-wrap gap-2">
                 {names.map((n) => (
-                  <button key={n.name} type="button" onClick={() => { setWhat(n.name); setCategory(n.category); if (!amount) { setAmount(n.amount ? String(n.amount) : ""); setCurrency(n.currency); } }} className="inline-flex min-h-11 items-center rounded-full bg-blue-50 px-3 text-sm font-semibold text-blue-800 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-blue-950 dark:text-blue-200">{n.name}</button>
+                  <Button variant="ghost" key={n.name} type="button" onClick={() => { setWhat(n.name); setCategory(n.category); if (!amount) { setAmount(n.amount ? String(n.amount) : ""); setCurrency(n.currency); } }} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto inline-flex min-h-11 items-center rounded-full bg-blue-50 px-3 text-sm font-semibold text-blue-800 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-blue-950 dark:text-blue-200">{n.name}</Button>
                 ))}
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground">Your recent ones. Tap to fill in the name, category and last amount.</p>
@@ -288,8 +289,8 @@ export function QuickSpend() {
               {editing?.receipt_path && !photoGone && !file ? (
                 <div className="flex items-center gap-3 rounded-xl border bg-muted/40 px-3 py-2" data-testid="spend-photo-saved">
                   <span className="min-w-0 flex-1 text-sm font-semibold">Photo saved</span>
-                  <button type="button" onClick={() => openSigned(async () => (await createClient().storage.from("receipts").createSignedUrl(editing.receipt_path!, 3600)).data?.signedUrl)} className="min-h-11 px-2 text-sm font-semibold text-primary">View</button>
-                  <button type="button" onClick={() => setPhotoGone(true)} className="min-h-11 px-2 text-sm font-semibold text-red-600" data-testid="spend-photo-remove">Remove</button>
+                  <Button variant="ghost" type="button" onClick={() => openSigned(async () => (await createClient().storage.from("receipts").createSignedUrl(editing.receipt_path!, 3600)).data?.signedUrl)} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto min-h-11 px-2 text-sm font-semibold text-primary">View</Button>
+                  <Button variant="ghost" type="button" onClick={() => setPhotoGone(true)} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto min-h-11 px-2 text-sm font-semibold text-red-600" data-testid="spend-photo-remove">Remove</Button>
                 </div>
               ) : (
                 <ReceiptCapture preview={preview} busy={false} maxSide={1600} onFile={(f, url) => { setFile(f); setPreview(url); }} onClear={() => { setFile(null); setPreview(null); }} />
@@ -301,9 +302,9 @@ export function QuickSpend() {
         <div>
           <span className={label} id="qs-date">Date</span>
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="qs-date">
-            <button type="button" aria-pressed={!pickDate && date === todayISO()} onClick={() => { setPickDate(false); setDate(todayISO()); }} className={chip(!pickDate && date === todayISO())}>Today</button>
-            <button type="button" aria-pressed={!pickDate && date === yesterday} onClick={() => { setPickDate(false); setDate(yesterday); }} className={chip(!pickDate && date === yesterday)}>Yesterday</button>
-            <button type="button" aria-pressed={pickDate} onClick={() => setPickDate(true)} className={chip(pickDate)}>Pick a date</button>
+            <ToggleChip onClick={() => { setPickDate(false); setDate(todayISO()); }} on={!pickDate && date === todayISO()}>Today</ToggleChip>
+            <ToggleChip onClick={() => { setPickDate(false); setDate(yesterday); }} on={!pickDate && date === yesterday}>Yesterday</ToggleChip>
+            <ToggleChip onClick={() => setPickDate(true)} on={pickDate}>Pick a date</ToggleChip>
           </div>
           {pickDate && <Input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} className="mt-2 h-12" aria-label="Date" />}
         </div>
@@ -319,28 +320,28 @@ export function QuickSpend() {
         {editing && (
           <div className="flex gap-2">
             <Button type="button" variant="outline" className="h-12 flex-1" onClick={clearForm} data-testid="spend-edit-cancel">Cancel</Button>
-            <button type="button" onClick={() => remove(editing)} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950" data-testid="spend-edit-delete"><Trash2 className="h-4 w-4" aria-hidden="true" /> Delete this spend</button>
+            <Button variant="ghost" type="button" onClick={() => remove(editing)} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950" data-testid="spend-edit-delete"><Trash2 className="h-4 w-4" aria-hidden="true" /> Delete this spend</Button>
           </div>
         )}
+      </SetupCard>
       </form>
 
       <div className="lg:col-start-2 lg:row-start-2 lg:min-w-0">
       <Link href="/personal/house" className="mt-6 inline-flex lg:mt-4 min-h-11 items-center gap-1 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="house-link">House &amp; repairs</Link>
       <div className="mt-4 flex items-center gap-1" data-testid="month-stepper">
-        <button type="button" onClick={() => setViewMonth(shiftMonth(`${viewMonth}-01`, -1).slice(0, 7))} aria-label="Earlier month" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ChevronLeft className="h-5 w-5" aria-hidden="true" /></button>
+        <Button variant="ghost" type="button" onClick={() => setViewMonth(shiftMonth(`${viewMonth}-01`, -1).slice(0, 7))} aria-label="Earlier month" className="justify-start whitespace-normal font-normal p-0 flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ChevronLeft className="h-5 w-5" aria-hidden="true" /></Button>
         <h2 className="flex-1 text-center text-[17px] font-bold" data-testid="month-label">{viewMonth === month ? "This month" : monthLabel(`${viewMonth}-01`)}</h2>
-        <button type="button" onClick={() => setViewMonth(shiftMonth(`${viewMonth}-01`, 1).slice(0, 7))} disabled={viewMonth >= month} aria-label="Later month" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent disabled:opacity-30"><ChevronRight className="h-5 w-5" aria-hidden="true" /></button>
+        <Button variant="ghost" type="button" onClick={() => setViewMonth(shiftMonth(`${viewMonth}-01`, 1).slice(0, 7))} disabled={viewMonth >= month} aria-label="Later month" className="justify-start whitespace-normal font-normal p-0 flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent disabled:opacity-30"><ChevronRight className="h-5 w-5" aria-hidden="true" /></Button>
       </div>
       {monthTotal && <p className="mt-1 text-[26px] font-bold tabular-nums tracking-tight" data-testid="month-total"><Money amount={monthTotal.total} currency={monthTotal.currency} /> <span className="text-sm font-medium text-muted-foreground">in {monthTotal.count} {monthTotal.count === 1 ? "spend" : "spends"}</span></p>}
       {houseInMonth && <p className="mt-1 text-xs text-muted-foreground" data-testid="month-house-note">Not included: {formatCurrency(houseInMonth.total, houseInMonth.currency)} of house costs, counted under House &amp; repairs.</p>}
-      <div className="mt-2 rounded-2xl border bg-card px-4" data-testid="spend-list">
+      <SetupCard icon={Coins} title={viewMonth === month ? "This month's spends" : "Spends"} className="mt-3" bodyClassName="px-4 py-0" data-testid="spend-list">
         {rows === null || shown === null ? <p className="py-4 text-sm text-muted-foreground">&nbsp;</p> : shown.length === 0 ? (
           <p className="py-4 text-sm text-muted-foreground">{viewMonth === month ? "Nothing yet this month." : "Nothing in this month."}</p>
         ) : (
           <>
-            <div className="flex gap-2 py-3" role="group" aria-label="How to show this month" data-testid="spend-view">
-              <button type="button" aria-pressed={byCategory} onClick={() => pickView(true)} className={`${chip(byCategory)} flex-1 justify-center`} data-testid="spend-view-category">By category</button>
-              <button type="button" aria-pressed={!byCategory} onClick={() => pickView(false)} className={`${chip(!byCategory)} flex-1 justify-center`} data-testid="spend-view-list">All spends</button>
+            <div className="py-3" data-testid="spend-view">
+              <Tabs semantics="group" fullWidth label="How to show this month" testIdPrefix="spend-view" value={byCategory ? "category" : "list"} onChange={(v) => pickView(v === "category")} options={[{ id: "category", label: "By category" }, { id: "list", label: "All spends" }]} />
             </div>
             {byCategory && groups.length > 0 ? (
               <ul className="divide-y border-t" data-testid="spend-groups">
@@ -348,14 +349,14 @@ export function QuickSpend() {
                   const isOpen = open.includes(g.category);
                   return (
                     <li key={g.category} data-testid="spend-group" data-category={g.category}>
-                      <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? open.filter((c) => c !== g.category) : [...open, g.category])} className="block w-full py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                      <Button variant="ghost" type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? open.filter((c) => c !== g.category) : [...open, g.category])} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto block w-full py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                         <span className="flex items-baseline gap-2">
                           <span className="flex min-w-0 flex-1 items-center gap-1 text-[15px] font-semibold"><span className="truncate">{g.category}</span><ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? "" : "-rotate-90"}`} aria-hidden="true" /></span>
                           <span className="text-[15px] font-bold tabular-nums" data-testid="spend-group-total"><Money amount={g.total} currency={monthTotal?.currency ?? "AWG"} /></span>
                         </span>
                         <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(g.share, 2)}%` }} /></span>
                         <span className="mt-1 block text-xs text-muted-foreground">{g.count} {g.count === 1 ? "spend" : "spends"} · {g.share}%{g.count > 1 ? ` · about ${formatCurrency(Math.round(g.total / g.count), monthTotal?.currency ?? "AWG")} each` : ""}</span>
-                      </button>
+                      </Button>
                       {isOpen && <ul className="mb-3 divide-y rounded-xl bg-muted/40 px-3" data-testid="spend-group-rows">{g.rows.map(renderRow)}</ul>}
                     </li>
                   );
@@ -366,7 +367,7 @@ export function QuickSpend() {
             )}
           </>
         )}
-      </div>
+      </SetupCard>
       </div>
       </>
       ) : (

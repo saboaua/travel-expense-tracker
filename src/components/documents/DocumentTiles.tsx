@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { IconTile } from "@/components/ui/icon-tile";
 import { BadgeCheck, Car, FileText, IdCard, Plane, ShieldCheck, Stamp, Syringe, Hotel, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { EmptyTile, SectionCard } from "@/components/ui/section-card";
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
 import { createClient } from "@/lib/supabase/client";
@@ -97,7 +98,7 @@ export function DocumentTiles({ tiles, total, idPrefix = "doc-tiles" }: { tiles:
             return (
               <li key={t.id}>
                 {t.filePath ? (
-                  <button type="button" onClick={() => open(t)} disabled={busy === t.id} aria-label={`View ${t.kindLabel}`} className={`${row} transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-70`}>{body}</button>
+                  <Button type="button" variant="ghost" onClick={() => open(t)} disabled={busy === t.id} aria-label={`View ${t.kindLabel}`} className={`${row} h-auto justify-start whitespace-normal rounded-none px-0 font-normal`}>{body}</Button>
                 ) : (
                   <div className={row}>{body}</div>
                 )}

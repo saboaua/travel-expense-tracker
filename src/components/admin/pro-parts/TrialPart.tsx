@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { CalendarDays, Check, Clock, Gift } from "lucide-react";
 import { ProSubHeader } from "@/components/admin/ProSubHeader";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { DEFAULT_TRIAL, trialSummary, type TrialMode, type TrialSettings } from "@/lib/pro-trial";
@@ -52,30 +52,30 @@ export function TrialPart() {
       {loading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
         <>
           <p className="rounded-xl bg-muted px-4 py-3 text-sm font-semibold" data-testid="trial-summary">{trialSummary(t, today)}</p>
-          <Card><CardContent className="space-y-2 py-4">
-            <p className="text-sm font-semibold" id="trial-mode-label">Who gets it</p>
+          <SetupCard icon={Gift} title="Who gets it" help="The free month for new accounts" end={<StatusChip className="border-0">{t.mode === "off" ? "Off" : t.mode === "dates" ? "Between dates" : "Always"}</StatusChip>} bodyClassName="space-y-2">
+            <p className="sr-only" id="trial-mode-label">Who gets it</p>
             <div role="radiogroup" aria-labelledby="trial-mode-label" className="space-y-2">
               {MODES.map((m) => (
-                <button key={m.id} type="button" role="radio" aria-checked={t.mode === m.id} onClick={() => setT((x) => ({ ...x, mode: m.id }))} data-testid={`trial-mode-${m.id}`}
-                  className={cn("flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 text-left", t.mode === m.id ? "border-primary bg-primary/5" : "bg-card")}>
+                <Button key={m.id} type="button" variant="outline" role="radio" aria-checked={t.mode === m.id} onClick={() => setT((x) => ({ ...x, mode: m.id }))} data-testid={`trial-mode-${m.id}`}
+                  className={cn("h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-xl px-3 text-left font-normal", t.mode === m.id ? "border-primary bg-primary/5" : "bg-card")}>
                   <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full border", t.mode === m.id ? "border-primary bg-primary text-primary-foreground" : "")}>{t.mode === m.id && <Check className="h-4 w-4" aria-hidden="true" />}</span>
                   <span><span className="block text-[15px] font-bold">{m.label}</span><span className="block text-xs text-muted-foreground">{m.hint}</span></span>
-                </button>
+                </Button>
               ))}
             </div>
-          </CardContent></Card>
+          </SetupCard>
           {t.mode === "dates" && (
-            <Card><CardContent className="space-y-3 py-4">
+            <SetupCard icon={CalendarDays} title="Dates" help="Only accounts created on these days">
               <div className="space-y-1.5"><label htmlFor="trial-from" className="text-sm font-semibold">First day</label><Input id="trial-from" type="date" value={t.from_date ?? ""} onChange={(e) => setT((x) => ({ ...x, from_date: e.target.value || null }))} data-testid="trial-from" /></div>
               <div className="space-y-1.5"><label htmlFor="trial-to" className="text-sm font-semibold">Last day</label><Input id="trial-to" type="date" value={t.to_date ?? ""} onChange={(e) => setT((x) => ({ ...x, to_date: e.target.value || null }))} data-testid="trial-to" /></div>
               <p className="text-xs leading-relaxed text-muted-foreground">Only accounts created on these days get the free month. For one month, choose its first and last day.</p>
-            </CardContent></Card>
+            </SetupCard>
           )}
-          <Card><CardContent className="space-y-1.5 py-4">
+          <SetupCard icon={Clock} title="How long" help="Days of Pro, counted from sign-up" bodyClassName="space-y-1.5">
             <label htmlFor="trial-days" className="text-sm font-semibold">Days of Pro</label>
             <Input id="trial-days" type="number" inputMode="numeric" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} data-testid="trial-days" />
             <p className="text-xs leading-relaxed text-muted-foreground">Counted from the day the account is created. When it ends the account goes back to Free. Nothing is deleted.</p>
-          </CardContent></Card>
+          </SetupCard>
           <Button onClick={save} disabled={saving} className="min-h-12 w-full" data-testid="trial-save">{saving ? "Saving…" : "Save"}</Button>
           <p className="text-xs leading-relaxed text-muted-foreground">People who already have an account are not changed. Nobody gets the free month twice. You can still give or end Pro for one person under Plans and access.</p>
         </>

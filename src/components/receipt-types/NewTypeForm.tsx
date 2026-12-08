@@ -50,7 +50,7 @@ export function NewTypeForm({ existing, editing, onSaved, onCancel }: { existing
         <p className="text-sm font-medium">Icon</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Icon">
           {TYPE_ICONS.map((i) => (
-            <button key={i} type="button" role="radio" aria-checked={icon === i} aria-label={i} onClick={() => setIcon(i)} className={`rounded-xl p-0.5 ${icon === i ? "ring-2 ring-primary" : ""}`}><TypeIcon icon={i} color={color} className="h-10 w-10" /></button>
+            <Button key={i} type="button" variant="ghost" role="radio" aria-checked={icon === i} aria-label={i} onClick={() => setIcon(i)} className={`h-auto rounded-xl p-0.5 md:h-auto ${icon === i ? "ring-2 ring-primary" : ""}`}><TypeIcon icon={i} color={color} className="h-10 w-10" /></Button>
           ))}
         </div>
       </div>
@@ -58,7 +58,7 @@ export function NewTypeForm({ existing, editing, onSaved, onCancel }: { existing
         <p className="text-sm font-medium">Colour</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colour">
           {TYPE_COLORS.map((c) => (
-            <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} onClick={() => setColor(c)} className={`flex h-9 w-9 items-center justify-center rounded-full ${color === c ? "ring-2 ring-primary ring-offset-2" : ""}`} style={{ backgroundColor: c }}>{color === c && <Check className="h-4 w-4 text-white" aria-hidden="true" />}</button>
+            <Button key={c} type="button" variant="ghost" role="radio" aria-checked={color === c} aria-label={c} onClick={() => setColor(c)} className={`h-9 w-9 rounded-full p-0 hover:opacity-90 md:h-9 ${color === c ? "ring-2 ring-primary ring-offset-2" : ""}`} style={{ backgroundColor: c }}>{color === c && <Check className="h-4 w-4 text-white" aria-hidden="true" />}</Button>
           ))}
         </div>
       </div>

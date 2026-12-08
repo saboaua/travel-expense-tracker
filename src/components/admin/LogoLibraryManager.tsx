@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Images, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { HeaderAction, HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm";
 import { LogoPicker } from "@/components/logos/LogoPicker";
@@ -75,7 +75,7 @@ export function LogoLibraryManager() {
       {rows && (shown.length === 0 ? (
         <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{rows.length === 0 ? "No logos yet. Add the companies people subscribe to most." : "No logo matches that search."}</p>
       ) : (
-        <Card className="divide-y">
+        <SetupCard icon={Images} title="Logos" help="Tap the pencil to change one" end={<HeaderChip>{rows.length} logo{rows.length === 1 ? "" : "s"}</HeaderChip>} bodyClassName="divide-y space-y-0 p-0">
           {shown.map((r) => (
             <div key={r.id} className="flex items-center gap-3 p-3" data-testid="logo-row">
               <SubLogo logo={r.logo} name={r.name} className="h-11 w-11" />
@@ -83,19 +83,17 @@ export function LogoLibraryManager() {
                 <p className="truncate text-sm font-semibold">{r.name}</p>
                 <p className="truncate text-xs text-muted-foreground">{r.keywords.length ? `Also matches: ${r.keywords.join(", ")}` : "Matches its name only"}</p>
               </div>
-              <button type="button" onClick={() => { setError(""); setDraft({ id: r.id, name: r.name, keywords: r.keywords.join(", "), logo: r.logo, website: "" }); }} aria-label={`Edit ${r.name}`} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-accent"><Pencil className="h-4 w-4" /></button>
-              <button type="button" onClick={() => void remove(r)} aria-label={`Remove ${r.name}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-destructive hover:bg-accent"><Trash2 className="h-4 w-4" /></button>
+              <Button type="button" variant="ghost" size="icon" onClick={() => { setError(""); setDraft({ id: r.id, name: r.name, keywords: r.keywords.join(", "), logo: r.logo, website: "" }); }} aria-label={`Edit ${r.name}`}><Pencil className="h-4 w-4" /></Button>
+              <Button type="button" variant="ghost" size="icon" onClick={() => void remove(r)} aria-label={`Remove ${r.name}`} className="text-destructive hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
             </div>
           ))}
-        </Card>
+        </SetupCard>
       ))}
 
       {draft && (
-        <Card className="space-y-3 p-4" data-testid="logo-form">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold">{draft.id ? "Edit logo" : "Add a logo"}</h2>
-            <button type="button" onClick={() => setDraft(null)} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-accent"><X className="h-5 w-5" /></button>
-          </div>
+        <SetupCard icon={draft.id ? Pencil : Plus} title={draft.id ? "Edit logo" : "Add a logo"} help="The name, what it also matches, and the picture" data-testid="logo-form" bodyClassName="space-y-3" end={
+          <HeaderAction onClick={() => setDraft(null)} aria-label="Close" className="w-8 px-0"><X className="h-4 w-4" /></HeaderAction>
+        }>
           <label className={field}>Company<Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={60} placeholder="Disney+" /></label>
           <label className={field}>Also matches
             <Input value={draft.keywords} onChange={(e) => setDraft({ ...draft, keywords: e.target.value })} placeholder="disney plus, disney premium" />
@@ -103,7 +101,7 @@ export function LogoLibraryManager() {
           </label>
           <LogoPicker name={draft.name} logo={draft.logo} onLogo={(l) => setDraft((d) => (d ? { ...d, logo: l } : d))} website={draft.website} onWebsite={(w) => setDraft((d) => (d ? { ...d, website: w } : d))} />
           <Button onClick={save} disabled={saving} className="h-12 w-full text-base">{saving ? "Saving…" : "Save to library"}</Button>
-        </Card>
+        </SetupCard>
       )}
     </div>
   );

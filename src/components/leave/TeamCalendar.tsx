@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, ListChecks } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SetupCard } from "@/components/ui/setup-card";
 import { Tabs } from "@/components/ui/tabs";
 import { Chip } from "@/components/leave/parts";
 import { eachDay, requestLines, type DayPart } from "@/lib/leave/days";
@@ -71,16 +73,16 @@ export function TeamCalendar({ s }: { s: OrgState }) {
   };
 
   return (
-    <div className="space-y-3" data-testid="leave-team-calendar">
+    <SetupCard icon={CalendarDays} title="Team calendar" help="Who is away, closed days and public holidays" data-testid="leave-team-calendar" bodyClassName="space-y-3 p-3 md:p-4">
       <Tabs label="Calendar view" value={view} onChange={(v) => setView(v as typeof view)} size="lg" fullWidth options={[{ id: "month", label: "Month", icon: CalendarDays, iconTone: "travel" }, { id: "agenda", label: "Agenda", icon: ListChecks, iconTone: "documents" }]} semantics="group" />
       {team.failed && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" data-testid="tc-failed">The calendar could not load. Run the latest SQL file, then reload.</p>}
       {view === "month" ? (
         <>
-          <div className="rounded-2xl border bg-card p-3 md:p-5">
+          <div>
             <div className="mb-2 flex items-center justify-between">
-              <button type="button" className="flex h-11 w-11 items-center justify-center rounded-lg disabled:opacity-30" disabled={!canBack} onClick={() => step(-1)} aria-label="Previous month" data-testid="tc-prev"><ChevronLeft className="h-5 w-5" /></button>
+              <Button type="button" variant="ghost" size="icon" disabled={!canBack} onClick={() => step(-1)} aria-label="Previous month" data-testid="tc-prev"><ChevronLeft className="h-5 w-5" /></Button>
               <b className="text-[15px]" data-testid="tc-title">{MONTHS[cur.m]} {cur.y}</b>
-              <button type="button" className="flex h-11 w-11 items-center justify-center rounded-lg" onClick={() => step(1)} aria-label="Next month" data-testid="tc-next"><ChevronRight className="h-5 w-5" /></button>
+              <Button type="button" variant="ghost" size="icon" onClick={() => step(1)} aria-label="Next month" data-testid="tc-next"><ChevronRight className="h-5 w-5" /></Button>
             </div>
             <div className="grid grid-cols-7 gap-px text-center text-xs text-muted-foreground md:gap-1 md:text-left md:font-medium" aria-hidden="true">{WEEK.map((w) => <span key={w} className="py-1 md:px-2">{w}</span>)}</div>
             <div className="grid grid-cols-7 gap-1 md:gap-1.5" role="grid" aria-label={`${MONTHS[cur.m]} ${cur.y}`}>
@@ -90,9 +92,9 @@ export function TeamCalendar({ s }: { s: OrgState }) {
                 const hol = holidays.get(d), shut = closed.get(d), off = i % 7 >= 5;
                 const day = Number(d.slice(8));
                 return (
-                  <button key={d} type="button" role="gridcell" aria-selected={d === picked} onClick={() => setPicked(d)} data-testid="tc-day" data-date={d} data-away={away.length}
+                  <Button key={d} type="button" variant="ghost" role="gridcell" aria-selected={d === picked} onClick={() => setPicked(d)} data-testid="tc-day" data-date={d} data-away={away.length}
                     aria-label={`${longDate(d)}${hol ? `, ${hol}` : ""}${shut ? ", company closed" : ""}${away.length ? `, ${away.length} away` : ""}`}
-                    className={cn("flex min-h-12 flex-col items-center gap-1 rounded-lg p-1 text-sm transition-colors md:min-h-24 md:items-stretch md:border md:p-2", off ? "text-muted-foreground md:bg-muted/30" : "md:bg-card", hol && "bg-amber-100 md:bg-amber-100 dark:bg-amber-950/60 md:dark:bg-amber-950/60", shut && !hol && "bg-slate-200 md:bg-slate-200 dark:bg-slate-800 md:dark:bg-slate-800", d === picked ? "ring-2 ring-primary" : "hover:bg-muted", d === s.today && "font-bold")}>
+                    className={cn("h-auto min-h-12 flex-col items-center justify-start gap-1 whitespace-normal rounded-lg p-1 text-sm font-normal transition-colors md:h-auto md:min-h-24 md:items-stretch md:border md:p-2", off ? "text-muted-foreground md:bg-muted/30" : "md:bg-card", hol && "bg-amber-100 md:bg-amber-100 dark:bg-amber-950/60 md:dark:bg-amber-950/60", shut && !hol && "bg-slate-200 md:bg-slate-200 dark:bg-slate-800 md:dark:bg-slate-800", d === picked ? "ring-2 ring-primary" : "hover:bg-muted", d === s.today && "font-bold")}>
                     <span className={cn("md:text-left", d === s.today && "md:flex md:h-6 md:w-6 md:items-center md:justify-center md:rounded-full md:bg-primary md:text-xs md:text-primary-foreground")}>{day}</span>
                     <span className="flex flex-wrap justify-center gap-0.5 md:hidden">{hol && <i className="h-1.5 w-1.5 rounded-sm bg-amber-500" />}{away.slice(0, 3).map((a) => <i key={a.id + d} className={cn("h-1.5 w-1.5 rounded-full", a.status === "approved" ? "bg-primary" : "border border-primary")} />)}</span>
                     <span className="hidden space-y-0.5 text-left md:block">
@@ -101,13 +103,13 @@ export function TeamCalendar({ s }: { s: OrgState }) {
                       {hol && <span className="block truncate rounded bg-amber-200 px-1 text-[11px] font-medium leading-4 text-amber-950 dark:bg-amber-900 dark:text-amber-50" data-testid="tc-holiday">{hol}</span>}
                       {shut && <span className="block truncate rounded bg-slate-300 px-1 text-[11px] font-medium leading-4 text-slate-900 dark:bg-slate-600 dark:text-slate-50">Company closed</span>}
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
             <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-primary" />Away</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-primary" />Waiting for an answer</span><span><i className="mr-1 inline-block h-2 w-2 rounded bg-amber-300" />Holiday</span><span><i className="mr-1 inline-block h-2 w-2 rounded bg-slate-300" />Company closed</span></p>
           </div>
-          <section className="rounded-2xl border bg-card px-4 md:hidden" data-testid="tc-list">
+          <section className="rounded-xl border px-4 md:hidden" data-testid="tc-list">
             <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">{longDate(picked)}</b></div>
             {holidays.get(picked) && <p className="border-b py-2 text-sm">Holiday: {holidays.get(picked)}</p>}
             {closed.has(picked) && <p className="border-b py-2 text-sm">Company closed ({PART_WORD[closed.get(picked)!].toLowerCase()})</p>}
@@ -117,13 +119,10 @@ export function TeamCalendar({ s }: { s: OrgState }) {
           </section>
         </>
       ) : (
-        <section className="overflow-hidden rounded-2xl border bg-card" data-testid="tc-agenda">
-          <div className="flex flex-wrap items-center justify-between gap-2 p-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground" aria-hidden="true"><ListChecks className="h-5 w-5" /></span>
-              <div><h3 className="text-base font-bold">Next 90 days</h3><p className="text-xs text-muted-foreground">Team absences, company closures and public holidays.</p></div>
-            </div>
-            <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium tabular-nums"><span className="max-sm:hidden">{MON3[Number(s.today.slice(5, 7)) - 1]} {s.today.slice(0, 4)} – {MON3[Number(agendaTo.slice(5, 7)) - 1]} {agendaTo.slice(0, 4)}</span><span className="sm:hidden">{MON3[Number(s.today.slice(5, 7)) - 1]} – {MON3[Number(agendaTo.slice(5, 7)) - 1]}</span></span>
+        <section className="overflow-hidden rounded-xl border" data-testid="tc-agenda">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+            <div><h3 className="text-[15px] font-bold">Next 90 days</h3><p className="text-xs text-muted-foreground">Team absences, company closures and public holidays.</p></div>
+            <span className="rounded-full border bg-card px-2.5 py-1 text-xs font-semibold tabular-nums"><span className="max-sm:hidden">{MON3[Number(s.today.slice(5, 7)) - 1]} {s.today.slice(0, 4)} – {MON3[Number(agendaTo.slice(5, 7)) - 1]} {agendaTo.slice(0, 4)}</span><span className="sm:hidden">{MON3[Number(s.today.slice(5, 7)) - 1]} – {MON3[Number(agendaTo.slice(5, 7)) - 1]}</span></span>
           </div>
           {agenda.length === 0 ? <p className="border-t p-4 text-sm text-muted-foreground" data-testid="tc-agenda-empty">Nothing coming up.</p> : (
             <div>
@@ -145,6 +144,6 @@ export function TeamCalendar({ s }: { s: OrgState }) {
           )}
         </section>
       )}
-    </div>
+    </SetupCard>
   );
 }

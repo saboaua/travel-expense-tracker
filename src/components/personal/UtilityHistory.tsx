@@ -4,7 +4,11 @@ import { openSigned } from "@/lib/open-signed";
 import { Money } from "@/components/ui/money";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Image as ImageIcon, Pencil, Trash2 } from "lucide-react";
+import { Image as ImageIcon, Pencil, Receipt, Trash2 } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { UtilityIcon } from "@/components/personal/utility-ui";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { useConfirm } from "@/components/ui/confirm";
@@ -47,9 +51,8 @@ export function UtilityHistory() {
 
   return (
     <div className="mx-auto max-w-lg p-4 pb-28 md:p-8 lg:max-w-3xl">
-      <Link href="/personal/utilities" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Utilities</Link>
-      <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{kindLabel(kind)}</h1>
-      <p className="mt-0.5 text-[13px] text-muted-foreground">{mine.length} bill{mine.length === 1 ? "" : "s"}</p>
+      <BackLink href="/personal/utilities">Utilities</BackLink>
+      <PageHeader plain icon={<UtilityIcon kind={kind} />} title={kindLabel(kind)} description="Every bill and when you paid it" actions={<StatusChip soft>{mine.length} bill{mine.length === 1 ? "" : "s"}</StatusChip>} />
       {error && <Alert className="mt-3">{error}</Alert>}
 
       <div className="mt-4 rounded-2xl border bg-card p-4" data-testid="util-stats">
@@ -68,8 +71,7 @@ export function UtilityHistory() {
         <p className="mt-2 text-xs text-muted-foreground">Shown in florins (AWG). Other currencies are converted.</p>
       </div>
 
-      <h2 className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bills</h2>
-      <div className="mt-2 rounded-2xl border bg-card px-4" data-testid="util-history">
+      <SetupCard icon={Receipt} title="Bills" help="Newest first" end={<HeaderChip>{mine.length}</HeaderChip>} className="mt-4" bodyClassName="space-y-0 px-4 py-0" data-testid="util-history">
         {rows === null ? <p className="py-4 text-sm text-muted-foreground">&nbsp;</p> : mine.length === 0 ? (
           <p className="py-4 text-sm text-muted-foreground">No bills for this utility yet.</p>
         ) : (
@@ -80,15 +82,15 @@ export function UtilityHistory() {
                   <span className="block truncate text-[15px] font-semibold">{monthLabel(b.bill_month)}{b.provider ? <span className="font-normal text-muted-foreground"> · {b.provider}</span> : null}</span>
                   <span className="block text-[13px] text-muted-foreground">{b.paid_on ? `Paid ${formatDate(b.paid_on)}` : b.due_date ? `Not paid yet · due ${formatDate(b.due_date)}` : "Not paid yet"}{b.payment_ref ? ` · Ref ${b.payment_ref}` : ""}{b.notes ? ` · ${b.notes}` : ""}{b.waiting ? " · waiting to send" : ""}</span>
                 </span>
-                {b.receipt_path && <button type="button" onClick={() => openPhoto(b.receipt_path!)} aria-label="Open the photo of this bill" className="flex h-11 w-11 items-center justify-center rounded-lg text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-blue-300 dark:hover:bg-blue-950"><ImageIcon className="h-4 w-4" aria-hidden="true" /></button>}
+                {b.receipt_path && <Button type="button" variant="ghost" size="icon" onClick={() => openPhoto(b.receipt_path!)} aria-label="Open the photo of this bill" className="text-primary"><ImageIcon className="h-4 w-4" aria-hidden="true" /></Button>}
                 <span className="text-[15px] font-bold tabular-nums"><Money amount={Number(b.amount)} currency={b.currency} /></span>
                 <Link href={`/personal/utilities/add?id=${b.id}`} aria-label={`Change ${monthLabel(b.bill_month)} bill`} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Pencil className="h-4 w-4" aria-hidden="true" /></Link>
-                <button type="button" onClick={() => remove(b)} aria-label={`Delete ${monthLabel(b.bill_month)} bill`} className="flex h-11 w-11 items-center justify-center rounded-lg text-red-600 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-red-950"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+                <Button type="button" variant="ghost" size="icon" onClick={() => remove(b)} aria-label={`Delete ${monthLabel(b.bill_month)} bill`} className="text-red-600 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
               </li>
             ))}
           </ul>
         )}
-      </div>
+      </SetupCard>
       <Link href={`/personal/utilities/add?kind=${kind}`} className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Add a {kindLabel(kind).toLowerCase()} bill</Link>
     </div>
   );

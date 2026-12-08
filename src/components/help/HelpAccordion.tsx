@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { Fragment } from "react";
-import { ChevronDown, Pencil } from "lucide-react";
+import { BookOpen, ChevronDown, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SetupCard } from "@/components/ui/setup-card";
 import { HelpBody } from "@/components/help/HelpBody";
 import { cn, formatDate } from "@/lib/utils";
 import type { HelpTopic } from "@/lib/help";
@@ -35,22 +37,22 @@ export function HelpAccordion({ groups, openSlug, onToggle, query, canEdit }: {
   return (
     <div className="space-y-5">
       {groups.map((g) => (
-        <section key={g.category} aria-label={g.category}>
-          <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{g.category}</h2>
-          <ul className="overflow-hidden rounded-xl border bg-card">
+        <SetupCard key={g.category} icon={BookOpen} title={g.category} help={`${g.topics.length} topic${g.topics.length !== 1 ? "s" : ""}`} bodyClassName="p-0">
+          <ul>
             {g.topics.map((t) => {
               const open = t.slug === openSlug;
               const panel = `help-panel-${t.slug}`;
               return (
                 <li key={t.id} className={cn("border-b last:border-b-0", open && "bg-primary/[0.03]")}>
                   <h3>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
                       id={`help-head-${t.slug}`}
                       aria-expanded={open}
                       aria-controls={panel}
                       onClick={() => onToggle(t.slug)}
-                      className={cn("flex min-h-[72px] w-full items-center gap-4 px-5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary", open ? "bg-primary/10" : "hover:bg-accent")}
+                      className={cn("h-auto min-h-[72px] w-full justify-start gap-4 whitespace-normal rounded-none px-5 py-3 text-left font-normal focus-visible:ring-inset", open ? "bg-primary/10 hover:bg-primary/10" : "")}
                     >
                       <span className="min-w-0 flex-1">
                         <span className={cn("block text-base font-semibold", open && "text-primary")}>
@@ -60,7 +62,7 @@ export function HelpAccordion({ groups, openSlug, onToggle, query, canEdit }: {
                         {t.summary && <span className="mt-0.5 block text-sm font-normal text-muted-foreground"><Highlight text={t.summary} query={query} /></span>}
                       </span>
                       <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180 text-primary")} aria-hidden="true" />
-                    </button>
+                    </Button>
                   </h3>
                   {open && (
                     <div id={panel} role="region" aria-labelledby={`help-head-${t.slug}`} className="space-y-4 border-t px-5 pb-5 pt-4">
@@ -79,7 +81,7 @@ export function HelpAccordion({ groups, openSlug, onToggle, query, canEdit }: {
               );
             })}
           </ul>
-        </section>
+        </SetupCard>
       ))}
     </div>
   );

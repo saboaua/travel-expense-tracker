@@ -35,9 +35,9 @@ export function CardDetail({ card, onClose, onEdit, shared, canShare = true }: {
         <CardFace card={card} side={side} photoUrl={shared ? shared.photoUrl : undefined} className="h-28 shrink-0 rounded-none sm:h-40">
           <Button type="button" variant="outline" size="icon" className="absolute right-2 top-2 h-11 w-11 border-0 bg-black/35 text-white hover:bg-black/50 hover:text-white" onClick={onClose} aria-label="Close" autoFocus><X className="h-5 w-5" /></Button>
           {!shared && card.back_image_path && (
-            <button type="button" onClick={() => setSide(side === "front" ? "back" : "front")} className="absolute bottom-2 right-2 flex h-9 items-center gap-1.5 rounded-full bg-black/45 px-3 text-xs font-semibold text-white backdrop-blur-sm hover:bg-black/60">
+            <Button type="button" variant="ghost" onClick={() => setSide(side === "front" ? "back" : "front")} className="absolute bottom-2 right-2 h-9 gap-1.5 rounded-full bg-black/45 px-3 text-xs font-semibold text-white backdrop-blur-sm hover:bg-black/60 hover:text-white md:h-9">
               <FlipHorizontal className="h-4 w-4" aria-hidden="true" /> {side === "front" ? "Show back" : "Show front"}
-            </button>
+            </Button>
           )}
         </CardFace>
 

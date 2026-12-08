@@ -3,12 +3,14 @@
 import { usePathname } from "next/navigation";
 import { FileText, FolderKanban, LayoutGrid, Plane } from "lucide-react";
 import { Tabs } from "@/components/ui/tabs";
-import { PageHeader } from "@/components/ui/page-header";
+import { PageTitle } from "@/components/layout/PageTitle";
+import type { IconTone } from "@/lib/icon-tones";
+import type { LucideIcon } from "lucide-react";
 import { useAccess } from "@/lib/use-access";
 
 /** The title of the Business area, like the Personal page has: shown above the Trips / Projects / Reports switch. */
-export function BusinessHeader({ title = "Trips", description = "Plan business trips, track their expenses and export your travel reports." }: { title?: string; description?: string }) {
-  return <PageHeader title={title} description={description} />;
+export function BusinessHeader({ title = "Trips", description = "Plan business trips, track their expenses and export your travel reports.", icon = Plane, tone = "travel", chips, actions }: { title?: string; description?: string; icon?: LucideIcon; tone?: IconTone; chips?: React.ReactNode; actions?: React.ReactNode }) {
+  return <PageTitle title={title} sub={description} icon={icon} tone={tone} chips={chips} actions={actions} />;
 }
 
 /**

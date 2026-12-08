@@ -3,7 +3,10 @@
 import { TileButton } from "@/components/ui/TileButton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Fuel, Plus } from "lucide-react";
+import { BarChart3, ChevronRight, Fuel, Plus } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
+import { Button } from "@/components/ui/button";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { BackLink, PageHeader } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Money } from "@/components/ui/money";
@@ -49,7 +52,7 @@ export function FuelTracker() {
   return (
     <div className={`${PAGE_WIDTH.wide} space-y-4 p-4 pb-28 md:p-8`}>
       <BackLink href="/personal">Personal</BackLink>
-      <PageHeader title={<span className="flex items-center gap-3"><TileButton id="fuel" icon={Fuel} tone="projects" />Fuel</span>} description={monthLabel(month.slice(0, 7))} />
+      <PageHeader plain icon={<TileButton id="fuel" icon={Fuel} tone="projects" />} title="Fuel" description={monthLabel(month.slice(0, 7))} actions={sum ? <StatusChip soft>{sum.count} fill-up{sum.count === 1 ? "" : "s"} this month</StatusChip> : undefined} />
       {setup && <Alert>Run supabase/migration_fuel.sql in Supabase first.</Alert>}
       {rows == null && !setup && <Alert>Could not load your fill-ups. Check your connection.</Alert>}
 
@@ -68,14 +71,13 @@ export function FuelTracker() {
 
       <Link href="/personal/fuel/new" className="flex min-h-[52px] items-center justify-center gap-2 rounded-[14px] bg-primary text-[15px] font-bold text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="fuel-add"><Plus className="h-5 w-5" aria-hidden="true" />Add fill-up</Link>
 
-      <section className={card} aria-label="Fill-ups">
-        <h2 className="text-base font-extrabold">Fill-ups in {monthLabel(month.slice(0, 7)).split(" ")[0]}</h2>
-        {rows && inMonth.length === 0 && <p className="mt-2 text-sm text-muted-foreground" data-testid="fuel-empty">No fill-ups this month. Add one each time you fill the tank.</p>}
-        <ul className="mt-1 divide-y">
+      <SetupCard icon={Fuel} title={`Fill-ups in ${monthLabel(month.slice(0, 7)).split(" ")[0]}`} help="Tap one to change it" end={<HeaderChip>{inMonth.length} {inMonth.length === 1 ? "fill-up" : "fill-ups"}</HeaderChip>} bodyClassName="space-y-0 px-4 py-2">
+        {rows && inMonth.length === 0 && <p className="py-2 text-sm text-muted-foreground" data-testid="fuel-empty">No fill-ups this month. Add one each time you fill the tank.</p>}
+        <ul className="divide-y">
           {inMonth.map((r) => (
             <li key={r.id}>
               <Link href={`/personal/fuel/${r.id}`} data-testid="fuel-row" className="flex min-h-[60px] items-center gap-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[13px] bg-orange-100 text-orange-600 dark:bg-orange-950 dark:text-orange-300" aria-hidden="true"><Fuel className="h-5 w-5" /></span>
+                <IconTile tone="projects" className="h-[42px] w-[42px]"><Fuel className="h-5 w-5" /></IconTile>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-extrabold">{formatDate(r.fill_date).replace(/, \d{4}$/, "")}{r.station ? ` · ${r.station}` : ""}</span>
                   <span className="block truncate text-[12.5px] text-muted-foreground">{fillupSub(r)}{r.waiting ? " · waiting to send" : ""}</span>
@@ -86,21 +88,20 @@ export function FuelTracker() {
             </li>
           ))}
         </ul>
-      </section>
+      </SetupCard>
 
       {months.length > 0 && (
-        <section className={card} aria-label="Last months">
-          <h2 className="mb-3 text-base font-extrabold">Last months</h2>
+        <SetupCard icon={BarChart3} title="Last months" help="Tap a month to see it">
           <div className="space-y-3">
             {months.map((m) => (
-              <button key={m.month} type="button" onClick={() => setMonth(m.month)} aria-pressed={m.month === month} data-testid="fuel-month" className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Button key={m.month} type="button" variant="ghost" onClick={() => setMonth(m.month)} aria-pressed={m.month === month} data-testid="fuel-month" className="block h-auto w-full whitespace-normal p-0 text-left font-normal hover:bg-transparent md:h-auto">
                 <span className="mb-1 flex items-baseline justify-between text-sm"><span className={m.month === month ? "font-bold" : ""}>{monthLabel(m.month.slice(0, 7)).split(" ")[0]}</span><span className="text-[15px]"><Money amount={m.total} currency={cur} /></span></span>
                 <span className="block h-2 rounded-full bg-muted"><span className="block h-2 rounded-full bg-orange-600" style={{ width: `${Math.max((m.total / maxMonth) * 100, 2)}%`, opacity: m.month === month ? 1 : 0.6 }} /></span>
-              </button>
+              </Button>
             ))}
           </div>
-          {month !== thisMonth && <button type="button" className="mt-3 min-h-11 text-sm font-semibold text-primary" onClick={() => setMonth(thisMonth)}>Back to this month</button>}
-        </section>
+          {month !== thisMonth && <Button type="button" variant="tint" onClick={() => setMonth(thisMonth)}>Back to this month</Button>}
+        </SetupCard>
       )}
     </div>
   );

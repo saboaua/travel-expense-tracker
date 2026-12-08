@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { BellRing, Check, Mic, Plus } from "lucide-react";
+import { AlarmClockOff, BellRing, CalendarClock, CalendarDays, Check, CheckCheck, ListChecks, Mic, Plus, Users } from "lucide-react";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Card } from "@/components/ui/card";
 import { Tabs } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { normalizeReminder, dueText, filterReminders, overdueOf, parseQuickAdd, quickWhen, repeatLabel, statusOf, type Filter, type Reminder } from "@/lib/reminders";
@@ -98,10 +98,11 @@ export function RemindersList() {
   const isShared = useCallback((r: Reminder) => (me != null && r.user_id !== me) || (shared.get(r.id)?.length ?? 0) > 0, [me, shared]);
   const counts = useMemo(() => {
     const l = list ?? [];
-    const base = (["today", "upcoming", "all", "done"] as Filter[]).map((f) => ({ id: f as Filter | "shared", label: f === "today" ? "Today" : f === "upcoming" ? "Upcoming" : f === "all" ? "All" : "Done", count: filterReminders(l, f, now).length }));
+    const icons = { today: CalendarDays, upcoming: CalendarClock, all: ListChecks, done: CheckCheck };
+    const base = (["today", "upcoming", "all", "done"] as Filter[]).map((f) => ({ id: f as Filter | "shared", icon: icons[f as keyof typeof icons], label: f === "today" ? "Today" : f === "upcoming" ? "Upcoming" : f === "all" ? "All" : "Done", count: filterReminders(l, f, now).length }));
     const n = l.filter(isShared).length;
     // The Shared tab only appears once something is shared by you or with you
-    return n > 0 ? [...base.slice(0, 3), { id: "shared" as Filter | "shared", label: "Shared", count: n }, base[3]] : base;
+    return n > 0 ? [...base.slice(0, 3), { id: "shared" as Filter | "shared", icon: Users, label: "Shared", count: n }, base[3]] : base;
   }, [list, now, isShared]);
   const shown = useMemo(() => (filter === "shared" ? (list ?? []).filter(isShared) : filterReminders(list ?? [], filter, now)), [list, filter, now, isShared]);
   const overdue = filter === "done" || filter === "upcoming" ? [] : overdueOf(shown, now);
@@ -115,10 +116,10 @@ export function RemindersList() {
     const sender = from.get(r.id);
     return (
       <li key={r.id} className={`flex items-center gap-3 px-3 py-2.5 ${wide && selected === r.id ? "bg-accent" : ""}`} data-testid="reminder-row">
-        <button type="button" onClick={() => !isDone && tick(r)} disabled={isDone} aria-label={isDone ? `${r.title} is done` : `Mark ${r.title} done`} data-testid="reminder-tick"
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 ${isDone ? "border-green-600 bg-green-600 text-white" : "border-muted-foreground/40"}`}>
-          {isDone && <Check className="h-4 w-4" />}
-        </button>
+        <Button type="button" variant="ghost" size="icon" onClick={() => !isDone && tick(r)} disabled={isDone} aria-label={isDone ? `${r.title} is done` : `Mark ${r.title} done`} data-testid="reminder-tick"
+          className="shrink-0 rounded-full disabled:opacity-100">
+          <span className={`flex h-9 w-9 items-center justify-center rounded-full border-2 ${isDone ? "border-green-600 bg-green-600 text-white" : "border-muted-foreground/40"}`}>{isDone && <Check className="h-4 w-4" />}</span>
+        </Button>
         <Link href={`/personal/reminders/${r.id}`} onClick={(e) => { if (wide) { e.preventDefault(); setSelected(r.id); } }} className="flex min-w-0 flex-1 items-center gap-3">
           <ReminderBadge icon={r.icon} color={r.color} />
           <span className="min-w-0 flex-1">
@@ -140,13 +141,14 @@ export function RemindersList() {
 
   return (
     <div className="space-y-3" data-testid="reminders">
-      <form onSubmit={add} className="flex items-center gap-2 rounded-2xl border bg-card p-2">
+      <form onSubmit={add}>
+      <SetupCard icon={Plus} title="Add a reminder" help="Type what to remember. Add a day or time, like Fri 9am." end={<Link href="/personal/reminders/new" data-testid="reminder-new"><HeaderChip>More options</HeaderChip></Link>} bodyClassName="flex items-center gap-2 space-y-0 p-2">
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Remind me to… e.g. Pay rent Fri 9am" aria-label="New reminder" maxLength={120} data-testid="reminder-quick"
           className="h-11 min-w-0 flex-1 rounded-xl bg-transparent px-3 text-[15px] outline-none placeholder:text-muted-foreground" />
-        {canSpeak.current && <button type="button" onClick={listen} aria-label="Speak a reminder" className={`flex h-11 w-11 items-center justify-center rounded-xl ${listening ? "bg-red-100 text-red-600" : "text-muted-foreground hover:bg-muted"}`}><Mic className="h-5 w-5" /></button>}
-        <button type="submit" disabled={!text.trim() || busy} aria-label="Add reminder" data-testid="reminder-quick-add" className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground disabled:opacity-40"><Plus className="h-5 w-5" /></button>
+        {canSpeak.current && <Button type="button" variant="ghost" size="icon" onClick={listen} aria-label="Speak a reminder" className={listening ? "bg-red-100 text-red-600" : "text-muted-foreground"}><Mic className="h-5 w-5" /></Button>}
+        <Button type="submit" size="icon" disabled={!text.trim() || busy} aria-label="Add reminder" data-testid="reminder-quick-add"><Plus className="h-5 w-5" /></Button>
+      </SetupCard>
       </form>
-      <div className="flex justify-end -mt-1"><Link href="/personal/reminders/new" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary" data-testid="reminder-new">More options</Link></div>
 
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" data-testid="reminders-error">{error}</p>}
       <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
@@ -160,8 +162,8 @@ export function RemindersList() {
         </EmptyState>
       ) : (
         <>
-          {overdue.length > 0 && <div><h2 className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">Overdue</h2><Card className="rounded-2xl"><ul className="divide-y">{overdue.map(row)}</ul></Card></div>}
-          {rest.length > 0 && <Card className="rounded-2xl"><ul className="divide-y" data-testid="reminders-list">{rest.map(row)}</ul></Card>}
+          {overdue.length > 0 && <SetupCard icon={AlarmClockOff} title="Overdue" help="Past their time" end={<HeaderChip>{overdue.length}</HeaderChip>} bodyClassName="space-y-0 p-0"><ul className="divide-y">{overdue.map(row)}</ul></SetupCard>}
+          {rest.length > 0 && <SetupCard icon={BellRing} title="Reminders" help="Tap one to open it" end={<HeaderChip>{rest.length}</HeaderChip>} bodyClassName="space-y-0 p-0"><ul className="divide-y" data-testid="reminders-list">{rest.map(row)}</ul></SetupCard>}
         </>
       )}
       </div>

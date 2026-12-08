@@ -8,7 +8,7 @@ import { friendlyAuthError } from "@/lib/password-policy";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AccordionSection } from "@/components/ui/accordion";
+import { AccountCard } from "@/components/profile/AccountCard";
 
 const SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -68,7 +68,7 @@ export function EmailCard() {
   };
 
   return (
-    <AccordionSection id="email" title="Sign-in email" icon={<Mail />} tone="mail" summary={current} description={`The email you sign in with and where ${appName} writes to you.`}>
+    <AccountCard id="email" title="Sign-in email" icon={Mail} summary={current} description={`The email you sign in with and where ${appName} writes to you.`}>
       <form onSubmit={submit} noValidate className="space-y-4" data-testid="email-card">
         {err && <Alert variant="error">{err}</Alert>}
         {msg && <Alert variant="success">{msg}</Alert>}
@@ -79,7 +79,7 @@ export function EmailCard() {
         {pending && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100" data-testid="email-pending">
             <b>Waiting for {pending}.</b> Tap the link we sent there. It works for 24 hours.
-            <button type="button" onClick={resend} disabled={busy} className="ml-2 font-bold underline">Send it again</button>
+            <Button type="button" variant="link" onClick={resend} disabled={busy} className="ml-2 h-auto min-h-11 p-0 font-bold">Send it again</Button>
           </div>
         )}
         <div className="space-y-1">
@@ -89,6 +89,6 @@ export function EmailCard() {
         </div>
         <Button type="submit" className="h-11 w-full" disabled={busy || !next.trim()} data-testid="email-change">{busy ? "Sending…" : "Change email"}</Button>
       </form>
-    </AccordionSection>
+    </AccountCard>
   );
 }

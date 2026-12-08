@@ -2,9 +2,11 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check } from "lucide-react";
+import { Bell, CalendarDays, Check, Receipt, Wallet } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
-import { PageHeader } from "@/components/ui/page-header";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { IconTile } from "@/components/ui/icon-tile";
+import { SetupCard } from "@/components/ui/setup-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -128,15 +130,15 @@ export function SharedCosts() {
 
   return (
     <PageShell size="form" className="space-y-4">
-      <Link href="/personal/household" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Household</Link>
-      <PageHeader title="Shared costs" description="Groceries and the loan you split, month by month." />
+      <BackLink href="/personal/household">Household</BackLink>
+      <PageHeader plain icon={<IconTile tone="sharing" className="h-11 w-11"><Receipt className="h-[22px] w-[22px]" /></IconTile>} title="Shared costs" description="Groceries and the loan you split, month by month." />
       {error && <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" role="alert" data-testid="shared-error">{error}</p>}
       {note && <p className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" role="status" data-testid="shared-note">{note}</p>}
       {!st || lq.loading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : !st.household || !lq.data ? (
-        <p className="rounded-2xl border bg-card p-4 text-sm" data-testid="shared-none">You are not in a household yet. <Link href="/personal/household" className="font-semibold text-primary underline">Open Household</Link> to start one.</p>
+        <p className="text-sm" data-testid="shared-none">You are not in a household yet. <Link href="/personal/household" className="font-semibold text-primary underline">Open Household</Link> to start one.</p>
       ) : (
         <>
-          <div className="rounded-2xl bg-muted p-4" data-testid="shared-summary">
+          <SetupCard icon={Receipt} title="Balance" help="What is waiting between you" bodyClassName="p-4" data-testid="shared-summary">
             {toReceive.length === 0 && toSend.length === 0 ? <p className="text-sm font-semibold" data-testid="shared-even">All even. Nothing is waiting.</p> : (
               <>
                 {toReceive.map(([c, v]) => <div key={c}><p className="text-[13px] text-muted-foreground">To receive from {senders.length === 1 ? names[senders[0]] ?? "your partner" : "the others"}</p><p className="text-2xl font-semibold" data-testid="shared-receive">{fmt(v, c)}</p></div>)}
@@ -145,11 +147,10 @@ export function SharedCosts() {
               </>
             )}
             {senders.length > 0 && !paying && <Button className="mt-3 h-11 w-full" onClick={() => { setPaying(true); setAmount(String(Math.round(dueTotal * 100) / 100)); }} data-testid="shared-receive-btn">Payment received</Button>}
-          </div>
+          </SetupCard>
 
           {paying && (
-            <form onSubmit={savePayment} className="space-y-3 rounded-2xl border bg-card p-4" data-testid="shared-form">
-              <b className="block text-[15px]">Payment received</b>
+            <form onSubmit={savePayment} data-testid="shared-form"><SetupCard icon={Wallet} title="Payment received" help="Record what came in" bodyClassName="space-y-3 p-4">
               {senders.length > 1 && <div><label htmlFor="sc-from" className="mb-1 block text-xs text-muted-foreground">From</label><Select id="sc-from" value={payer} onChange={(e) => setFrom(e.target.value)}>{senders.map((u) => <option key={u} value={u}>{names[u] ?? "Member"}</option>)}</Select></div>}
               {currencies.length > 1 && <div><label htmlFor="sc-cur" className="mb-1 block text-xs text-muted-foreground">Currency</label><Select id="sc-cur" value={useCur} onChange={(e) => setCur(e.target.value)}>{currencies.map((c) => <option key={c} value={c}>{c}</option>)}</Select></div>}
               <div><label htmlFor="sc-amount" className="mb-1 block text-xs text-muted-foreground">Amount ({useCur})</label><Input id="sc-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="h-12 text-base" /></div>
@@ -157,15 +158,16 @@ export function SharedCosts() {
               <div><label htmlFor="sc-note" className="mb-1 block text-xs text-muted-foreground">Note (optional)</label><Input id="sc-note" value={pnote} onChange={(e) => setPnote(e.target.value)} maxLength={200} placeholder="Transfer from the bank" className="h-12" /></div>
               <p className="text-xs text-muted-foreground">It fills the oldest open month first. Less than the full amount shows the month as partly received.</p>
               <div className="flex gap-2"><Button type="submit" className="h-11 flex-1" disabled={busy} data-testid="shared-save">Save payment</Button><Button type="button" variant="outline" className="h-11" onClick={() => setPaying(false)}>Cancel</Button></div>
-            </form>
+            </SetupCard></form>
           )}
 
+          <SetupCard icon={CalendarDays} title="Month by month" help="Closed months and what is left" bodyClassName="p-3">
           {months.length === 0 ? (
-            <p className="rounded-2xl border bg-card p-4 text-center text-sm text-muted-foreground" data-testid="shared-empty">Nothing to share yet. Turn on Share the cost in Household spending, or add a partner share to your mortgage or loan.</p>
+            <p className="text-center text-sm text-muted-foreground" data-testid="shared-empty">Nothing to share yet. Turn on Share the cost in Household spending, or add a partner share to your mortgage or loan.</p>
           ) : (
             <ul className="space-y-2" data-testid="shared-months">
               {months.map((m) => (
-                <li key={`${m.month}-${m.currency}`} className="rounded-2xl border bg-card p-3" data-testid="shared-month">
+                <li key={`${m.month}-${m.currency}`} className="rounded-xl border bg-background p-3" data-testid="shared-month">
                   <div className="flex items-center justify-between gap-2"><b className="text-[15px]">{monthName(m.month)} {m.month.slice(0, 4)}</b><span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${CHIP[m.status]}`} data-testid="shared-status">{STATUS_LABEL[m.status]}</span></div>
                   <p className="mt-1 text-sm text-muted-foreground">{monthLine(m, me, names, (n) => fmt(n, m.currency))}</p>
                   {m.status === "part" && <p className="text-xs text-muted-foreground">Received {fmt(m.received, m.currency)} · left {fmt(m.left, m.currency)}</p>}
@@ -173,7 +175,7 @@ export function SharedCosts() {
                   {m.payments.map((p) => (
                     <p key={p.id} className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground" data-testid="shared-payment">
                       <span>{day(p.paid_on)} · {fmt(p.amount, p.currency)} {p.to_user === me ? "received" : "sent"}{p.note ? ` · ${p.note}` : ""}</span>
-                      {p.to_user === me && <button type="button" className="min-h-11 px-2 font-semibold text-primary" disabled={busy} onClick={() => run(() => createClient().rpc("household_void_payment", { p_id: p.id }))} data-testid="shared-undo">Undo</button>}
+                      {p.to_user === me && <Button variant="ghost" type="button" className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto min-h-11 px-2 font-semibold text-primary" disabled={busy} onClick={() => run(() => createClient().rpc("household_void_payment", { p_id: p.id }))} data-testid="shared-undo">Undo</Button>}
                     </p>
                   ))}
                   {actions(m)}
@@ -181,14 +183,14 @@ export function SharedCosts() {
               ))}
             </ul>
           )}
+          </SetupCard>
 
-          <section className="rounded-2xl border bg-card p-4" data-testid="shared-prefs">
-            <b className="block text-[15px]">Reminders for my share</b>
-            <div className="mt-2 flex min-h-12 items-center justify-between gap-3"><span className="text-sm">Add to my Reminders list</span><Switch checked={prefs.add} onChange={(v) => savePrefs({ ...prefs, add: v })} label="Add to my Reminders list" disabled={busy} testId="shared-add-switch" /></div>
+          <SetupCard icon={Bell} title="Reminders for my share" help="Follow-ups until it is received" bodyClassName="p-4" data-testid="shared-prefs">
+            <div className="flex min-h-12 items-center justify-between gap-3"><span className="text-sm">Add to my Reminders list</span><Switch checked={prefs.add} onChange={(v) => savePrefs({ ...prefs, add: v })} label="Add to my Reminders list" disabled={busy} testId="shared-add-switch" /></div>
             <label htmlFor="sc-follow" className="mt-1 block text-xs text-muted-foreground">Friendly follow-up while a share is still to be sent</label>
             <Select id="sc-follow" value={prefs.follow} onChange={(e) => savePrefs({ ...prefs, follow: e.target.value as FollowUp })} data-testid="shared-follow">{FOLLOW_UPS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</Select>
             <p className="mt-2 text-xs text-muted-foreground">One reminder is added on the 1st when a month closes. It is checked off when your share is received. Phone alerts follow your Payment reminders setting in Profile.</p>
-          </section>
+          </SetupCard>
         </>
       )}
     </PageShell>

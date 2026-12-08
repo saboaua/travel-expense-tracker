@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, Home, Landmark, Repeat, ShieldCheck } from "lucide-react";
+import { Check, ChevronDown, Clock, Home, Landmark, Repeat, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Money } from "@/components/ui/money";
+import { Button } from "@/components/ui/button";
+import { SetupCard, HeaderChip } from "@/components/ui/setup-card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { MarkPaidSheet } from "@/components/personal/MarkPaidSheet";
 import { UtilityIcon } from "@/components/personal/utility-ui";
@@ -54,9 +56,8 @@ export function DuePaymentsCard({ subs }: { subs: Sub[] | null }) {
   const groups = (Object.keys(GROUP_TEXT) as DueGroup[]).map((g) => ({ g, list: shown.filter((i) => dueGroup(i.days) === g) })).filter((x) => x.list.length);
 
   return (
-    <section aria-labelledby="due-title" data-testid="due-payments" className="rounded-2xl border bg-card p-4 shadow-sm">
-      <h2 id="due-title" className="text-lg font-bold">Due payments</h2>
-      <div className="mt-2.5 grid grid-cols-2 gap-2">
+    <SetupCard icon={Clock} title="Due payments" help="The next 30 days, soonest first" data-testid="due-payments" end={<HeaderChip>{items.length} {items.length === 1 ? "item" : "items"}</HeaderChip>} bodyClassName="space-y-0">
+      <div className="grid grid-cols-2 gap-2">
         <div className={cn("rounded-lg px-3 py-2", totals.overdue > 0 ? "bg-red-50 text-red-900 dark:bg-red-950 dark:text-red-200" : "bg-muted")} data-testid="due-overdue-total">
           <div className="text-xs">Overdue</div><div className="text-base font-bold tabular-nums"><Money amount={totals.overdue} currency={totals.currency} className="text-base" /></div>
         </div>
@@ -77,7 +78,7 @@ export function DuePaymentsCard({ subs }: { subs: Sub[] | null }) {
                   <span className="shrink-0 text-right"><span className="block text-[15px] font-bold tabular-nums"><Money amount={i.amount} currency={i.currency} className="text-[15px]" /></span><span className={cn("inline-block rounded-full px-2 py-0.5 text-[11.5px] font-bold", pillCls(i.days))}>{dueWords(i.days)}</span></span>
                 </Link>
                 {i.bill && (
-                  <button type="button" onClick={() => setPaying(i)} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Mark ${i.title} paid`} data-testid="due-pay"><Check className="h-5 w-5" aria-hidden="true" /></button>
+                  <Button type="button" variant="outline" size="icon" onClick={() => setPaying(i)} className="shrink-0 text-primary" aria-label={`Mark ${i.title} paid`} data-testid="due-pay"><Check className="h-5 w-5" aria-hidden="true" /></Button>
                 )}
               </li>
             ))}
@@ -85,11 +86,11 @@ export function DuePaymentsCard({ subs }: { subs: Sub[] | null }) {
         </div>
       ))}
       {items.length > SHOWN && (
-        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="due-more">
+        <Button type="button" variant="link" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-2 h-11 px-0 font-semibold no-underline hover:no-underline" data-testid="due-more">
           <ChevronDown className={cn("h-4 w-4 transition-transform", all && "rotate-180")} aria-hidden="true" />{all ? "Show fewer" : `Show ${items.length - SHOWN} more`}
-        </button>
+        </Button>
       )}
       {paying?.bill && <MarkPaidSheet bill={paying.bill} onClose={() => setPaying(null)} onSaved={() => { setDone(`${kindLabel(paying.bill!.kind)} marked paid`); setPaying(null); reload(); }} />}
-    </section>
+    </SetupCard>
   );
 }

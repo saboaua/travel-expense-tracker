@@ -2,7 +2,7 @@
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { AccordionSection } from "@/components/ui/accordion";
+import { AccountCard } from "@/components/profile/AccountCard";
 import { Check, Copy, ExternalLink, Send } from "lucide-react";
 import { TelegramPrefs } from "@/components/profile/TelegramPrefs";
 import { useTelegramLink } from "@/components/profile/use-telegram-link";
@@ -19,10 +19,10 @@ export function TelegramCard() {
   if (!featureOn) return null;
 
   return (
-      <AccordionSection
+      <AccountCard
         id="telegram"
         title="Telegram"
-        icon={<Send />} tone="telegram"
+        icon={Send}
         summary={status?.linked ? "Send receipts and documents from your phone" : "Not connected"}
         badge={status?.linked ? { text: "Connected", tone: "good" } : null}
         description="Enable it to send receipts and documents from Telegram: business trips, groceries, projects, personal travel and documents"
@@ -99,6 +99,6 @@ export function TelegramCard() {
             <Alert>{tgError}</Alert>
           )}
         </div>
-      </AccordionSection>
+      </AccountCard>
   );
 }

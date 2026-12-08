@@ -1,14 +1,16 @@
 "use client";
 
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
+import { HeaderAction, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
+import { Tabs } from "@/components/ui/tabs";
 import { formatDateTime } from "@/lib/utils";
 import { useConfirm } from "@/components/ui/confirm";
 import { Alert } from "@/components/ui/alert";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Mail, Check, Trash2, RotateCcw, RefreshCw, Sparkles } from "lucide-react";
+import { Mail, Check, CheckCircle2, Inbox, LifeBuoy, List, Trash2, RotateCcw, RefreshCw, Sparkles } from "lucide-react";
 import { SUPPORT_REQUEST_AI_COLS, SUPPORT_REQUEST_COLS, withColumnFallback } from "@/lib/columns";
 import { CATEGORY_LABEL, PRIORITY_LABEL, type SupportCategory, type SupportPriority } from "@/lib/support-ai";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
@@ -90,29 +92,23 @@ export default function AdminSupportPage() {
 
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 md:p-8 pb-24 space-y-6`}>
-      <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader title="Support Requests" description={<>Messages sent from the Contact Support form on the login screen.</>} />
+      <BackLink href="/admin/settings">Admin</BackLink>
+      <AdminTitle title="Support requests" sub="Messages sent from the Contact Support form on the login screen." icon={LifeBuoy} tone="support" chips={<StatusChip soft>{newCount} new</StatusChip>} />
 
       {error && <Alert>{error}</Alert>}
 
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between space-y-0">
-          <div>
-            <CardTitle>Inbox</CardTitle>
-            <CardDescription>{newCount} new</CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            {(["new", "resolved", "all"] as const).map((f) => (
-              <Button key={f} size="sm" variant={filter === f ? "default" : "outline"} onClick={() => setFilter(f)} className="capitalize">
-                {f}
-              </Button>
-            ))}
-            <Button size="sm" variant="outline" onClick={load} disabled={loading} aria-label="Refresh">
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3 xl:grid xl:grid-cols-2 xl:items-start xl:gap-3 xl:space-y-0">
+      <Tabs
+        semantics="group"
+        label="Show messages"
+        fullWidth
+        value={filter}
+        onChange={(id) => setFilter(id as typeof filter)}
+        options={[{ id: "new", label: "New", icon: Inbox, count: newCount, badge: newCount > 0 }, { id: "resolved", label: "Resolved", icon: CheckCircle2 }, { id: "all", label: "All", icon: List }]}
+      />
+
+      <SetupCard icon={Inbox} title="Inbox" help={`${newCount} new`} end={
+        <HeaderAction onClick={load} disabled={loading} aria-label="Refresh"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh</HeaderAction>
+      } bodyClassName="space-y-3 xl:grid xl:grid-cols-2 xl:items-start xl:gap-3 xl:space-y-0">
           {loading && rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">Loading…</p>
           ) : shown.length === 0 ? (
@@ -180,8 +176,7 @@ export default function AdminSupportPage() {
               </div>
             ))
           )}
-        </CardContent>
-      </Card>
+      </SetupCard>
     </div>
   );
 }

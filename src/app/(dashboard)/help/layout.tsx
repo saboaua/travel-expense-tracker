@@ -1,10 +1,13 @@
 "use client";
 
-import { PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Play, Search, X } from "lucide-react";
+import { BookOpen, ChevronRight, CircleHelp, Play, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
@@ -50,9 +53,9 @@ function Shell({ children }: { children: React.ReactNode }) {
           className="h-11 pl-9 pr-9 text-base md:h-10 md:text-sm"
         />
         {query && (
-          <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground">
+          <Button type="button" variant="ghost" size="icon" onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-1 top-1/2 h-9 w-9 -translate-y-1/2 text-muted-foreground hover:text-foreground md:h-9 md:w-9">
             <X className="h-4 w-4" />
-          </button>
+          </Button>
         )}
       </div>
 
@@ -83,9 +86,8 @@ function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="space-y-5 md:hidden">
         {groups.map((g) => (
-          <section key={g.category} aria-label={g.category}>
-            <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{g.category}</h2>
-            <ul className="overflow-hidden rounded-xl border bg-card">
+          <SetupCard key={g.category} icon={BookOpen} title={g.category} help={`${g.topics.length} topic${g.topics.length !== 1 ? "s" : ""}`} bodyClassName="p-0">
+            <ul>
               {g.topics.map((t) => {
                 const isActive = t.slug === active;
                 return (
@@ -105,7 +107,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </ul>
-          </section>
+          </SetupCard>
         ))}
         </div>
         </>
@@ -115,7 +117,10 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 pb-24 md:max-w-[54rem] md:p-8">
-      <PageHeader className={cn(onArticle && "hidden md:flex")} title="Help" description="Short guides for getting the most out of the app." />
+      <div className={cn("space-y-3", onArticle && "hidden md:block")}>
+        <BackLink href="/" className="-mb-1">Home</BackLink>
+        <PageTitle title="Help" sub="Short guides for getting the most out of the app." icon={CircleHelp} tone="help" chips={!loading && !error ? <StatusChip soft>{results.length} topic{results.length !== 1 ? "s" : ""}</StatusChip> : undefined} />
+      </div>
       <div>
         {/* Phone: the list OR the topic, one at a time. Desktop: one list whose topics open in place. */}
         <nav aria-label="Help topics" className={cn(onArticle && "hidden md:block")}>{list}</nav>

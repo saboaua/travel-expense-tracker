@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Download, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { fileKind } from "@/lib/documents";
 
 /** Full-screen preview of an uploaded document (photo or PDF). */
@@ -26,9 +27,9 @@ export function DocumentViewer({ title, url, path, onClose }: { title: string; u
           <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-sm hover:bg-white/10" aria-label="Open in a new tab or download">
             <Download className="h-4 w-4" /> <span className="hidden sm:inline">Open / download</span>
           </a>
-          <button type="button" onClick={onClose} className="inline-flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10" aria-label="Close viewer" autoFocus>
+          <Button type="button" variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/10 hover:text-white" aria-label="Close viewer" autoFocus>
             <X className="h-5 w-5" />
-          </button>
+          </Button>
         </div>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center p-2 sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>

@@ -2,23 +2,23 @@
 
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { Check, CircleAlert, LocateFixed, MapPin, Plus, Search, Trash2, X } from "lucide-react";
+import { Check, CircleAlert, Copy, List, LocateFixed, MapPin, Plus, Search, Trash2, X, type LucideIcon } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Select } from "@/components/ui/select";
+import { Tabs } from "@/components/ui/tabs";
 import { CATEGORIES, DEFAULT_CATEGORY, categoryLabel, isCategory, type CategoryId } from "@/lib/personal/store-categories";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm";
 import { splitGps } from "@/lib/personal/supermarket-import";
 import { readPoint, type PlaceFilter, type PlaceView } from "@/lib/personal/places-fix";
-import { cn } from "@/lib/utils";
 import { getFix } from "@/lib/geo";
 
 const FixMap = dynamic(() => import("@/components/admin/FixMap"), { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-xl border bg-muted" aria-label="Loading map" /> });
 
 type List = { categoriesNeeded?: boolean; total: number; matches: number; shown: number; counts: { fixed: number; outside: number; same: number }; places: PlaceView[]; setupNeeded?: boolean };
-const FILTERS: { id: PlaceFilter; label: string }[] = [{ id: "all", label: "All" }, { id: "fixed", label: "Fixed by hand" }, { id: "outside", label: "Outside Aruba" }, { id: "same", label: "Same point twice" }];
+const FILTERS: { id: PlaceFilter; label: string; icon: LucideIcon }[] = [{ id: "all", label: "All", icon: List }, { id: "fixed", label: "Fixed by hand", icon: MapPin }, { id: "outside", label: "Outside Aruba", icon: CircleAlert }, { id: "same", label: "Same point twice", icon: Copy }];
 
 /** Admin: search the saved places, see which look wrong, move a pin or remove a place. */
 export function PlacesFix({ onChanged, country = "AW" }: { onChanged?: () => void; country?: string }) {
@@ -65,12 +65,18 @@ export function PlacesFix({ onChanged, country = "AW" }: { onChanged?: () => voi
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or address" aria-label="Search places" className="min-h-[50px] pl-10" data-testid="places-search" />
             </div>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
-              {FILTERS.map((f) => {
+            <Tabs
+              chips
+              semantics="group"
+              label="Show"
+              value={filter}
+              onChange={(id) => setFilter(id as PlaceFilter)}
+              testIdPrefix="places-filter"
+              options={FILTERS.map((f) => {
                 const n = f.id === "fixed" ? list?.counts.fixed : f.id === "outside" ? list?.counts.outside : f.id === "same" ? list?.counts.same : null;
-                return <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} data-testid={`places-filter-${f.id}`} className={cn("min-h-9 rounded-full px-3.5 text-sm font-bold", filter === f.id ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}>{f.label}{n ? ` ${n}` : ""}</button>;
+                return { id: f.id, label: f.label, icon: f.icon, count: n || undefined };
               })}
-            </div>
+            />
             {!list ? <p className="text-sm text-muted-foreground">Loading…</p> : list.places.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="places-empty">{list.total === 0 ? "No places yet. Import a file first." : "No place matches."}</p> : (
               <ul className="divide-y" data-testid="places-list">
                 {list.places.map((p) => (

@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { HeartPulse } from "lucide-react";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Chip, Field, Msg, Panel } from "@/components/leave/parts";
+import { Chip, Field, Msg, Panel, RowAction } from "@/components/leave/parts";
 import { useConfirm } from "@/components/ui/confirm";
 import { fmtDays, isIsoDate, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
 import { nameOf, rangeText } from "@/lib/leave/format";
@@ -72,7 +74,7 @@ export function SickPanel({ s }: { s: OrgState }) {
     <div className="space-y-3" data-testid="leave-sick">
       <Msg error={error} note={okMsg} testId="sick" />
       <form onSubmit={send}>
-        <Panel title="Report sick" hint="Sick days do not come off your vacation days." testId="leave-sick-form">
+        <Panel icon={HeartPulse} title="Report sick" hint="Sick days do not come off your vacation days." testId="leave-sick-form">
           {others && people.length > 1 && (
             <Field id="sk-for" label="For"><Select id="sk-for" value={forId} onChange={(e) => setForId(e.target.value)} className="h-12" data-testid="sk-for">{people.map((m) => <option key={m.id} value={m.id}>{m.id === me.id ? "Me" : nameOf(m.email)}</option>)}</Select></Field>
           )}
@@ -93,20 +95,19 @@ export function SickPanel({ s }: { s: OrgState }) {
           <Button type="submit" className="h-11 w-full" disabled={busy || !ready} data-testid="sk-send">{own ? "Report sick" : "Save for them"}</Button>
         </Panel>
       </form>
-      <section className="rounded-2xl border bg-card px-4" data-testid="leave-my-sick">
-        <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">Your sick days</b></div>
+      <SetupCard icon={HeartPulse} title="Your sick days" help="What you reported and its answer" end={<HeaderChip>{mine.length}</HeaderChip>} bodyClassName="space-y-0 px-4 py-0" data-testid="leave-my-sick">
         {mine.length === 0 ? <p className="py-4 text-sm text-muted-foreground" data-testid="sk-empty">Nothing reported.</p> : (
           <ul className="divide-y">
             {mine.map((r) => (
               <li key={r.id} className="flex min-h-14 flex-wrap items-center gap-2 py-2 text-sm" data-testid="sk-row">
                 <span className="min-w-0 flex-1"><span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}</span><span className="block text-xs text-muted-foreground">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}</span></span>
                 <Chip tone={TONE[r.status]}>{WORD[r.status]}</Chip>
-                {r.status === "reported" && <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" disabled={busy} onClick={() => void takeBack(r)} aria-label={`Take back ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}`} data-testid="sk-cancel">Take back</button>}
+                {r.status === "reported" && <RowAction disabled={busy} onClick={() => void takeBack(r)} aria-label={`Take back ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}`} data-testid="sk-cancel">Take back</RowAction>}
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </SetupCard>
     </div>
   );
 }

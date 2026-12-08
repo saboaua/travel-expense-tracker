@@ -1,13 +1,15 @@
 "use client";
 
 import { TileButton } from "@/components/ui/TileButton";
-import { Wallet } from "lucide-react";
+import { ToggleChip } from "@/components/ui/chip";
+import { Bell, CalendarDays, Gauge, Wallet } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { SetupCard } from "@/components/ui/setup-card";
+import { Tabs } from "@/components/ui/tabs";
 import { setupNeeded } from "@/lib/setup-message";
 import { Switch } from "@/components/ui/switch";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -22,9 +24,6 @@ import { TypeIcon } from "@/components/receipt-types/TypeIcon";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
 const label = "mb-1.5 block text-[13px] font-bold";
-const chip = (on: boolean) =>
-  `inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900" : "bg-card hover:bg-accent"}`;
-
 /** Where you set the monthly budget: the amount, whether it is for every month or one, optional limits for each area, and an alert. */
 export function BudgetForm() {
   const router = useRouter();
@@ -156,20 +155,17 @@ export function BudgetForm() {
   const hasSaved = rows.some((x) => (x.month ?? null) === (onlyThisMonth ? thisMonth : null));
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 pb-28 md:p-8`}>
-      <Link href="/personal" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Personal</Link>
-      <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight md:text-3xl"><TileButton id="budget" icon={Wallet} tone="spend" />Monthly budget</h1>
-      <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">What you plan to spend each month. Groceries, utilities, quick spends, fuel and house costs are counted against it.</p>
+      <BackLink href="/personal">Personal</BackLink>
+      <PageHeader plain icon={<TileButton id="budget" icon={Wallet} tone="spend" />} title="Monthly budget" description="What you plan to spend each month. Groceries, utilities, quick spends, fuel and house costs are counted against it." />
       {error && <Alert className="mt-3">{error}</Alert>}
 
       <form onSubmit={save} className="mt-4 space-y-3 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:items-start lg:gap-x-6 lg:gap-y-3 lg:space-y-0" data-testid="budget-form">
-        <div className="space-y-4 rounded-2xl border bg-card p-4">
+        <SetupCard icon={Wallet} title="The budget" help="How much, and for which months" bodyClassName="space-y-4">
           <div>
             <label htmlFor="bg-amount" className={label}>Budget per month</label>
             <div className="flex items-center gap-2 rounded-xl border bg-background px-3">
               <input id="bg-amount" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" disabled={!loaded} className="h-14 min-w-0 flex-1 bg-transparent text-2xl font-bold tabular-nums outline-none" />
-              <div className="flex overflow-hidden rounded-lg border" role="group" aria-label="Currency">
-                {(["AWG", "USD"] as const).map((c) => <button key={c} type="button" aria-pressed={currency === c} onClick={() => setCurrency(c)} className={`min-h-10 px-3 text-sm font-semibold ${currency === c ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : ""}`}>{c}</button>)}
-              </div>
+              <Tabs semantics="group" size="sm" label="Currency" value={currency} onChange={(v) => setCurrency(v as "AWG" | "USD")} options={[{ id: "AWG", label: "AWG" }, { id: "USD", label: "USD" }]} />
             </div>
             <p className="mt-1.5 text-xs text-muted-foreground">Spending in another currency is converted to this one.</p>
           </div>
@@ -179,20 +175,20 @@ export function BudgetForm() {
           <div>
             <span className={label} id="bg-applies">Applies to</span>
             <div className="flex flex-wrap gap-2" role="group" aria-labelledby="bg-applies">
-              <button type="button" aria-pressed={!onlyThisMonth} onClick={() => choose(false)} className={chip(!onlyThisMonth)}>Every month</button>
-              <button type="button" aria-pressed={onlyThisMonth} onClick={() => choose(true)} className={chip(onlyThisMonth)}>Only {monthName}</button>
+              <ToggleChip onClick={() => choose(false)} on={!onlyThisMonth}>Every month</ToggleChip>
+              <ToggleChip onClick={() => choose(true)} on={onlyThisMonth}>Only {monthName}</ToggleChip>
             </div>
             <p className="mt-1.5 text-xs text-muted-foreground">Change it for one month without touching the others. Earlier months keep the budget they had.</p>
           </div>
           )}
-        </div>
+        </SetupCard>
 
-        <div className="space-y-3 rounded-2xl border bg-card p-4" data-testid="budget-period">
+        <SetupCard icon={CalendarDays} title="Budget period" help="Calendar month or from your payday" bodyClassName="space-y-3" data-testid="budget-period">
           <div>
             <span className={label} id="bg-period">Budget period</span>
             <div className="flex flex-wrap gap-2" role="group" aria-labelledby="bg-period">
-              <button type="button" aria-pressed={mode === "calendar"} onClick={() => setMode("calendar")} className={chip(mode === "calendar")} data-testid="period-calendar">Calendar month</button>
-              <button type="button" aria-pressed={mode === "payday"} onClick={() => setMode("payday")} className={chip(mode === "payday")} data-testid="period-payday">From my payday</button>
+              <ToggleChip onClick={() => setMode("calendar")} on={mode === "calendar"} data-testid="period-calendar">Calendar month</ToggleChip>
+              <ToggleChip onClick={() => setMode("payday")} on={mode === "payday"} data-testid="period-payday">From my payday</ToggleChip>
             </div>
           </div>
           {mode === "payday" && (
@@ -201,28 +197,24 @@ export function BudgetForm() {
                 <label htmlFor="bg-payday" className={label}>My payday is on day</label>
                 <div className="flex flex-wrap items-center gap-2">
                   <input id="bg-payday" inputMode="numeric" autoComplete="off" value={lastDay ? "" : day} disabled={lastDay} onChange={(e) => setDay(e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="24" className="h-11 w-20 rounded-xl border bg-background px-3 text-center text-[15px] font-semibold tabular-nums disabled:opacity-40" data-testid="period-day" />
-                  <button type="button" aria-pressed={lastDay} onClick={() => setLastDay(!lastDay)} className={chip(lastDay)} data-testid="period-lastday">Last day of the month</button>
+                  <ToggleChip onClick={() => setLastDay(!lastDay)} on={lastDay} data-testid="period-lastday">Last day of the month</ToggleChip>
                 </div>
                 <p className="mt-1.5 text-xs text-muted-foreground">Days 1 to 28, so it exists in every month.</p>
               </div>
               <div>
                 <span className={label} id="bg-pays">It pays for</span>
                 <div className="flex flex-wrap gap-2" role="group" aria-labelledby="bg-pays">
-                  <button type="button" aria-pressed={pays === "same"} onClick={() => setPays("same")} className={chip(pays === "same")} data-testid="period-same">The same month</button>
-                  <button type="button" aria-pressed={pays === "next"} onClick={() => setPays("next")} className={chip(pays === "next")} data-testid="period-next">The next month</button>
+                  <ToggleChip onClick={() => setPays("same")} on={pays === "same"} data-testid="period-same">The same month</ToggleChip>
+                  <ToggleChip onClick={() => setPays("next")} on={pays === "next"} data-testid="period-next">The next month</ToggleChip>
                 </div>
               </div>
             </div>
           )}
           <p className="rounded-lg bg-primary/5 px-3 py-2 text-[13px] leading-snug" data-testid="period-summary">{mode === "payday" && !dayOk ? "Type a payday between 1 and 28." : `${ruleSummary(draftRule, today)}${draftRule.mode === "payday" ? " Earlier periods are worked out the same way." : ""}`}</p>
           {periodMissing && <p className="text-xs text-red-600">{setupNeeded("The budget period", "migration_budget_period.sql")}</p>}
-        </div>
+        </SetupCard>
 
-        <div className="rounded-2xl border bg-card p-4">
-          <div className="flex items-center gap-3">
-            <span className="min-w-0 flex-1"><b className="block text-[15px]">Limits for each area</b><span className="block text-[13px] text-muted-foreground">Optional. Leave blank for no limit.</span></span>
-            <Switch checked={useLimits} onChange={setUseLimits} label="Limits for each area" />
-          </div>
+        <SetupCard icon={Gauge} title="Limits for each area" help="Optional. Leave blank for no limit." end={<Switch checked={useLimits} onChange={setUseLimits} label="Limits for each area" />}>
           {useLimits && (
             <div className="mt-2" data-testid="budget-limits">
               {BUDGET_AREAS.map((a, i) => {
@@ -250,15 +242,14 @@ export function BudgetForm() {
               )}
             </div>
           )}
-        </div>
+        </SetupCard>
 
-        <div className="flex items-center gap-3 rounded-2xl border bg-card p-4">
+        <SetupCard icon={Bell} title="Alerts" help="A phone alert as you get close" end={<Switch checked={alertOn} onChange={setAlertOn} label="Tell me at 80%" />}>
           <span className="min-w-0 flex-1"><b className="block text-[15px]">Tell me at 80%</b><span className="block text-[13px] text-muted-foreground">A phone alert when you get close, when it is all used and if you go over, plus one the day before a new payday period starts. It never shows an amount.</span></span>
-          <Switch checked={alertOn} onChange={setAlertOn} label="Tell me at 80%" />
-        </div>
+        </SetupCard>
 
         <Button type="submit" disabled={busy || !loaded || setupMissing} className="h-[52px] w-full text-base lg:col-span-2 lg:w-64" data-testid="budget-save">{busy ? "Saving…" : "Save budget"}</Button>
-        {hasSaved && <button type="button" onClick={remove} disabled={busy} className="inline-flex min-h-11 w-full items-center justify-center text-sm font-semibold text-red-600 hover:text-red-700" data-testid="budget-remove">Remove this budget</button>}
+        {hasSaved && <Button variant="ghost" type="button" onClick={remove} disabled={busy} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 inline-flex min-h-11 w-full items-center justify-center text-sm font-semibold text-red-600 hover:text-red-700" data-testid="budget-remove">Remove this budget</Button>}
       </form>
     </div>
   );

@@ -5,11 +5,12 @@ import { MapPin } from "lucide-react";
 import { useTripChoices } from "@/components/personal/TripPicker";
 import { filterReceipts, type Filter, type PaidWith } from "@/lib/paid-with";
 import { Money } from "@/components/ui/money";
+import { ToggleChip } from "@/components/ui/chip";
 
 type R = { id: string; currency: string; total: number; prices_only?: boolean | null; paid_with?: PaidWith | null; trip_ref?: string | null };
 
 export const NO_FILTER: Filter = { paid: null, trip: null };
-const chip = (on: boolean) => `inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] px-3.5 text-sm font-bold transition-colors ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground/80 hover:bg-muted"}`;
+const chip = "shrink-0 gap-1.5 font-bold";
 
 /** The receipts that pass the card and trip choice. */
 export const applyPaidFilter = <T extends R>(rows: T[], f: Filter): T[] => filterReceipts(rows, f);
@@ -29,13 +30,13 @@ export function PaidFilter({ all, shown, filter, onChange }: { all: R[]; shown: 
   return (
     <div className="space-y-2" data-testid="paid-filter">
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Paid with">
-        {types.map((t) => <button key={String(t.id)} type="button" aria-pressed={filter.paid === t.id} onClick={() => onChange({ ...filter, paid: t.id })} className={chip(filter.paid === t.id)} data-testid={`pf-paid-${t.id ?? "all"}`}>{t.text}</button>)}
+        {types.map((t) => <ToggleChip key={String(t.id)} on={filter.paid === t.id} onClick={() => onChange({ ...filter, paid: t.id })} className={`${chip} inline-flex items-center`} data-testid={`pf-paid-${t.id ?? "all"}`}>{t.text}</ToggleChip>)}
       </div>
       {used.length > 0 && (
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Trip">
-          <button type="button" aria-pressed={filter.trip === null} onClick={() => onChange({ ...filter, trip: null })} className={chip(filter.trip === null)}>Any trip</button>
-          {used.map((ref) => <button key={ref} type="button" aria-pressed={filter.trip === ref} onClick={() => onChange({ ...filter, trip: ref })} className={chip(filter.trip === ref)} data-testid={`pf-trip-${ref}`}><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{label(ref)}</button>)}
-          <button type="button" aria-pressed={filter.trip === "none"} onClick={() => onChange({ ...filter, trip: "none" })} className={chip(filter.trip === "none")}>Not on a trip</button>
+          <ToggleChip on={filter.trip === null} onClick={() => onChange({ ...filter, trip: null })} className={chip}>Any trip</ToggleChip>
+          {used.map((ref) => <ToggleChip key={ref} on={filter.trip === ref} onClick={() => onChange({ ...filter, trip: ref })} className={`${chip} inline-flex items-center`} data-testid={`pf-trip-${ref}`}><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{label(ref)}</ToggleChip>)}
+          <ToggleChip on={filter.trip === "none"} onClick={() => onChange({ ...filter, trip: "none" })} className={chip}>Not on a trip</ToggleChip>
         </div>
       )}
       {active && (

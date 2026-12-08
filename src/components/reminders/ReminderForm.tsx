@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, Crown, Loader2, Lock, Users, X } from "lucide-react";
+import { BellRing, Camera, CalendarClock, Crown, Loader2, Lock, Palette, Users, X } from "lucide-react";
+import { ToggleChip } from "@/components/ui/chip";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useLimits } from "@/lib/use-limits";
@@ -13,7 +15,6 @@ import { REMINDER_COLS, setupMessage } from "./RemindersList";
 import { ShareSheet } from "./ShareSheet";
 import { usePhotos, type Photo } from "./use-photos";
 
-const chip = (on: boolean) => `min-h-10 rounded-full border px-3.5 text-sm font-medium ${on ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted"}`;
 const label = "mb-1.5 block text-sm font-semibold";
 
 /** One form for a new reminder and for editing one. Photos are saved when you save. */
@@ -92,7 +93,8 @@ export function ReminderForm({ id }: { id?: string }) {
   if (r && !owner) return <p className="text-sm text-muted-foreground">Only the person who made this reminder can edit it.</p>;
 
   return (
-    <form onSubmit={save} className="space-y-5" data-testid="reminder-form">
+    <form onSubmit={save} className="space-y-3" data-testid="reminder-form">
+      <SetupCard icon={BellRing} title="The reminder" help="What to remember">
       <div className="flex items-center gap-3">
         <ReminderBadge icon={icon} color={color} size="lg" />
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What do you need to remember?" aria-label="Title" maxLength={120} data-testid="reminder-title" autoFocus={!id}
@@ -103,35 +105,37 @@ export function ReminderForm({ id }: { id?: string }) {
         <textarea id="rm-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={2000} placeholder="Anything else to remember" data-testid="reminder-notes"
           className="w-full rounded-lg border border-input bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
       </div>
+      </SetupCard>
 
+      <SetupCard icon={CalendarClock} title="When" help="The day, the repeat and the alert">
       <div>
         <span className={label}>When</span>
         <div className="flex flex-wrap gap-2">
-          {q.today && <button type="button" className={chip(isChip(q.today))} onClick={() => setChip(q.today)}>Today 6 PM</button>}
-          <button type="button" className={chip(isChip(q.tomorrow))} onClick={() => setChip(q.tomorrow)}>Tomorrow 9 AM</button>
-          <button type="button" className={chip(isChip(q.weekend))} onClick={() => setChip(q.weekend)}>Weekend</button>
-          <button type="button" className={chip(picking || custom)} onClick={() => setPicking(true)} data-testid="reminder-pick-date">Pick date</button>
+          {q.today && <ToggleChip on={isChip(q.today)} onClick={() => setChip(q.today)}>Today 6 PM</ToggleChip>}
+          <ToggleChip on={isChip(q.tomorrow)} onClick={() => setChip(q.tomorrow)}>Tomorrow 9 AM</ToggleChip>
+          <ToggleChip on={isChip(q.weekend)} onClick={() => setChip(q.weekend)}>Weekend</ToggleChip>
+          <ToggleChip on={picking || custom} onClick={() => setPicking(true)} data-testid="reminder-pick-date">Pick date</ToggleChip>
         </div>
         {(picking || custom) && <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Date and time" data-testid="reminder-due" className="mt-2 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm" />}
       </div>
 
       <div>
         <span className={label}>Repeat</span>
-        <div className="flex flex-wrap gap-2">{REPEATS.map((o) => <button key={o.id} type="button" className={chip(repeat === o.id)} onClick={() => { setRepeat(o.id); if (o.id === "weekly" && !days.length) setDays([new Date(due).getDay()]); }} data-testid={`repeat-${o.id}`}>{o.label}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{REPEATS.map((o) => <ToggleChip key={o.id} on={repeat === o.id} onClick={() => { setRepeat(o.id); if (o.id === "weekly" && !days.length) setDays([new Date(due).getDay()]); }} data-testid={`repeat-${o.id}`}>{o.label}</ToggleChip>)}</div>
         {repeat === "weekly" && (
           <div className="mt-3" data-testid="repeat-days">
             <span className="mb-1.5 block text-sm font-semibold">Repeat on</span>
             <div className="flex justify-between" role="group" aria-label="Repeat on">
               {DAY_ORDER.map((n) => { const on = days.includes(n); return (
-                <button key={n} type="button" aria-pressed={on} aria-label={["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][n]} data-testid={`day-${n}`}
+                <ToggleChip key={n} on={on} aria-label={["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][n]} data-testid={`day-${n}`}
                   onClick={() => setDays((d) => (d.includes(n) ? (d.length > 1 ? d.filter((x) => x !== n) : d) : [...d, n]))}
-                  className={`flex h-10 w-10 items-center justify-center rounded-full border text-sm font-bold ${on ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted"}`}>{DAY_LETTERS[n]}</button>
+                  className="h-11 w-11 px-0 font-bold">{DAY_LETTERS[n]}</ToggleChip>
               ); })}
             </div>
             <div className="mt-1 flex gap-4 text-[13px] font-bold text-primary">
-              <button type="button" className="min-h-11" onClick={() => setDays([1, 2, 3, 4, 5])}>Weekdays</button>
-              <button type="button" className="min-h-11" onClick={() => setDays([6, 0])}>Weekends</button>
-              <button type="button" className="min-h-11" onClick={() => setDays([0, 1, 2, 3, 4, 5, 6])}>Every day</button>
+              <Button type="button" variant="link" className="px-0 text-[13px] font-bold no-underline" onClick={() => setDays([1, 2, 3, 4, 5])}>Weekdays</Button>
+              <Button type="button" variant="link" className="px-0 text-[13px] font-bold no-underline" onClick={() => setDays([6, 0])}>Weekends</Button>
+              <Button type="button" variant="link" className="px-0 text-[13px] font-bold no-underline" onClick={() => setDays([0, 1, 2, 3, 4, 5, 6])}>Every day</Button>
             </div>
             <p className="mt-1 rounded-lg bg-primary/10 px-3 py-2 text-[13.5px] font-semibold" data-testid="repeat-days-text">{daysText(days.length ? days : [new Date(due).getDay()])} at {new Date(due).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</p>
           </div>
@@ -139,15 +143,17 @@ export function ReminderForm({ id }: { id?: string }) {
       </div>
       <div>
         <span className={label}>Remind me</span>
-        <div className="flex flex-wrap gap-2">{ALERTS.map((o) => <button key={o.id} type="button" className={chip(alert === o.id)} onClick={() => setAlert(o.id)}>{o.label}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{ALERTS.map((o) => <ToggleChip key={o.id} on={alert === o.id} onClick={() => setAlert(o.id)}>{o.label}</ToggleChip>)}</div>
       </div>
+      </SetupCard>
 
+      <SetupCard icon={Palette} title="Colour and icon" help="How it looks in your list">
       <div>
         <span className={label}>Colour</span>
         <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Colour">
           {REMINDER_COLORS.map((c) => (
-            <button key={c.id} type="button" role="radio" aria-checked={color === c.id} aria-label={c.id} onClick={() => setColor(c.id)} style={{ backgroundColor: c.hex }}
-              className={`h-11 w-11 rounded-full ring-offset-2 ring-offset-background ${color === c.id ? "ring-2 ring-foreground" : ""}`} />
+            <Button key={c.id} type="button" variant="ghost" size="icon" role="radio" aria-checked={color === c.id} aria-label={c.id} onClick={() => setColor(c.id)} style={{ backgroundColor: c.hex }}
+              className={`rounded-full ring-offset-2 ring-offset-background hover:opacity-90 ${color === c.id ? "ring-2 ring-foreground" : ""}`} />
           ))}
         </div>
       </div>
@@ -158,13 +164,15 @@ export function ReminderForm({ id }: { id?: string }) {
             <p className="mb-1.5 text-xs font-semibold text-muted-foreground">{cap}</p>
             <div className="grid grid-cols-6 gap-2" role="radiogroup" aria-label={`${cap} icons`}>
               {set.map((n) => { const I = iconFor(n); return (
-                <button key={n} type="button" role="radio" aria-checked={icon === n} aria-label={n} data-testid={`icon-${n}`} onClick={() => setIcon(n)} className={`flex h-11 items-center justify-center rounded-xl border ${icon === n ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}><I className="h-5 w-5" /></button>
+                <Button key={n} type="button" variant="outline" role="radio" aria-checked={icon === n} aria-label={n} data-testid={`icon-${n}`} onClick={() => setIcon(n)} className={`rounded-xl px-0 ${icon === n ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground"}`}><I className="h-5 w-5" /></Button>
               ); })}
             </div>
           </div>
         ))}
       </div>
+      </SetupCard>
 
+      <SetupCard icon={Camera} title="Photos and sharing" help="Optional" end={<HeaderChip>{photos.items.length}/{max} photos</HeaderChip>}>
       <div>
         <span className={label}>Photos <span className="font-normal text-muted-foreground">({photos.items.length}/{max}{pro ? "" : " on Free"})</span></span>
         <div className="flex flex-wrap gap-2">
@@ -172,7 +180,7 @@ export function ReminderForm({ id }: { id?: string }) {
             <div key={p.key} className="relative h-20 w-20 overflow-hidden rounded-xl border bg-muted">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {p.url ? <img src={p.url} alt="" className="h-full w-full object-cover" /> : <Loader2 className="m-7 h-6 w-6 animate-spin text-muted-foreground" />}
-              <button type="button" onClick={() => photos.remove(p)} aria-label="Remove photo" className="absolute right-0.5 top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white"><X className="h-3.5 w-3.5" /></button>
+              <Button type="button" variant="ghost" onClick={() => photos.remove(p)} aria-label="Remove photo" className="absolute right-0.5 top-0.5 h-6 w-6 rounded-full bg-black/60 p-0 text-white hover:bg-black/70 hover:text-white md:h-6"><X className="h-3.5 w-3.5" /></Button>
             </div>
           ))}
           {photos.items.length < max && (
@@ -191,12 +199,13 @@ export function ReminderForm({ id }: { id?: string }) {
         {!id ? (
           <p className="rounded-xl border p-3 text-sm text-muted-foreground">{pro ? "Save the reminder first, then share it from its page." : <><Lock className="mr-1.5 inline h-4 w-4" aria-hidden="true" />Sharing a reminder is a Pro feature.</>}</p>
         ) : (
-          <button type="button" onClick={() => setShare(true)} data-testid="reminder-share" className="flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 text-left hover:bg-muted">
+          <Button type="button" variant="outline" onClick={() => setShare(true)} data-testid="reminder-share" className="h-auto min-h-12 w-full justify-start gap-3 px-3 text-left md:h-auto">
             <Users className="h-5 w-5 text-muted-foreground" aria-hidden="true" /><span className="flex-1 text-sm font-medium">Share with someone</span>
             {pro ? null : <span className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900"><Crown className="h-3 w-3" aria-hidden="true" />Pro</span>}
-          </button>
+          </Button>
         )}
       </div>
+      </SetupCard>
 
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" data-testid="reminder-error">{error}</p>}
       <div className="flex gap-3">

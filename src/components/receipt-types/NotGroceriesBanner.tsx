@@ -4,6 +4,7 @@ import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import type { ReceiptType } from "@/lib/receipt-types";
 import { Button } from "@/components/ui/button";
+import { ToggleChip } from "@/components/ui/chip";
 
 /** "This does not look like groceries": the best guess is selected; Move it files the receipt there, Keep leaves it. */
 export function NotGroceriesBanner({ types, projects = [], pick, why, onMove, onKeep }: { types: ReceiptType[]; projects?: { id: string; name: string }[]; pick: string; why: string; onMove: (choice: string) => void; onKeep: () => void }) {
@@ -17,11 +18,11 @@ export function NotGroceriesBanner({ types, projects = [], pick, why, onMove, on
       </div>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Where it belongs">
         {chips.map((c) => (
-          <button key={c.key} type="button" role="radio" aria-checked={sel === c.key} onClick={() => setSel(c.key)} className={`min-h-10 rounded-full border px-3 text-sm font-semibold ${sel === c.key ? "border-primary bg-primary text-primary-foreground" : "border-amber-300 bg-background text-foreground"}`}>{c.label}</button>
+          <ToggleChip key={c.key} on={sel === c.key} role="radio" aria-checked={sel === c.key} onClick={() => setSel(c.key)} className={sel === c.key ? "" : "border-amber-300 bg-background text-foreground"}>{c.label}</ToggleChip>
         ))}
       </div>
       <div className="flex gap-2">
-        <button type="button" data-testid="ng-move" onClick={() => onMove(sel)} className="h-11 flex-1 rounded-xl bg-primary text-sm font-bold text-primary-foreground">Move it</button>
+        <Button type="button" data-testid="ng-move" onClick={() => onMove(sel)} className="flex-1 font-bold">Move it</Button>
         <Button type="button" variant="outline" data-testid="ng-keep" onClick={onKeep} className="flex-1">Keep in Groceries</Button>
       </div>
     </div>

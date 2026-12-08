@@ -16,12 +16,13 @@ import { Alert } from "@/components/ui/alert";
 import { Switch } from "@/components/ui/switch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { AlertTriangle, ArrowLeft, Check, Eye, Plus, Sparkles, Trash2 } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { SetupCard } from "@/components/ui/setup-card";
+import { TileButton } from "@/components/ui/TileButton";
+import { AlertTriangle, Check, ShoppingCart, Receipt, Eye, Plus, Sparkles, Trash2 } from "lucide-react";
 import { ReceiptCapture } from "@/components/personal/ReceiptCapture";
 import { NewTypeForm } from "@/components/receipt-types/NewTypeForm";
 import { useReceiptTypes } from "@/lib/use-receipt-types";
@@ -483,9 +484,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
 
   return (
     <div className={`${PAGE_WIDTH.formColumn} p-4 md:p-8 pb-28`}>
-      <Link href={receiptId ? `${BACK}/${receiptId}` : BACK} className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back
-      </Link>
+      <BackLink href={receiptId ? `${BACK}/${receiptId}` : BACK}>{receiptId ? "Receipt" : asShopping ? "Shopping" : "Groceries"}</BackLink>
       {!receiptId && (
         <div className="mb-4 empty:hidden">
           <ScanChip currentKey={typeId ? `type:${typeId}` : asShopping ? "shopping" : "grocery"} label={rtype ? `${rtype.name} \u00b7 Personal` : asShopping ? "Shopping \u00b7 Personal" : "Groceries \u00b7 Personal"} />
@@ -494,16 +493,12 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
       {nudge && !typeId && !asShopping && !projectId && (
         <NotGroceriesBanner key={nudge.pick} types={types} projects={projects} pick={nudge.pick} why={nudge.why} onKeep={() => setNudge(null)} onMove={(c) => { setNudge(null); if (c.startsWith("project:")) { setProjectId(c.slice(8)); setAsShopping(false); setTypeId(null); } else if (c === "shopping") setAsShopping(true); else { setTypeId(c); setProjectId(null); } }} />
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle as="h1">{receiptId ? (rtype ? `Edit ${rtype.name.toLowerCase()} receipt` : asShopping ? "Edit shopping receipt" : "Edit grocery receipt") : manual ? "Add receipt by hand" : rtype ? `Add ${rtype.name.toLowerCase()} receipt` : asShopping ? "Add shopping receipt" : "Add grocery receipt"}</CardTitle>
-          <CardDescription>{manual ? "No photo? Type it in. Items you list still show up in the Price tracker. With only a total, it counts toward spending but not price comparison." : (asShopping ? "Scan the receipt, then check the items and pick how you paid." : "Scan the receipt, then check the items. Prices are tracked per item over time.")}</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <PageHeader plain icon={<TileButton id="groceries" icon={ShoppingCart} tone="groceries" />} title={receiptId ? (rtype ? `Edit ${rtype.name.toLowerCase()} receipt` : asShopping ? "Edit shopping receipt" : "Edit grocery receipt") : manual ? "Add receipt by hand" : rtype ? `Add ${rtype.name.toLowerCase()} receipt` : asShopping ? "Add shopping receipt" : "Add grocery receipt"} description={manual ? "No photo? Type it in. Items you list still show up in the Price tracker. With only a total, it counts toward spending but not price comparison." : (asShopping ? "Scan the receipt, then check the items and pick how you paid." : "Scan the receipt, then check the items. Prices are tracked per item over time.")} />
+      <SetupCard icon={Receipt} title="The receipt" help="Photo, items and how you paid" className="mt-4" bodyClassName="p-4 md:p-5">
           <OfflineNotice savedAt={savedAt} writable />
           <form onSubmit={submit} className="space-y-5">
             {!receiptId && manual && (
-              <button type="button" onClick={() => setManual(false)} className="min-h-11 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="scan-instead">Scan a photo instead</button>
+              <Button variant="ghost" type="button" onClick={() => setManual(false)} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 min-h-11 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="scan-instead">Scan a photo instead</Button>
             )}
             {(!manual || receiptId) && (
             <div className="space-y-2">
@@ -524,11 +519,11 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
                 <div className={`flex items-start gap-2 rounded-xl p-3 text-sm ${currencyNote.tone === "warn" ? "bg-amber-50 text-amber-900" : currencyNote.tone === "good" ? "bg-green-50 text-green-900" : "bg-blue-50 text-blue-900"}`} data-testid="currency-note" role="status">
                   <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="flex-1">{currencyNote.text}</span>
-                  {currencyNote.undo && <button type="button" className="min-h-11 shrink-0 px-1 font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="currency-undo" onClick={() => { currencyChosen.current = true; setCurrency(currencyNote.undo as string); setCurrencyNote(null); }}>Undo</button>}
+                  {currencyNote.undo && <Button variant="ghost" type="button" className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto min-h-11 shrink-0 px-1 font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="currency-undo" onClick={() => { currencyChosen.current = true; setCurrency(currencyNote.undo as string); setCurrencyNote(null); }}>Undo</Button>}
                 </div>
               )}
               {!receiptId && !preview && !scanning && (
-                <button type="button" onClick={() => { setManual(true); setRows((rs) => (rs.length ? rs : [blankRow()])); }} className="min-h-11 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="add-by-hand">Camera not working? Add by hand</button>
+                <Button variant="ghost" type="button" onClick={() => { setManual(true); setRows((rs) => (rs.length ? rs : [blankRow()])); }} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 min-h-11 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="add-by-hand">Camera not working? Add by hand</Button>
               )}
             </div>
             )}
@@ -545,10 +540,10 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
               <span className="text-sm font-medium" id="whose">Whose purchase is this?</span>
               <div className="space-y-2" role="radiogroup" aria-labelledby="whose">
                 {[{ on: false, title: "I paid for it", sub: "Counts toward your personal spending." }, { on: true, title: "Just keeping the prices", sub: "I did not pay for this, for example I bought it for someone. It is not counted in my spending." }].map((o) => (
-                  <button key={o.title} type="button" role="radio" aria-checked={pricesOnly === o.on} onClick={() => setPricesOnly(o.on)} className={`flex min-h-14 w-full items-start gap-3 rounded-xl border-2 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${pricesOnly === o.on ? "border-blue-600 bg-blue-50 dark:bg-blue-950" : "border-input"}`}>
+                  <Button variant="ghost" key={o.title} type="button" role="radio" aria-checked={pricesOnly === o.on} onClick={() => setPricesOnly(o.on)} className={`h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto flex min-h-14 w-full items-start gap-3 rounded-xl border-2 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${pricesOnly === o.on ? "border-blue-600 bg-blue-50 dark:bg-blue-950" : "border-input"}`}>
                     <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${pricesOnly === o.on ? "border-blue-600" : "border-muted-foreground"}`}>{pricesOnly === o.on && <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />}</span>
                     <span><b className="block text-[15px]">{o.title}</b><span className="text-[13px] text-muted-foreground">{o.sub}</span></span>
-                  </button>
+                  </Button>
                 ))}
               </div>
               {pricesOnly && <p className="flex gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-[13px] text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-100" data-testid="prices-only-note"><Eye className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />The items still go to the Price tracker, so you can compare shops later. Nothing is added to your spending, budget or reports.</p>}
@@ -709,7 +704,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
                       <p className="text-[13px] font-semibold text-amber-800 dark:text-amber-200">Needs a category</p>
                       <div className="flex flex-wrap gap-1.5">
                         {["Pantry", "Snacks", "Shopping", "Other"].filter((c) => categoryNames.includes(c)).map((c) => (
-                          <button key={c} type="button" onClick={() => update(r.key, { category: c, sorted: true })} className="min-h-9 rounded-full border bg-background px-3 text-[13px] font-bold" data-testid={`pick-${c}`}>{c}</button>
+                          <Button variant="ghost" key={c} type="button" onClick={() => update(r.key, { category: c, sorted: true })} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto min-h-9 rounded-full border bg-background px-3 text-[13px] font-bold" data-testid={`pick-${c}`}>{c}</Button>
                         ))}
                       </div>
                     </div>
@@ -742,8 +737,7 @@ export function GroceryReceiptForm({ receiptId, area, typeId: typeProp }: { rece
             {error && <Alert>{error}</Alert>}
             <Button type="submit" disabled={saving || scanning} className="w-full">{saving ? "Saving..." : pricesOnly ? "Save prices" : "Save receipt"}</Button>
           </form>
-        </CardContent>
-      </Card>
+      </SetupCard>
       {dollarAsk && (() => {
         const t = money(total);
         const was = dollarAsk.was;

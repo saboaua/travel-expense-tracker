@@ -1,6 +1,8 @@
 "use client";
 
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
 import { applyBrandColor } from "@/lib/brand-color";
 import { Alert } from "@/components/ui/alert";
 import { useEffect, useRef, useState } from "react";
@@ -8,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AccordionGroup, AccordionSection } from "@/components/ui/accordion";
-import { Palette, Upload, ImageIcon, Plane, FileText, User } from "lucide-react";
+import { Palette, Upload, ImageIcon, Plane, FileText, User, Eye } from "lucide-react";
 import { BRANDING_COLS, BRANDING_COLS_BASE, withColumnFallback } from "@/lib/columns";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
@@ -148,8 +150,8 @@ export default function AdminBrandingPage() {
 
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 md:p-8 space-y-6`}>
-      <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader title="Branding" description={<>Logo and colors shown on login and in the app header</>} />
+      <BackLink href="/admin/settings">Admin</BackLink>
+      <AdminTitle title="Branding" sub="Logo and colors shown on login and in the app header" icon={Palette} tone="brand" chips={<StatusChip soft><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border" style={{ backgroundColor: primaryColor }} />{primaryColor}</StatusChip>} />
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
       <form onSubmit={handleSave} className="space-y-6">
@@ -273,13 +275,9 @@ export default function AdminBrandingPage() {
                 )}
                 <span className="font-semibold">{appName}</span>
               </div>
-              <button
-                type="button"
-                className="mt-3 h-9 px-4 rounded-lg text-white text-sm font-medium"
-                style={{ backgroundColor: primaryColor }}
-              >
+              <Button type="button" size="sm" className="mt-3 h-9 px-4 text-white hover:opacity-90" style={{ backgroundColor: primaryColor }}>
                 Sample button
-              </button>
+              </Button>
             </div>
 
           </div>
@@ -350,8 +348,7 @@ export default function AdminBrandingPage() {
         {loading ? "Saving..." : "Save branding"}
       </Button>
       </form>
-      <aside className="sticky top-8 mt-6 hidden rounded-2xl border bg-card p-4 lg:mt-0 lg:block" aria-label="Preview" data-testid="brand-preview">
-        <p className="mb-3 text-sm font-bold">Preview</p>
+      <SetupCard icon={Eye} title="Preview" help="How the login screen and the app header look" className="sticky top-8 mt-6 hidden lg:mt-0 lg:block" bodyClassName="space-y-0" data-testid="brand-preview">
         <div className="rounded-xl border p-5 text-center">
           {logoUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={logoUrl} alt="" style={{ height: Math.min(logoSize, 72) }} className="mx-auto mb-2 object-contain" /> : <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-2xl text-lg font-extrabold text-white" style={{ backgroundColor: primaryColor }}>{(appName || "A").slice(0, 2)}</div>}
           <p className="text-lg font-extrabold">{appName || "App name"}</p>
@@ -361,8 +358,7 @@ export default function AdminBrandingPage() {
         <div className="mt-3 flex h-11 items-center gap-2 rounded-xl border px-3">
           <span className="h-6 w-6 rounded-md" style={{ backgroundColor: primaryColor }} /><b className="truncate text-sm">{appName || "App name"}</b>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">How the login screen and the app header look.</p>
-      </aside>
+      </SetupCard>
       </div>
     </div>
   );

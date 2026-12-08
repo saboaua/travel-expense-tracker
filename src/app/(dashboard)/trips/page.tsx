@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/supabase/session";
 import { Card, CardContent } from "@/components/ui/card";
 import { TripsList } from "@/components/trips/TripsList";
 import type { ListTrip } from "@/lib/trips-list";
+import { StatusChip } from "@/components/ui/setup-card";
 import { Button } from "@/components/ui/button";
 import { Plus, Plane } from "lucide-react";
 import { todayISO } from "@/lib/utils";
@@ -77,12 +78,12 @@ export default async function TripsPage() {
 
   return (
     <PageShell size="wide" className="space-y-4">
-      <BusinessHeader />
-      <BusinessTabs
-        title="Trips"
-        description="Manage your business travels and track expenses"
-        actions={<Link href="/trips/new"><Button className="w-full gap-2 sm:w-auto"><Plus className="h-4 w-4" />New Trip</Button></Link>}
+      <BusinessHeader
+        description="Scan receipts and see what each trip cost you"
+        chips={trips.length > 0 ? <StatusChip soft>{trips.filter((t) => t.status !== "completed").length} active</StatusChip> : undefined}
+        actions={<Link href="/trips/new"><Button className="w-full gap-2 sm:w-auto"><Plus className="h-4 w-4" />New trip</Button></Link>}
       />
+      <BusinessTabs title="Trips" description="Manage your business travels and track expenses" />
 
       {trips.length === 0 ? (
         <Card className="mt-8">

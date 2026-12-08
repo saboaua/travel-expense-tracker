@@ -1,7 +1,7 @@
 "use client";
 
 import { Tabs } from "@/components/ui/tabs";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
 import { scrollAreaOrWindow } from "@/components/layout/ScrollArea";
 import { formatDateTime } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
@@ -10,8 +10,9 @@ import { Alert } from "@/components/ui/alert";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { UserPlus, Shield, User, Mail, UserCog, KeyRound, RefreshCw } from "lucide-react";
+import { HeaderAction, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
+import { UserPlus, Shield, User, Mail, UserCog, KeyRound, RefreshCw, Users, ShieldCheck } from "lucide-react";
 import type { UserRole } from "@/lib/roles";
 import { canAssignRole } from "@/lib/roles";
 import { TEMP_PASSWORD_TTL_HOURS } from "@/lib/temp-password-config";
@@ -262,11 +263,11 @@ export default function AdminUsersPage() {
 
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 md:p-8 space-y-6`}>
-      <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader title="User Roles & Users" description="Create accounts, choose each person's role, and decide what each role can use. Public signup is disabled." />
+      <BackLink href="/admin/settings">Admin</BackLink>
+      <AdminTitle title="User roles & users" sub="Create accounts, choose each person's role, and decide what each role can use. Public signup is disabled." icon={Users} tone="people" chips={<StatusChip soft>{users.length} account{users.length !== 1 ? "s" : ""}</StatusChip>} />
 
       {canAssignRole(myRole) && (
-        <Tabs label="Users and roles" value={tab} onChange={(id) => setTab(id as typeof tab)} options={[{ id: "users", label: "Users" }, { id: "roles", label: "Roles & access" }]} />
+        <Tabs label="Users and roles" value={tab} onChange={(id) => setTab(id as typeof tab)} options={[{ id: "users", label: "Users", icon: Users }, { id: "roles", label: "Roles & access", icon: ShieldCheck }]} />
       )}
 
       {tab === "roles" && canAssignRole(myRole) ? (
@@ -280,23 +281,16 @@ export default function AdminUsersPage() {
       {warning && <Alert variant="warning">{warning}</Alert>}
       {error && <Alert>{error}</Alert>}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UserPlus className="h-5 w-5" />
-            Create User
-          </CardTitle>
-          <CardDescription>
+      <SetupCard icon={UserPlus} title="Create user" help={`A temporary password, valid for ${TEMP_PASSWORD_TTL_HOURS} hours`}>
+          <p className="rounded-xl bg-slate-100 px-3 py-2.5 text-[13px] leading-snug text-slate-700 dark:bg-slate-800 dark:text-slate-200">
             A one-time temporary password is generated and expires after {TEMP_PASSWORD_TTL_HOURS} hours. The user must
             change it on first login. If it expires, generate a new one from the list below.
             {!canAssignRole(myRole) && (
-              <span className="block mt-1 text-amber-700 dark:text-amber-300">
+              <span className="mt-1 block text-amber-700 dark:text-amber-300">
                 As Assistant you can only create regular Users (not Admin or Assistant).
               </span>
             )}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </p>
           <form onSubmit={handleCreate} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -360,9 +354,9 @@ export default function AdminUsersPage() {
                 <Switch label="Show it here" checked={showIt} onChange={(v) => { setShowIt(v); if (!v && !emailIt) setEmailIt(emailReady === true); }} />
               </div>
               {canAssignRole(myRole) && emailReady && (
-                <button type="button" onClick={sendTest} disabled={testing} className="text-xs font-semibold text-primary underline-offset-2 hover:underline disabled:opacity-50">
+                <Button type="button" variant="link" onClick={sendTest} disabled={testing} className="h-auto min-h-11 p-0 text-xs font-semibold">
                   {testing ? "Sending..." : "Send me a test email"}
-                </button>
+                </Button>
               )}
             </fieldset>
 
@@ -371,22 +365,13 @@ export default function AdminUsersPage() {
               {creating ? "Creating..." : emailIt && showIt ? "Create, email and show" : emailIt ? "Create and email login" : "Create user"}
             </Button>
           </form>
-        </CardContent>
-      </Card>
+      </SetupCard>
 
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between space-y-0">
-          <div>
-            <CardTitle>All users</CardTitle>
-            <CardDescription>
-              {users.length} account{users.length !== 1 ? "s" : ""}
-            </CardDescription>
-          </div>
-          <Button variant="outline" size="sm" className="gap-2" onClick={loadUsers} disabled={loading}>
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
-          </Button>
-        </CardHeader>
-        <CardContent>
+      <SetupCard icon={Users} title="All users" help={`${users.length} account${users.length !== 1 ? "s" : ""}`} end={
+        <HeaderAction onClick={loadUsers} disabled={loading}>
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
+        </HeaderAction>
+      }>
           {loading && users.length === 0 ? (
             <p className="text-muted-foreground text-sm">Loading...</p>
           ) : users.length === 0 ? (
@@ -465,8 +450,7 @@ export default function AdminUsersPage() {
               })}
             </div>
           )}
-        </CardContent>
-      </Card>
+      </SetupCard>
       </>
       )}
       {deleting && (

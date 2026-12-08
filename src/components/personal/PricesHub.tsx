@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, Plus, ScanLine, Sparkles, Tag, TrendingUp } from "lucide-react";
+import { ChevronRight, ListChecks, Plus, ScanLine, Sparkles, Tag, TrendingUp } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
+import { Tabs } from "@/components/ui/tabs";
 import { Money } from "@/components/ui/money";
 import { priceSummary } from "@/lib/personal/price-compare";
 import { usePro } from "@/lib/use-pro";
@@ -44,7 +47,7 @@ function AddMenu() {
   const item = "flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <div ref={ref} className="relative shrink-0">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-label="Add a price or scan a receipt" aria-haspopup="menu" aria-expanded={open} data-testid="prices-add" className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"><Plus className="h-5 w-5" aria-hidden="true" /></button>
+      <Button type="button" size="icon" onClick={() => setOpen((v) => !v)} aria-label="Add a price or scan a receipt" aria-haspopup="menu" aria-expanded={open} data-testid="prices-add" className="md:h-11 md:w-11"><Plus className="h-5 w-5" aria-hidden="true" /></Button>
       {open && (
         <div role="menu" className="absolute right-0 top-12 z-40 w-52 rounded-xl border bg-popover p-1 shadow-lg">
           <Link role="menuitem" href="/personal/groceries/price-check" className={item} data-testid="tracker-price-check"><Tag className="h-4 w-4 text-primary" aria-hidden="true" />Add a price</Link>
@@ -67,18 +70,12 @@ export function PricesHub({ initial }: { initial: Tab }) {
   const pick = (t: Tab) => { setTab(t); try { window.history.replaceState(null, "", PATH[t]); } catch { /* the address is only a convenience */ } };
   return (
     <div className={`${PAGE_WIDTH.wide} space-y-4 p-4 pb-28 md:p-8`}>
-      <Link href="/personal/groceries" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
-      <div>
-        <h1 className="flex items-center gap-3 text-2xl font-bold md:text-3xl"><TileButton id="prices" icon={TrendingUp} tone="groceries" />Prices</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Your receipts, community prices and online price lists</p>
-      </div>
+      <BackLink href="/personal/groceries">Groceries</BackLink>
+      <PageHeader plain icon={<TileButton id="prices" icon={TrendingUp} tone="groceries" />} title="Prices" description="Your receipts, community prices and online price lists" />
       <SmartCartBar saving={priceSummary(base.inCur).saveTotal} currency={base.currency} />
       <PriceSearch products={base.inCur} currency={base.currency} country={base.country} onQuery={setTyped} trailing={<AddMenu />} />
-      <div className="sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 -mx-4 bg-background px-4 py-2 md:top-0 md:-mx-8 md:px-8"><div role="tablist" aria-label="Prices" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" data-testid="prices-tabs">
-        {([["items", "My items"], ["list", "My list"]] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} data-testid={`prices-tab-${id}`} onClick={() => pick(id)} className={`min-h-11 rounded-lg text-sm font-semibold transition-colors ${tab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
-        ))}
-      </div>
+      <div className="sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 -mx-4 bg-background px-4 py-2 md:top-0 md:-mx-8 md:px-8" data-testid="prices-tabs">
+        <Tabs label="Prices" fullWidth value={tab} onChange={(id) => pick(id as Tab)} testIdPrefix="prices-tab" options={[{ id: "items", label: "My items", icon: Tag }, { id: "list", label: "My list", icon: ListChecks }]} />
       </div>
       {tab === "items" ? <GroceryPrices embedded query={typed} /> : <BestStore embedded />}
     </div>

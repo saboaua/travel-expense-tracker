@@ -5,7 +5,7 @@ import Link from "next/link";
 import { FileText, Link2, Plus, Unlink } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { HeaderAction, SetupCard } from "@/components/ui/setup-card";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { kindLabel } from "@/lib/documents";
 
@@ -59,9 +59,8 @@ export function TripDocuments({ kind, tripId }: { kind: "personal" | "business";
   };
 
   return (
-    <Card data-testid="trip-documents"><CardContent className="space-y-3 py-4">
-      <div className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" aria-hidden="true" /><h2 className="flex-1 text-[17px] font-extrabold">Documents</h2><Button variant="outline" size="sm" onClick={() => setOpen(true)} data-testid="trip-docs-link"><Link2 className="h-4 w-4" aria-hidden="true" />Link a document</Button></div>
-      {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+    <SetupCard icon={FileText} title="Linked documents" help="Passport, e-visa, driver's license" data-testid="trip-documents" end={<HeaderAction onClick={() => setOpen(true)} data-testid="trip-docs-link"><Link2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Link a document</HeaderAction>}>
+      {error && <p className="text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>}
       {mine.length === 0 ? <p className="text-sm text-muted-foreground">Passport, e-visa, driver&apos;s license? Link them here so they are with this trip. They stay in your Documents, nothing is copied.</p> : (
         <ul className="divide-y" data-testid="trip-docs-list">
           {mine.map((d) => (
@@ -89,6 +88,6 @@ export function TripDocuments({ kind, tripId }: { kind: "personal" | "business";
           </div>
         </BottomSheet>
       )}
-    </CardContent></Card>
+    </SetupCard>
   );
 }

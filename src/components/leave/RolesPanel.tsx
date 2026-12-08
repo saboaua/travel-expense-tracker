@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { useConfirm } from "@/components/ui/confirm";
-import { Plus } from "lucide-react";
+import { Plus, ShieldCheck } from "lucide-react";
+import { HeaderAction, SetupCard } from "@/components/ui/setup-card";
 import { Chip, Field } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
@@ -44,11 +45,7 @@ export function RolesPanel({ s, onNote, onError }: { s: OrgState; onNote: (m: st
   }
 
   return (
-    <section className="rounded-2xl border bg-card p-4 md:p-5" data-testid="leave-roles">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <div><h3 className="text-lg font-bold leading-tight">Roles</h3><p className="text-xs text-muted-foreground">Rename a built-in role or make your own for each position, such as Supervisor or Payroll.</p></div>
-        <Button size="sm" className="h-11 md:h-9" onClick={() => setOpen("new")} data-testid="roles-add"><Plus className="mr-1 h-4 w-4" aria-hidden="true" />Add a role</Button>
-      </div>
+    <SetupCard icon={ShieldCheck} title="Roles" help="Rename a built-in role or make your own for each position, such as Supervisor or Payroll." end={<HeaderAction onClick={() => setOpen("new")} data-testid="roles-add"><Plus className="h-4 w-4" aria-hidden="true" />Add a role</HeaderAction>} bodyClassName="space-y-0 px-4 py-0" data-testid="leave-roles">
       <ul className="divide-y" data-testid="roles-list">
         <li className="py-3" data-testid="roles-owner">
           <div className="flex flex-wrap items-center gap-2"><b className="text-sm">Owner</b><Chip tone="good">Built in</Chip></div>
@@ -72,7 +69,7 @@ export function RolesPanel({ s, onNote, onError }: { s: OrgState; onNote: (m: st
         ))}
       </ul>
       {open && <RoleSheet s={s} role={open === "new" ? null : open} onClose={() => setOpen(null)} onSaved={async (m) => { setOpen(null); onNote(m); await s.reload(); }} />}
-    </section>
+    </SetupCard>
   );
 }
 

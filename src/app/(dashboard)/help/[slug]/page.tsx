@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { BookOpen, Pencil } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { BackLink } from "@/components/ui/page-header";
+import { SetupCard } from "@/components/ui/setup-card";
 import { HelpBody } from "@/components/help/HelpBody";
 import { useAccess } from "@/lib/use-access";
 import { useHelp } from "@/lib/use-help";
@@ -15,11 +17,7 @@ export default function HelpTopicPage() {
   const { perms } = useAccess();
   const topic = topics.find((t) => t.slug === slug);
 
-  const back = (
-    <Link href="/help" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline md:hidden">
-      <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All topics
-    </Link>
-  );
+  const back = <BackLink href="/help" className="mb-3 md:hidden">Help</BackLink>;
 
   if (loading) return <div>{back}<div className="h-64 animate-pulse rounded-xl bg-muted" aria-busy="true" /></div>;
   if (error) return <div>{back}</div>; // the list beside it already explains the problem
@@ -38,10 +36,8 @@ export default function HelpTopicPage() {
   return (
     <article>
       {back}
-      <Card>
-        <CardContent className="space-y-5 p-5 md:p-8">
+      <SetupCard icon={BookOpen} title={topic.category} help="Help topic" bodyClassName="space-y-5 p-5 md:p-8">
           <header className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">{topic.category}</p>
             <h1 className="text-2xl font-bold leading-tight md:text-3xl">{topic.title}</h1>
             {topic.summary && <p className="text-base text-muted-foreground">{topic.summary}</p>}
           </header>
@@ -55,8 +51,7 @@ export default function HelpTopicPage() {
               </Link>
             )}
           </footer>
-        </CardContent>
-      </Card>
+      </SetupCard>
     </article>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Tabs } from "@/components/ui/tabs";
 import { Select } from "@/components/ui/select";
 import { AWG_PER_USD } from "@/lib/personal/dashboard";
 import { formatCurrency } from "@/lib/utils";
@@ -32,9 +33,7 @@ export function AmountField({ id, amount, onAmount, currency, onCurrency, choice
       <div className="flex items-center gap-2 rounded-xl border bg-background px-3">
         <input id={id} inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => onAmount(e.target.value)} placeholder="0.00" className="h-14 min-w-0 flex-1 bg-transparent text-2xl font-bold tabular-nums outline-none" />
         {choices.length > 0 && (
-          <div className="flex overflow-hidden rounded-lg border" role="group" aria-label="Currency">
-            {choices.map((c) => <button key={c} type="button" aria-pressed={currency === c} onClick={() => onCurrency(c)} className={`min-h-11 px-3 text-sm font-semibold ${currency === c ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : ""}`}>{c}</button>)}
-          </div>
+          <Tabs semantics="group" size="sm" label="Currency" value={currency} onChange={onCurrency} options={choices.map((c) => ({ id: c, label: c }))} />
         )}
         {showOther && (
           <Select value={otherValue} onChange={(e) => e.target.value && onCurrency(e.target.value)} aria-label={choices.length > 0 ? "Another currency" : "Currency"} className="h-11 w-auto min-w-[4.5rem] shrink-0">

@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Money } from "@/components/ui/money";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Coins, Dices, Fuel, FileCheck2, Home, Landmark, CreditCard, PiggyBank, Settings, ShoppingBag, ShoppingCart, Zap, Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/card";
+import { SetupCard } from "@/components/ui/setup-card";
 import { BUDGET_AREAS, billsDueBy, budgetView, pickBudget, spentByArea, spentByTypeId, uncountedEntries, utilitiesDueAmount, type BudgetView, type SpentArea } from "@/lib/personal/budget";
 import { fetchBudgets, fetchFixedCosts, fetchMonthInputs, fetchPeriodRule } from "@/lib/personal/budget-data";
 import { nextPaydayWords, periodDates, periodFor, periodName, previousPeriod, type Period, type PeriodRule } from "@/lib/personal/budget-period";
@@ -192,9 +194,9 @@ export function BudgetCard() {
     return (
       <Card className="rounded-2xl p-4 md:p-5 lg:col-span-2" data-testid="budget-past-none">
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => setBack(back - 1)} aria-label={`Previous ${rule?.mode === "payday" ? "period" : "month"}`} data-testid="budget-prev" className="-ml-2 flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
+          <Button variant="ghost" type="button" onClick={() => setBack(back - 1)} aria-label={`Previous ${rule?.mode === "payday" ? "period" : "month"}`} data-testid="budget-prev" className="justify-start whitespace-normal font-normal p-0 -ml-2 flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></Button>
           <p className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{periodName(period)} budget</p>
-          <button type="button" onClick={() => setBack(back + 1)} aria-label={`Next ${rule?.mode === "payday" ? "period" : "month"}`} data-testid="budget-next" className="flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
+          <Button variant="ghost" type="button" onClick={() => setBack(back + 1)} aria-label={`Next ${rule?.mode === "payday" ? "period" : "month"}`} data-testid="budget-next" className="justify-start whitespace-normal font-normal p-0 flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Button>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">No budget was set for {periodName(period)}.</p>
         <Link href={`/personal/budget?month=${period.month}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary" data-testid="budget-set-past-link"><Settings className="h-4 w-4" aria-hidden="true" /> Set the {periodName(period)} budget</Link>
@@ -209,12 +211,11 @@ export function BudgetCard() {
   const name = period ? periodName(period) : "";
   const unit = payday ? "period" : "month";
   return (
-    <Card className="rounded-2xl p-4 md:p-5 lg:col-span-2" data-testid="budget-card" data-state={view.state}>
+    <SetupCard icon={Coins} title="Monthly budget" help={`${name} budget`} className="lg:col-span-2" bodyClassName="p-4 md:p-5" data-testid="budget-card" data-state={view.state} end={<span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${STATE_CLASS[view.state]}`} data-testid="budget-state">{view.state === "ok" && <Check className="h-3 w-3" aria-hidden="true" />}{STATE_TEXT[view.state]}</span>}>
       <div className="flex items-center gap-1">
-        <button type="button" onClick={() => setBack(back - 1)} aria-label={`Previous ${unit}`} data-testid="budget-prev" className="-ml-2 flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
+        <Button variant="ghost" type="button" onClick={() => setBack(back - 1)} aria-label={`Previous ${unit}`} data-testid="budget-prev" className="justify-start whitespace-normal font-normal p-0 -ml-2 flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></Button>
         <p className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground" data-testid="budget-title">{name} budget</p>
-        <button type="button" onClick={() => setBack(back + 1)} disabled={back >= 0} aria-label={`Next ${unit}`} data-testid="budget-next" className="flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent disabled:opacity-30"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
-        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${STATE_CLASS[view.state]}`} data-testid="budget-state">{view.state === "ok" && <Check className="h-3 w-3" aria-hidden="true" />}{STATE_TEXT[view.state]}</span>
+        <Button variant="ghost" type="button" onClick={() => setBack(back + 1)} disabled={back >= 0} aria-label={`Next ${unit}`} data-testid="budget-next" className="justify-start whitespace-normal font-normal p-0 flex h-11 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent disabled:opacity-30"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Button>
       </div>
       {payday && <p className="mt-1 text-[13px] text-muted-foreground" data-testid="budget-period-dates">{periodDates(period)}{back === 0 ? ` · ${nextPaydayWords(period, todayISO())}` : ""}</p>}
       <p className="mt-2.5 text-[30px] font-bold leading-none tabular-nums" data-testid="budget-headline">
@@ -243,7 +244,7 @@ export function BudgetCard() {
         <Link href="/personal/fixed" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary" data-testid="budget-fixed-link">Fixed costs <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
         <Link href="/personal/recap" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary" data-testid="budget-recap-link">Last month&apos;s recap <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
       </div>
-    </Card>
+    </SetupCard>
   );
 }
 

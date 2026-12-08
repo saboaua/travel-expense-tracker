@@ -9,7 +9,7 @@ import { countryName } from "@/lib/scan-destination";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AccordionSection } from "@/components/ui/accordion";
+import { AccountCard } from "@/components/profile/AccountCard";
 
 /** Where the person lives. Scan and Upload use it to tell a receipt from home apart from one from a trip. */
 export function HomePlaceCard() {
@@ -95,10 +95,10 @@ export function HomePlaceCard() {
 
   if (!available) return null;
   return (
-    <AccordionSection
+    <AccountCard
       id="home-place"
       title="Home place"
-      icon={<Home />} tone="place"
+      icon={Home}
       summary={[city.trim(), country.trim()].filter(Boolean).join(", ") || "Not set"}
       description="Where you live. When you scan a receipt here, it is suggested as personal (like groceries) instead of a business trip."
     >
@@ -136,6 +136,6 @@ export function HomePlaceCard() {
             </div>
           </div>
         )}
-    </AccordionSection>
+    </AccountCard>
   );
 }

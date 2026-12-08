@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Check } from "lucide-react";
+import { Check, GitCompare } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { IconTile } from "@/components/ui/icon-tile";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
@@ -71,25 +73,21 @@ export function PriceMatchReview() {
 
   return (
     <div className={`${PAGE_WIDTH} space-y-4`} data-testid="price-match-review">
-      <Link href="/personal/groceries/prices" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Price tracker</Link>
-      <h1 className="text-2xl font-bold">Check matches</h1>
-      <p className="text-sm leading-relaxed text-muted-foreground">The app combined what is clearly the same. These are the ones it is not sure about. Your answer is remembered.</p>
-      <p className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200" data-testid="match-count">{suggestions.length} to check</span>
-        <span className="text-muted-foreground">Combined on its own: {combined}</span>
-      </p>
+      <BackLink href="/personal/groceries/prices">Prices</BackLink>
+      <PageHeader plain icon={<IconTile tone="groceries" className="h-11 w-11"><GitCompare className="h-[22px] w-[22px]" /></IconTile>} title="Check matches" description="The app combined what is clearly the same. These are the ones it is not sure about. Your answer is remembered."
+        actions={<><StatusChip soft><span data-testid="match-count">{suggestions.length} to check</span></StatusChip><StatusChip>Combined on its own: {combined}</StatusChip></>} />
       <OfflineNotice savedAt={savedAt} />
       {note && <Alert variant="error">{note}</Alert>}
       {loading && rows.length === 0 && <p className="text-sm text-muted-foreground">Loading…</p>}
       {!loading && suggestions.length === 0 && (
-        <div className="flex items-center gap-2 rounded-xl border bg-card p-4 text-sm" data-testid="match-empty"><Check className="h-5 w-5 text-emerald-600" aria-hidden="true" />Nothing to check. Every product is matched.</div>
+        <SetupCard icon={GitCompare} title="Matches" help="All clear" data-testid="match-empty"><p className="flex items-center gap-2 text-sm"><Check className="h-5 w-5 text-emerald-600" aria-hidden="true" />Nothing to check. Every product is matched.</p></SetupCard>
       )}
       <ul className="space-y-3">
         {shown.map((s) => {
           const opinion = ai[pairId(s)];
           return (
-            <li key={pairId(s)} className="space-y-3 rounded-2xl border bg-card p-3.5" data-testid="match-card">
-              <p className="text-sm text-muted-foreground">{s.reason}</p>
+            <li key={pairId(s)} data-testid="match-card">
+            <SetupCard icon={GitCompare} title="Same product?" help={s.reason}>
               <div className="flex gap-2">{side(s.a.name, s.a.stores)}{side(s.b.name, s.b.stores)}</div>
               {opinion === true && <span className="inline-flex rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold text-violet-900 dark:bg-violet-500/20 dark:text-violet-200" data-testid="match-ai">AI says: same product</span>}
               {opinion === false && <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700 dark:bg-slate-500/20 dark:text-slate-200" data-testid="match-ai">AI says: different</span>}
@@ -97,6 +95,7 @@ export function PriceMatchReview() {
                 <Button className="h-12 flex-1" disabled={!online} onClick={() => answer(s, true)} data-testid="match-combine">Combine</Button>
                 <Button variant="outline" className="h-12 flex-1" disabled={!online} onClick={() => answer(s, false)} data-testid="match-apart">Keep apart</Button>
               </div>
+            </SetupCard>
             </li>
           );
         })}

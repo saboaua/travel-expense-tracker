@@ -4,13 +4,16 @@ import { TileButton } from "@/components/ui/TileButton";
 import { Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, BellRing, Check, ChevronLeft, ChevronRight, Mail, Plus } from "lucide-react";
+import { BellRing, CalendarClock, Check, ChevronLeft, ChevronRight, Landmark, Mail, Plus, Receipt } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Select } from "@/components/ui/select";
 import { useUtilityBills } from "@/lib/personal/use-utility-bills";
 import { dueBills, scheduledBills, autoPayText, dueLabel, kindLabel, monthChange, monthLabel, monthStart, paidIn, percentChange, shiftMonth, splitByKind, trend, type BillRow } from "@/lib/personal/utilities";
-import { EmailChip, LateChip, MissingChip, Money, PaidChip, addAmountBtn, payBtn, reviewBtn, RefChip, SoonChip, SplitBar, TrendBars, UtilityIcon } from "@/components/personal/utility-ui";
+import { EmailChip, LateChip, MissingChip, Money, PaidChip, addAmountBtn, RefChip, SoonChip, SplitBar, TrendBars, UtilityIcon } from "@/components/personal/utility-ui";
 import { MarkPaidSheet } from "@/components/personal/MarkPaidSheet";
 import { formatCurrency, formatDate, todayISO } from "@/lib/utils";
 import { toAwg } from "@/lib/personal/utilities";
@@ -57,25 +60,24 @@ export function UtilitiesOverview() {
   };
 
   const card = "rounded-2xl border bg-card";
-  const secLabel = "text-xs font-bold uppercase tracking-wider text-muted-foreground";
   return (
     <div className="mx-auto max-w-lg p-4 pb-28 md:p-8 lg:max-w-6xl">
-      <Link href="/personal" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Personal</Link>
-      <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight md:text-3xl"><TileButton id="utilities" icon={Zap} tone="utilities" />Utilities</h1>
-      <p className="mt-0.5 text-[13px] text-muted-foreground">Add each bill yourself or send it from email. Money counts in the month you paid it; each bill says which month it is for.</p>
+      <BackLink href="/personal">Personal</BackLink>
+      <PageHeader plain icon={<TileButton id="utilities" icon={Zap} tone="utilities" />} title="Utilities" description="Add each bill yourself or send it from email. Money counts in the month you paid it; each bill says which month it is for."
+        actions={lateCount > 0 ? <StatusChip className="border-red-200 bg-red-50 text-red-800">{lateCount} late</StatusChip> : due.length > 0 ? <StatusChip soft>{due.length} due</StatusChip> : undefined} />
       {error && <Alert className="mt-3">{error}</Alert>}
 
       <div className={`mt-4 flex items-center justify-between px-2 lg:max-w-md ${card}`}>
-        <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><ChevronLeft className="h-5 w-5" aria-hidden="true" /></button>
+        <Button type="button" variant="ghost" size="icon" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month"><ChevronLeft className="h-5 w-5" aria-hidden="true" /></Button>
         <span className="text-[15px] font-bold" data-testid="util-month">{monthLabel(month)}</span>
-        <button type="button" onClick={() => setMonth(shiftMonth(month, 1))} disabled={isNow} aria-label="Next month" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-accent disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><ChevronRight className="h-5 w-5" aria-hidden="true" /></button>
+        <Button type="button" variant="ghost" size="icon" onClick={() => setMonth(shiftMonth(month, 1))} disabled={isNow} aria-label="Next month"><ChevronRight className="h-5 w-5" aria-hidden="true" /></Button>
       </div>
 
       <div className="mt-3 flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
         {/* Summary: first on a phone, on the right of the lists on a desktop */}
         <aside className="order-1 space-y-3 lg:order-2" aria-label="This month">
           <div className={`${card} p-4`}>
-            <p className={secLabel}>Paid in {mName}</p>
+            <p className="text-[13px] font-bold text-muted-foreground">Paid in {mName}</p>
             <p className="mt-1 leading-none" data-testid="util-total"><Money amount={toAwg(total)} currency="AWG" className="text-[36px]" /></p>
             {pct != null && (
               <p className="mt-2"><span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[11.5px] font-bold" data-testid="util-change">{pct === 0 ? `Same as ${prevName}` : `${Math.abs(pct)}% ${pct > 0 ? "more" : "less"} than ${prevName}`}</span></p>
@@ -87,10 +89,9 @@ export function UtilitiesOverview() {
             <p className="mt-3 text-xs text-muted-foreground">Florins (AWG). Other currencies are converted.</p>
           </div>
           {split.length > 0 && (
-            <div className={`${card} p-4`}>
-              <div className="mb-2.5 flex justify-between text-[13px]"><span className="font-bold">Where it went</span><span className="text-muted-foreground">{paid.length} {paid.length === 1 ? "bill" : "bills"}</span></div>
+            <SetupCard icon={Receipt} title="Where it went" help="Share of each utility" end={<HeaderChip>{paid.length} {paid.length === 1 ? "bill" : "bills"}</HeaderChip>}>
               <SplitBar parts={split} label={kindLabel} />
-            </div>
+            </SetupCard>
           )}
         </aside>
 
@@ -101,12 +102,8 @@ export function UtilitiesOverview() {
           </div>
 
           {due.length > 0 && (
-            <section aria-labelledby="util-due-h">
-              <div className="mt-2 flex items-end justify-between gap-2">
-                <div><h2 id="util-due-h" className={secLabel}>Due and upcoming</h2><p className="mt-0.5 text-xs text-muted-foreground">These count in your total and budget once you pay them.</p></div>
-                {lateCount > 0 && <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[11.5px] font-bold text-red-800 dark:bg-red-950 dark:text-red-200">{lateCount} late</span>}
-              </div>
-              <ul className={`mt-2 divide-y px-4 ${card}`} data-testid="util-due-list">
+            <SetupCard icon={CalendarClock} title="Due and upcoming" help="These count in your total and budget once you pay them." end={<HeaderChip>{lateCount > 0 ? `${lateCount} late` : `${due.length} ${due.length === 1 ? "bill" : "bills"}`}</HeaderChip>} bodyClassName="space-y-0 p-0">
+              <ul className="divide-y px-4" data-testid="util-due-list">
                 {due.map((b) => {
                   const dl = dueLabel(b, today);
                   const known = Number(b.amount) > 0;
@@ -127,7 +124,7 @@ export function UtilitiesOverview() {
                       <div className="flex shrink-0 flex-col items-end gap-1.5">
                         {known && <Money amount={Number(b.amount)} currency={b.currency} className="text-[17px]" over={dl.state === "late"} />}
                         {known ? (
-                          <button type="button" onClick={() => setPaying(b)} data-testid="util-pay" className={dl.state === "late" || dl.state === "soon" ? payBtn : reviewBtn}>{dl.state === "late" || dl.state === "soon" ? <><Check className="h-4 w-4" aria-hidden="true" />Mark paid</> : <>Review<ChevronRight className="h-4 w-4" aria-hidden="true" /></>}</button>
+                          <Button type="button" variant={dl.state === "late" || dl.state === "soon" ? "default" : "tint"} onClick={() => setPaying(b)} data-testid="util-pay" className="min-w-[104px] px-3 text-[13.5px] font-bold">{dl.state === "late" || dl.state === "soon" ? <><Check className="h-4 w-4" aria-hidden="true" />Mark paid</> : <>Review<ChevronRight className="h-4 w-4" aria-hidden="true" /></>}</Button>
                         ) : (
                           <Link href={`/personal/utilities/add?id=${b.id}`} className={addAmountBtn}><Plus className="h-4 w-4" aria-hidden="true" />Add amount</Link>
                         )}
@@ -136,13 +133,12 @@ export function UtilitiesOverview() {
                   );
                 })}
               </ul>
-            </section>
+            </SetupCard>
           )}
 
           {scheduled.length > 0 && (
-            <section aria-labelledby="util-auto-h">
-              <div className="mt-2"><h2 id="util-auto-h" className={secLabel}>Your bank pays these</h2><p className="mt-0.5 text-xs text-muted-foreground">Marked paid by itself on the day. Nothing to do.</p></div>
-              <ul className={`mt-2 divide-y px-4 ${card}`} data-testid="util-auto-list">
+            <SetupCard icon={Landmark} title="Your bank pays these" help="Marked paid by itself on the day. Nothing to do." end={<HeaderChip>{scheduled.length}</HeaderChip>} bodyClassName="space-y-0 p-0">
+              <ul className="divide-y px-4" data-testid="util-auto-list">
                 {scheduled.map((b) => (
                   <li key={b.id} data-testid="util-auto">
                     <Link href={`/personal/utilities/add?id=${b.id}`} className="flex min-h-14 items-center gap-3 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -157,12 +153,11 @@ export function UtilitiesOverview() {
                   </li>
                 ))}
               </ul>
-            </section>
+            </SetupCard>
           )}
 
-          <section aria-labelledby="util-paid-h">
-            <div className="mt-2 flex items-baseline justify-between"><h2 id="util-paid-h" className={secLabel}>Paid in {mName}</h2>{paid.length > 0 && <Money amount={toAwg(total)} currency="AWG" className="text-[15px]" />}</div>
-            <div className={`mt-2 px-4 ${card}`} data-testid="util-list">
+          <SetupCard icon={Check} title={`Paid in ${mName}`} help="Bills you marked paid" end={paid.length > 0 ? <HeaderChip><Money amount={toAwg(total)} currency="AWG" className="text-xs" /></HeaderChip> : undefined} bodyClassName="space-y-0 p-0">
+            <div className="px-4" data-testid="util-list">
               {rows === null ? <p className="py-4 text-sm text-muted-foreground">&nbsp;</p> : paid.length === 0 ? (
                 <p className="py-4 text-sm text-muted-foreground">{all.length === 0 ? "No bills yet. Tap Add bill to start with water or electricity." : `Nothing paid in ${mName}.`}</p>
               ) : (
@@ -183,12 +178,12 @@ export function UtilitiesOverview() {
                 </ul>
               )}
             </div>
-          </section>
+          </SetupCard>
 
           <div className="pt-1">
-            <button type="button" onClick={() => setAskDay((v) => !v)} aria-expanded={askDay} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="util-remind"><BellRing className="h-[18px] w-[18px]" aria-hidden="true" />{day ? `Reminder: day ${day} of the month` : "Remind me to add bills"}</button>
+            <Button type="button" variant="tint" onClick={() => setAskDay((v) => !v)} aria-expanded={askDay} data-testid="util-remind"><BellRing className="h-[18px] w-[18px]" aria-hidden="true" />{day ? `Reminder: day ${day} of the month` : "Remind me to add bills"}</Button>
             {askDay && (
-              <div className={`mt-1 p-4 ${card}`}>
+              <SetupCard icon={BellRing} title="Reminder" help="A phone alert when a bill is missing" className="mt-2">
                 <label htmlFor="util-day" className="mb-1.5 block text-[13px] font-bold text-foreground/80">Remind me on day</label>
                 <Select id="util-day" value={day} onChange={(e) => saveDay(e.target.value)}>
                   <option value="">No reminder</option>
@@ -196,7 +191,7 @@ export function UtilitiesOverview() {
                 </Select>
                 <p className="mt-2 text-xs text-muted-foreground">You get a phone alert that day if a utility you usually pay has no bill yet. Needs phone alerts turned on, with Payment reminders on.</p>
                 {saved && <p className="mt-2 text-xs font-semibold" role="status" data-testid="util-remind-saved">{saved}</p>}
-              </div>
+              </SetupCard>
             )}
           </div>
         </div>

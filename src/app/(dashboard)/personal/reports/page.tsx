@@ -3,19 +3,21 @@
 import { CreditWhileTraveling } from "@/components/personal/CreditWhileTraveling";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Crown, FileSpreadsheet, FileText, Lock } from "lucide-react";
+import { BarChart3, Crown, FileSpreadsheet, FileText, FolderOpen, Lock } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
+import { SetupCard, HeaderChip } from "@/components/ui/setup-card";
+import { Tabs } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/ui/page-header";
 import dynamic from "next/dynamic";
 import { WhereItGoes } from "@/components/personal/WhereItGoes";
 import { PersonalTabs } from "@/components/layout/PersonalTabs";
 import { loadDashboardData } from "@/lib/personal/dashboard-data";
 import type { DashboardProject, DashboardRow } from "@/lib/personal/dashboard";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ReportLogoSwitch } from "@/components/reports/ReportLogoSwitch";
 import { createClient } from "@/lib/supabase/client";
 import { usePro } from "@/lib/use-pro";
-import { cn, todayISO } from "@/lib/utils";
+import { todayISO } from "@/lib/utils";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { Select } from "@/components/ui/select";
 
@@ -26,7 +28,6 @@ const SCOPES: { id: Scope; label: string; includes: string }[] = [
   { id: "project", label: "Project", includes: "One project: its name, every expense and the totals." },
 ];
 const PersonalDashboard = dynamic(() => import("@/components/personal/PersonalDashboard"), { ssr: false, loading: () => <p className="py-6 text-center text-sm text-muted-foreground">Loading your spending…</p> });
-const pill = "inline-flex min-h-11 items-center rounded-xl border px-3 text-[13.5px] font-bold";
 
 export default function ReportsPage() {
   const pro = usePro();
@@ -59,7 +60,7 @@ export default function ReportsPage() {
 
   return (
     <div className={`${PAGE_WIDTH.wide} space-y-5 p-4 md:p-8`}>
-      <PageHeader title="Personal reports" description="Your spending and your exports." />
+      <PageHeader plain icon={<IconTile tone="reports" className="h-11 w-11"><BarChart3 className="h-[22px] w-[22px]" /></IconTile>} title="Personal reports" description="Your spending and your exports." />
       <PersonalTabs />
       <h2 className="sr-only">Reports</h2>
 
@@ -72,28 +73,21 @@ export default function ReportsPage() {
       <CreditWhileTraveling year={todayISO().slice(0, 4)} />
 
       {pro === true && projects.length > 0 && (
-        <section aria-labelledby="rep-projects" className="space-y-2" data-testid="report-projects">
-          <h2 id="rep-projects" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Projects</h2>
-          <Card><CardContent className="divide-y py-1">
+        <SetupCard icon={FolderOpen} title="Projects" help="One report for each" bodyClassName="divide-y px-4 py-1" data-testid="report-projects">
             {projects.map((p) => (
               <div key={p.id} className="flex min-h-14 items-center gap-3 py-2">
                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{p.name}</span>
                 <a href={`/api/export/report?scope=project&format=excel&logo=${withLogo ? 1 : 0}&id=${p.id}`} download className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-3.5 text-sm font-bold hover:bg-accent" aria-label={`Excel for ${p.name}`} data-testid="project-excel"><FileSpreadsheet className="h-4 w-4" aria-hidden="true" />Excel</a>
               </div>
             ))}
-          </CardContent></Card>
-        </section>
+          </SetupCard>
       )}
 
-      <section aria-labelledby="rep-export" className="space-y-4">
-        <div className="flex items-center gap-2"><h2 id="rep-export" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Export</h2><span className="inline-flex w-fit items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11.5px] font-extrabold text-amber-800 dark:bg-amber-950 dark:text-amber-200"><Crown className="h-3 w-3" aria-hidden="true" />Pro</span></div>
-
-      <Card><CardContent className="space-y-3 py-4">
-        <p className="text-[13px] font-semibold text-muted-foreground" id="report-what">What to report</p>
-        <div role="radiogroup" aria-labelledby="report-what" className="flex flex-wrap gap-2">
-          {SCOPES.map((s) => <button key={s.id} type="button" role="radio" aria-checked={scope === s.id} onClick={() => setScope(s.id)} className={cn(pill, scope === s.id ? "border-primary bg-primary text-primary-foreground" : "bg-card")} data-testid={`scope-${s.id}`}>{s.label}</button>)}
-        </div>
-      </CardContent></Card>
+      <SetupCard icon={FileSpreadsheet} title="Export" help="Excel or PDF for a month or project" bodyClassName="space-y-4 p-4" data-testid="report-export" end={<HeaderChip><Crown className="h-3 w-3" aria-hidden="true" />Pro</HeaderChip>}>
+      <div className="space-y-2">
+        <p className="text-[13px] font-semibold text-muted-foreground">What to report</p>
+        <Tabs semantics="group" label="What to report" testIdPrefix="scope" value={scope} onChange={(v) => setScope(v as Scope)} options={SCOPES.map((o) => ({ id: o.id, label: o.label }))} />
+      </div>
 
       {scope === "project" ? (
         <div className="space-y-1.5">
@@ -111,10 +105,10 @@ export default function ReportsPage() {
         </div>
       )}
 
-      <Card><CardContent className="space-y-3 py-4">
+      <div className="space-y-3">
         <ReportLogoSwitch on={withLogo} onChange={setWithLogo} />
         <p className="rounded-xl bg-muted/40 p-3 text-[12.5px] leading-snug text-muted-foreground" data-testid="report-includes"><b className="text-foreground">Includes: </b>{current.includes}</p>
-      </CardContent></Card>
+      </div>
 
       <div className="flex gap-3">
         {([["excel", "Excel", FileSpreadsheet], ["pdf", "PDF", FileText]] as const).map(([f, label, Icon]) => ready ? (
@@ -124,7 +118,7 @@ export default function ReportsPage() {
         ))}
       </div>
       {pro === false && <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-[13px] leading-snug text-amber-900 dark:bg-amber-950 dark:text-amber-100" data-testid="report-pro-note"><Crown className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span><b>Reports are a Pro feature.</b> <Link href="/personal/pro" className="font-bold underline" data-testid="get-pro-link">See how to get Pro</Link>.</span></p>}
-      </section>
+      </SetupCard>
     </div>
   );
 }

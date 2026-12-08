@@ -54,7 +54,7 @@ export function ImportTab({ s }: { s: OrgState }) {
   return (
     <div className="space-y-3" data-testid="leave-import">
       <Msg error={error} note={note} />
-      <Panel title="Days from before the app" hint="For a business that already had vacation and sick days this year or in earlier years. Fill in a year with its yearly vacation days, bonus days, days carried forward, vacation taken and sick days. Empty cells leave that part as it is.">
+      <Panel icon={FileSpreadsheet} title="Days from before the app" hint="For a business that already had vacation and sick days this year or in earlier years. Fill in a year with its yearly vacation days, bonus days, days carried forward, vacation taken and sick days. Empty cells leave that part as it is.">
         <ol className="list-decimal space-y-1 pl-5 text-sm">
           <li>Download the sheet. It lists your people.</li>
           <li>Fill in the days for each person and year: yearly vacation, bonus, carried forward, taken and sick.</li>
@@ -66,7 +66,7 @@ export function ImportTab({ s }: { s: OrgState }) {
       </Panel>
 
       {rows && (
-        <Panel title={`${rows.length} row${rows.length === 1 ? "" : "s"} ready`} hint={rows.length ? "Entering a person and year again replaces what was entered before." : "Nothing in the sheet can be imported yet."} testId="im-preview">
+        <Panel icon={FileSpreadsheet} title={`${rows.length} row${rows.length === 1 ? "" : "s"} ready`} hint={rows.length ? "Entering a person and year again replaces what was entered before." : "Nothing in the sheet can be imported yet."} testId="im-preview">
           {rows.length > 0 && (
             <div className="max-h-72 overflow-auto rounded-xl border">
               <table className="w-full text-left text-xs"><thead className="sticky top-0 bg-muted"><tr><th className="p-2">Email</th><th className="p-2">Year</th><th className="p-2">Yearly</th><th className="p-2">Bonus</th><th className="p-2">Carried</th><th className="p-2">Taken</th><th className="p-2">Sick</th></tr></thead>

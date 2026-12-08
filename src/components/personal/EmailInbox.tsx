@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Camera, Copy, Crown, FileText, Info, Lock, Plus, Upload } from "lucide-react";
+import { Camera, Copy, Crown, FileText, Inbox, Info, ListChecks, Lock, Plus, Upload, Users } from "lucide-react";
 import { Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { BackLink } from "@/components/ui/page-header";
+import { HeaderAction, HeaderChip, SetupCard } from "@/components/ui/setup-card";
+import { PageTitle } from "@/components/layout/PageTitle";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm";
 import { setupNeeded } from "@/lib/setup-message";
@@ -46,7 +47,6 @@ const STATUS: Record<string, { text: string; cls: string }> = {
 /** One inbox for email: bills from your utility companies and order emails from Amazon, AliExpress and eBay. Your Gmail sends them to the app; each sender says what it becomes. */
 export function EmailInbox() {
   const confirm = useConfirm();
-  const router = useRouter();
   const [address, setAddress] = useState<string | null>(null);
   const [addressIssue, setAddressIssue] = useState<string | null>(null);
   const [bySite, setBySite] = useState<Record<string, string>>({});
@@ -152,7 +152,6 @@ export function EmailInbox() {
   const haveSites = new Set((senders ?? []).map((s) => siteOf(s.email)).filter(Boolean));
   const suggestions = SUGGESTED.filter((s) => !have.has(s.email) && !(siteOf(s.email) && haveSites.has(siteOf(s.email))));
   const copyAddress = () => { if (address) void copy(address, "address"); };
-  const cap = "text-xs font-semibold uppercase tracking-wider text-muted-foreground";
   const label = "mb-1.5 block text-[13px] font-bold text-foreground/80";
   const tagCls = { orders: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200", bills: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200", insurance: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200" };
   const kindOf = (name: string, email: string) => (siteOf(email) ? "orders" : isInsuranceSender(name, email) ? "insurance" : "bills") as "orders" | "insurance" | "bills";
@@ -166,31 +165,28 @@ export function EmailInbox() {
   );
   return (
     <div className={`${PAGE_WIDTH.form} space-y-4 p-4 pb-28 md:p-8`}>
-      <button type="button" onClick={() => router.back()} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back</button>
       <div>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Email inbox</h1>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">Bills and online orders from your email are added for you.</p>
+        <BackLink href="/personal" className="mb-3">Personal</BackLink>
+        <PageTitle title="Email inbox" sub="Bills and online orders from your email are added for you." icon={Mail} tone="mail" />
       </div>
       {setup && <Alert>{setup}</Alert>}
       {error && <Alert>{error}</Alert>}
 
       {locked && (
         <div className="space-y-3" data-testid="email-locked">
-          <Card className="space-y-3 rounded-2xl p-4">
+          <SetupCard icon={Lock} title="Pro feature" help="Your own address for bills and orders" bodyClassName="space-y-3 p-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200"><Lock className="h-5 w-5" aria-hidden="true" /></span>
               <div className="min-w-0 flex-1"><p className="font-semibold">Email inbox is a Pro feature</p><p className="text-sm text-muted-foreground">Your own address reads bills from Elmar, WEB and Setar, and orders from Amazon, AliExpress and eBay, and adds them for you.</p></div>
             </div>
             <Link href="/personal/pro" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[15px] font-bold text-primary-foreground" data-testid="email-get-pro"><Crown className="h-5 w-5" aria-hidden="true" />Get Pro</Link>
-          </Card>
-          <Card className="space-y-2 rounded-2xl p-4">
-            <p className="font-bold">On the Free plan you can still</p>
+          </SetupCard>
+          <SetupCard icon={Plus} title="On the Free plan you can still" bodyClassName="space-y-2 p-4">
             <Link href="/personal/utilities/add" className="flex min-h-12 items-center gap-3 rounded-xl border px-3 font-bold" data-testid="free-bill"><FileText className="h-4 w-4" aria-hidden="true" />Add a bill by hand</Link>
             <Link href="/personal/shopping/new" className="flex min-h-12 items-center gap-3 rounded-xl border px-3 font-bold" data-testid="free-photo"><Camera className="h-4 w-4" aria-hidden="true" />Take a photo of an order</Link>
             <Link href="/personal/shopping/new" className="flex min-h-12 items-center gap-3 rounded-xl border px-3 font-bold"><Upload className="h-4 w-4" aria-hidden="true" />Upload a screenshot or PDF</Link>
             <Link href="/personal/shopping/new?manual=1" className="flex min-h-12 items-center gap-3 rounded-xl border px-3 font-bold" data-testid="free-manual"><Plus className="h-4 w-4" aria-hidden="true" />Add an order by hand</Link>
             <p className="text-xs leading-relaxed text-muted-foreground">They count in your budget the same way.</p>
-          </Card>
+          </SetupCard>
           <p className="text-center text-xs leading-relaxed text-muted-foreground">Bills and orders already added stay in your list. Emails that arrive before Pro is on wait, and are added when Pro starts.</p>
         </div>
       )}
@@ -198,11 +194,7 @@ export function EmailInbox() {
       <div className={`space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0${locked && !setUpBefore ? " hidden" : ""}`} data-testid="email-body">
         <div className="space-y-4">
           {(billsLocked || ordersLocked) && !locked && <p className="rounded-xl bg-amber-50 p-3 text-[13px] leading-snug text-amber-900 dark:bg-amber-950 dark:text-amber-200" data-testid="email-half-locked">{ordersLocked ? "Order emails need Pro. Bills still arrive." : "Bill emails need Pro. Orders still arrive."}</p>}
-          <Card className="space-y-2 rounded-2xl p-4" data-testid="email-connection">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold">Gmail connection</h2>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${lastMail ? STATUS.added.cls : STATUS.ignored_sender.cls}`} data-testid="email-status">{lastMail ? "Connected" : "Not connected yet"}</span>
-            </div>
+          <SetupCard icon={Mail} title="Gmail connection" help="Bills and orders arrive on their own" data-testid="email-connection" bodyClassName="space-y-2" end={<span data-testid="email-status"><HeaderChip tone={lastMail ? "good" : "plain"}>{lastMail ? "Connected" : "Not connected yet"}</HeaderChip></span>}>
             <p className="text-[13px] leading-snug text-muted-foreground">{lastMail ? `Last email arrived ${formatDate(lastMail.created_at.slice(0, 10))}.` : "Set up takes about 3 minutes, once. After that new bills and orders arrive on their own, within about 5 minutes."}</p>
             {address && (
               <div className="space-y-1.5">
@@ -219,11 +211,10 @@ export function EmailInbox() {
                 <p className="text-[13px] leading-snug"><b>Forwarding by hand is not available.</b> Use the Gmail script below, it brings in bills and orders on its own. The admin can turn on a forwarding address in settings.</p>
               </div>
             )}
-            {key && lastMail && <button type="button" onClick={newKey} className="inline-flex min-h-11 items-center text-[13px] font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="email-new-key">Make a new key (the old script stops working)</button>}
-          </Card>
+            {key && lastMail && <Button type="button" onClick={newKey} variant="ghost" className="h-auto min-h-11 whitespace-normal px-1 text-[13px] font-bold text-primary hover:text-primary" data-testid="email-new-key">Make a new key (the old script stops working)</Button>}
+          </SetupCard>
 
-          <Card className="rounded-2xl p-4">
-            <h2 className="text-base font-bold">Senders</h2>
+          <SetupCard icon={Users} title="Senders" help="Each one says what it becomes" bodyClassName="space-y-0">
             <p className="text-[13px] leading-snug text-muted-foreground">Mail from these senders is added for you. Each one says what it becomes.</p>
             <ul className="mt-1 divide-y" data-testid="email-senders">
               {(senders ?? []).map((s) => {
@@ -234,7 +225,7 @@ export function EmailInbox() {
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200"><Mail className="h-[19px] w-[19px]" aria-hidden="true" /></span>
                     <span className="min-w-0 flex-1"><b className="block text-[15px]">{s.name}</b><span className="block truncate text-xs text-muted-foreground">{s.email}</span></span>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${tagCls[kindOf(s.name, s.email)]}`} data-testid="email-sender-kind">{KIND_TEXT[kindOf(s.name, s.email)]}</span>
-                    <button type="button" onClick={() => removeSender(s)} className="min-h-11 px-2 text-[13px] font-semibold text-red-700 dark:text-red-300" aria-label={`Remove ${s.name}`}>Remove</button>
+                    <Button type="button" variant="ghost" onClick={() => removeSender(s)} className="h-auto min-h-11 px-2 text-[13px] font-semibold text-red-700 hover:text-red-700 dark:text-red-300" aria-label={`Remove ${s.name}`}>Remove</Button>
                   </div>
                   <div className="ml-[52px]">
                     {site ? paidPick(site, s.name) : kindOf(s.name, s.email) === "insurance" ? (
@@ -244,7 +235,7 @@ export function EmailInbox() {
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       {(s.accounts ?? []).map((a) => (
                         <span key={a} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-blue-50 pl-3 pr-1 text-sm font-bold tabular-nums text-blue-800 dark:bg-blue-950 dark:text-blue-200" data-testid="email-account-chip">{a}
-                          <button type="button" onClick={() => saveAccounts(s, (s.accounts ?? []).filter((x) => x !== a))} className="flex h-8 w-8 items-center justify-center rounded-full text-base" aria-label={`Remove account ${a}`}>×</button>
+                          <Button type="button" variant="ghost" size="icon" onClick={() => saveAccounts(s, (s.accounts ?? []).filter((x) => x !== a))} className="h-8 w-8 rounded-full text-base" aria-label={`Remove account ${a}`}>×</Button>
                         </span>
                       ))}
                     </div>
@@ -277,12 +268,11 @@ export function EmailInbox() {
               <Input id="es-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="bills@company.com" maxLength={200} className="h-12" aria-label="Sender email address" />
               <Button type="button" variant="outline" className="h-12 w-full" onClick={() => addSender(name, email)} data-testid="email-add-sender">Add sender</Button>
             </div>
-          </Card>
+          </SetupCard>
         </div>
 
         <div className="space-y-4">
-          <Card className="rounded-2xl p-4">
-            <h2 className={cap}>Set up, once</h2>
+          <SetupCard icon={ListChecks} title="Set up, once" help="About 3 minutes">
             {!key ? (
               <p className="mt-2 text-sm text-muted-foreground" data-testid="email-not-configured">{setup ? "Run the migration first." : "Could not load your key. Reload the page."}</p>
             ) : (
@@ -299,10 +289,9 @@ export function EmailInbox() {
                 ))}
               </ol>
             )}
-          </Card>
+          </SetupCard>
 
-          <Card className="rounded-2xl p-4">
-            <div className="flex items-center justify-between"><h2 className={cap}>Received</h2>{(log ?? []).length > 0 && <button type="button" onClick={clearLog} className="min-h-11 px-1 text-[13px] font-semibold text-primary">Clear</button>}</div>
+          <SetupCard icon={Inbox} title="Received" help="What the script brought in" end={(log ?? []).length > 0 ? <HeaderAction onClick={clearLog}>Clear</HeaderAction> : undefined}>
             {log === null ? <p className="py-3 text-sm text-muted-foreground">&nbsp;</p> : log.length === 0 ? (
               <p className="py-3 text-sm text-muted-foreground" data-testid="email-log-empty">Nothing yet. Bills and orders show here after the script runs.</p>
             ) : (
@@ -323,14 +312,14 @@ export function EmailInbox() {
                       {r.status === "confirmation" && r.code && (
                         <div className="mt-1.5 flex items-center gap-3"><span className="text-2xl font-bold tracking-[0.12em] tabular-nums" data-testid="email-code">{r.code}</span><Button type="button" variant="outline" className="h-10 gap-1.5" onClick={() => copy(r.code!, r.id)}><Copy className="h-4 w-4" aria-hidden="true" />{copied === r.id ? "Copied" : "Copy code"}</Button></div>
                       )}
-                      {canAddAccount && <button type="button" onClick={() => addAccount(owner!, r.account!)} className="mt-1 min-h-11 text-[13px] font-bold text-primary" data-testid="email-add-account">{r.status === "wrong_account" ? "Add this account" : `Only add account ${r.account}`}</button>}
-                      {canAllow && <button type="button" onClick={() => addSender(r.sender!.split("@")[0], r.sender!)} className="mt-1 min-h-11 text-[13px] font-bold text-primary" data-testid="email-allow-sender">Add as a sender</button>}
+                      {canAddAccount && <Button type="button" onClick={() => addAccount(owner!, r.account!)} variant="ghost" className="h-auto min-h-11 whitespace-normal px-1 text-[13px] font-bold text-primary hover:text-primary" data-testid="email-add-account">{r.status === "wrong_account" ? "Add this account" : `Only add account ${r.account}`}</Button>}
+                      {canAllow && <Button type="button" onClick={() => addSender(r.sender!.split("@")[0], r.sender!)} variant="ghost" className="h-auto min-h-11 whitespace-normal px-1 text-[13px] font-bold text-primary hover:text-primary" data-testid="email-allow-sender">Add as a sender</Button>}
                     </li>
                   );
                 })}
               </ul>
             )}
-          </Card>
+          </SetupCard>
         </div>
       </div>
     </div>

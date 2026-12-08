@@ -6,8 +6,9 @@ import { Copy, Share2, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { AccordionSection } from "@/components/ui/accordion";
+import { AccountCard } from "@/components/profile/AccountCard";
 import { inviteMessage, inviteUrl } from "@/lib/invite";
+import { Switch } from "@/components/ui/switch";
 
 type Invite = { code: string; show_name: boolean; friends: number };
 
@@ -62,13 +63,13 @@ export function RecommendCard() {
 
   if (!available) {
     return (
-      <AccordionSection id="recommend" title={`Recommend ${appName}`} icon={<Users />} tone="invite" summary="Not set up yet" description="Share a link with a friend.">
+      <AccountCard id="recommend" title={`Recommend ${appName}`} icon={Users} summary="Not set up yet" description="Share a link with a friend.">
         <Alert variant="info">Recommend is not set up yet. An admin needs to run supabase/migration_invites.sql.</Alert>
-      </AccordionSection>
+      </AccountCard>
     );
   }
   return (
-    <AccordionSection id="recommend" title={`Recommend ${appName}`} icon={<Users />} tone="invite" summary={invite ? (invite.friends ? `${invite.friends} friend${invite.friends === 1 ? "" : "s"} asked` : "Share a link") : ""} description="Send your link. Your friend sees what {appName} does and can ask for an account.">
+    <AccountCard id="recommend" title={`Recommend ${appName}`} icon={Users} summary={invite ? (invite.friends ? `${invite.friends} friend${invite.friends === 1 ? "" : "s"} asked` : "Share a link") : ""} description={`Send your link. Your friend sees what ${appName} does and can ask for an account.`}>
       <div className="space-y-4" data-testid="recommend-card">
         {err && <Alert variant="error">{err}</Alert>}
         {msg && <Alert variant="success">{msg}</Alert>}
@@ -84,11 +85,8 @@ export function RecommendCard() {
           <p className="mt-1.5 rounded-xl bg-slate-100 p-3 text-sm leading-relaxed dark:bg-slate-800">{url ? inviteMessage(url, appName) : "…"}</p>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <div><label htmlFor="invite-show-name" className="text-base font-semibold">Show my first name</label><p className="text-sm text-muted-foreground">The invite page says &quot;{"{first name}"} recommends {appName}&quot;</p></div>
-          <button id="invite-show-name" type="button" role="switch" aria-checked={invite?.show_name === true} disabled={busy || !invite} onClick={toggleName} data-testid="invite-show-name" className={`relative h-8 w-14 shrink-0 rounded-full transition-colors disabled:opacity-60 ${invite?.show_name ? "bg-emerald-600" : "bg-slate-300 dark:bg-slate-600"}`}>
-            <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${invite?.show_name ? "left-7" : "left-1"}`} />
-            <span className="sr-only">{invite?.show_name ? "On" : "Off"}</span>
-          </button>
+          <div><span className="block text-base font-semibold">Show my first name</span><p className="text-sm text-muted-foreground">The invite page says &quot;{"{first name}"} recommends {appName}&quot;</p></div>
+          <Switch checked={invite?.show_name === true} onChange={() => void toggleName()} label="Show my first name" disabled={busy || !invite} testId="invite-show-name" />
         </div>
         <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" data-testid="invite-count"><b>{invite?.friends ?? 0} friend{invite?.friends === 1 ? "" : "s"}</b> asked for an account with your link.</p>
         <p className="text-xs leading-relaxed text-muted-foreground">You only see how many. Their names and contact details go to the administrators only.</p>
@@ -98,9 +96,9 @@ export function RecommendCard() {
             <Button type="button" variant="outline" className="h-11 flex-1" onClick={() => setConfirmNew(false)}>Keep this one</Button>
           </div>
         ) : (
-          <button type="button" onClick={() => setConfirmNew(true)} className="text-xs underline text-muted-foreground" data-testid="invite-new">Make a new link (the old one stops working)</button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmNew(true)} className="h-auto min-h-11 whitespace-normal text-xs font-normal text-muted-foreground underline" data-testid="invite-new">Make a new link (the old one stops working)</Button>
         )}
       </div>
-    </AccordionSection>
+    </AccountCard>
   );
 }

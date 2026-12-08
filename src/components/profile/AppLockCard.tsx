@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Lock } from "lucide-react";
+import { AccountCard } from "@/components/profile/AccountCard";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -67,9 +68,8 @@ export function AppLockCard() {
   };
 
   return (
-    <section className="rounded-2xl border bg-card p-4" data-testid="app-lock-card" aria-label="App lock">
+    <AccountCard id="app-lock" testId="app-lock-card" icon={Lock} title="App lock" summary="Locks this device only" badge={{ text: setting || mode === "setup" ? "On" : "Off", tone: setting ? "good" : "neutral" }}>
       <div className="flex items-center gap-3">
-        <Lock className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <b className="block text-base">App lock</b>
           <span className="block text-[13px] text-muted-foreground">Ask for a PIN when you open {appName} on this device.</span>
@@ -81,7 +81,7 @@ export function AppLockCard() {
         <form onSubmit={saveNew} className="mt-4 space-y-3 border-t pt-4" data-testid="lock-setup">
           <div role="radiogroup" aria-label="PIN length" className="flex gap-2">
             {([4, 6] as const).map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={len === n} onClick={() => { setLen(n); setPin(""); setAgain(""); }} className={`min-h-11 flex-1 rounded-xl border text-sm font-semibold ${len === n ? "border-primary bg-primary/10 text-primary" : "bg-background"}`} data-testid={`lock-len-${n}`}>{n} digits</button>
+              <Button key={n} type="button" variant="outline" role="radio" aria-checked={len === n} onClick={() => { setLen(n); setPin(""); setAgain(""); }} className={`flex-1 rounded-xl font-semibold ${len === n ? "border-primary bg-primary/10 text-primary" : ""}`} data-testid={`lock-len-${n}`}>{n} digits</Button>
             ))}
           </div>
           <div><label htmlFor="lock-pin" className="mb-1 block text-sm font-semibold">Choose a PIN</label><input id="lock-pin" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(digits(e.target.value, len))} className={field} data-testid="lock-pin" /></div>
@@ -100,7 +100,7 @@ export function AppLockCard() {
               {AFTER_CHOICES.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
             </Select>
           </div>
-          <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">PIN ({setting.len} digits)</span><button type="button" onClick={() => { reset(); setMode("change"); }} className="min-h-11 px-1 font-semibold text-primary" data-testid="lock-change">Change PIN</button></div>
+          <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">PIN ({setting.len} digits)</span><Button type="button" variant="ghost" onClick={() => { reset(); setMode("change"); }} className="px-1 font-semibold text-primary" data-testid="lock-change">Change PIN</Button></div>
           <p className="text-[13px] text-muted-foreground">This only locks this device. Set it up on each phone or computer you use.</p>
         </div>
       )}
@@ -122,6 +122,6 @@ export function AppLockCard() {
           <div className="flex gap-2"><Button type="button" variant="outline" className="h-12 flex-1" onClick={reset}>Keep it on</Button><Button type="submit" className="h-12 flex-1" disabled={busy} data-testid="lock-off">Turn off</Button></div>
         </form>
       )}
-    </section>
+    </AccountCard>
   );
 }

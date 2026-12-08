@@ -1,3 +1,6 @@
+import type { LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SetupCard } from "@/components/ui/setup-card";
 import { ROLE_LABEL, type Role } from "@/lib/leave/permissions";
 import { cn } from "@/lib/utils";
 
@@ -8,13 +11,14 @@ export function Msg({ error, note, testId }: { error?: string | null; note?: str
   return null;
 }
 
-export function Panel({ title, children, testId, hint }: { title: string; children: React.ReactNode; testId?: string; hint?: string }) {
-  return (
-    <section className="space-y-3 rounded-2xl border bg-card p-4" data-testid={testId}>
-      <div><b className="block text-[15px]">{title}</b>{hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}</div>
-      {children}
-    </section>
-  );
+/** A form or settings block: the shared blue-header SetupCard (icon, title, one line of help, a chip or action on the right). */
+export function Panel({ title, children, testId, hint, icon, end, bodyClassName }: { title: string; children: React.ReactNode; testId?: string; hint?: string; icon?: LucideIcon; end?: React.ReactNode; bodyClassName?: string }) {
+  return <SetupCard icon={icon} title={title} help={hint} end={end} bodyClassName={bodyClassName} data-testid={testId}>{children}</SetupCard>;
+}
+
+/** A small text action at the end of a list row ("Cancel", "Edit", "Reopen"). */
+export function RowAction({ className, ...props }: Omit<React.ComponentProps<typeof Button>, "variant" | "size">) {
+  return <Button type="button" variant="ghost" className={cn("h-11 px-2 text-sm font-semibold text-primary hover:text-primary md:h-11", className)} {...props} />;
 }
 
 export function Field({ id, label, children, className }: { id: string; label: string; children: React.ReactNode; className?: string }) {
@@ -28,7 +32,7 @@ const ROLE_TONE: Record<Role, string> = {
   employee: "bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-100",
   view: "bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-300",
 };
-export const RoleBadge = ({ role, label }: { role: Role; label?: string }) => <span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-semibold", ROLE_TONE[role])}>{label ?? ROLE_LABEL[role]}</span>;
+export const RoleBadge = ({ role, label }: { role: Role; label?: string }) => <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold", ROLE_TONE[role])}>{label ?? ROLE_LABEL[role]}</span>;
 export const Chip = ({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "good" | "warn" }) => (
-  <span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-medium", tone === "good" ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" : tone === "warn" ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100" : "bg-muted text-foreground")}>{children}</span>
+  <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold", tone === "good" ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" : tone === "warn" ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100" : "border bg-card text-muted-foreground")}>{children}</span>
 );

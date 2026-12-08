@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, UsersRound } from "lucide-react";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,7 +68,8 @@ export function StaffTab({ s }: { s: OrgState }) {
       </div>
       <Msg error={error} note={note} />
       {loading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : people.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nobody to show yet. Add people under People.</p> : (
-        <ul className="space-y-2" data-testid="st-list">
+        <SetupCard icon={UsersRound} title="Staff" help={`Days for ${year}, person by person`} end={<HeaderChip>{people.length}</HeaderChip>} bodyClassName="space-y-0 p-0">
+        <ul className="divide-y" data-testid="st-list">
           {people.map((m) => {
             const mine = lines.filter((l) => l.member_id === m.id);
             const b = balanceOf(mine);
@@ -75,7 +77,7 @@ export function StaffTab({ s }: { s: OrgState }) {
             const sick = sickIn.get(m.id) ?? 0;
             return (
               <li key={m.id}>
-                <button type="button" onClick={() => setOpen(m.id)} className="flex w-full items-center gap-3 rounded-2xl border bg-card p-3 text-left transition-colors hover:border-primary/50" data-testid="st-row">
+                <Button type="button" variant="ghost" onClick={() => setOpen(m.id)} className="h-auto w-full justify-start gap-3 whitespace-normal rounded-none px-4 py-3 text-left font-normal md:h-auto" data-testid="st-row">
                   <span className="min-w-0 flex-1">
                     <b className="block truncate text-sm">{nameOf(m)}</b>
                     {personDetail(m) && <span className="block truncate text-xs text-muted-foreground" data-testid="st-detail">{personDetail(m)}</span>}
@@ -89,11 +91,12 @@ export function StaffTab({ s }: { s: OrgState }) {
                   </span>
                   <span className="text-right"><b className="block text-lg leading-none">{fmtDays(b.left)}</b><span className="text-xs text-muted-foreground">left</span></span>
                   <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </button>
+                </Button>
               </li>
             );
           })}
         </ul>
+        </SetupCard>
       )}
       {editing && (
         <BottomSheet title={nameOf(editing)} onClose={() => setOpen(null)} testId="st-sheet" tall>

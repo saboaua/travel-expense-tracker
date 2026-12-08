@@ -1,12 +1,15 @@
 "use client";
 
 import { TileButton } from "@/components/ui/TileButton";
+import { Button } from "@/components/ui/button";
+import { ToggleChip } from "@/components/ui/chip";
 import { Home } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { setupNeeded } from "@/lib/setup-message";
 import { Money } from "@/components/ui/money";
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Image as ImageIcon } from "lucide-react";
+import { Image as ImageIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { openSigned } from "@/lib/open-signed";
@@ -16,9 +19,6 @@ import { convert, convertedCount, dominantCurrency, round2 } from "@/lib/persona
 import { AREA_PREFIX, filterHouse, houseSpends, type SpendRow } from "@/lib/personal/quick-spend";
 import { formatDate, todayISO } from "@/lib/utils";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
-
-const pill = (on: boolean) =>
-  `inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900" : "bg-card hover:bg-accent"}`;
 
 /** Everything spent on the house this year: quick spends categorised House, or attached to a project. */
 export function HouseRepairs() {
@@ -62,30 +62,29 @@ export function HouseRepairs() {
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 pb-28 md:p-8 lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:gap-x-8`}>
       <div className="lg:col-span-2">
-      <Link href="/personal/spend" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Quick spend</Link>
-      <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight md:text-3xl"><TileButton id="house" icon={Home} tone="house" />House &amp; repairs</h1>
-      <p className="mt-0.5 text-[13px] text-muted-foreground">{year} · {rows ? `${rows.length} item${rows.length === 1 ? "" : "s"}` : " "}</p>
+      <BackLink href="/personal/spend">Quick spend</BackLink>
+      <PageHeader plain icon={<TileButton id="house" icon={Home} tone="house" />} title="House & repairs" actions={<StatusChip soft>{year} · {rows ? `${rows.length} item${rows.length === 1 ? "" : "s"}` : "\u00a0"}</StatusChip>} />
       {error && <Alert className="mt-3">{error}</Alert>}
       </div>
 
       <div className="lg:col-start-1 lg:row-start-2 lg:sticky lg:top-4">
-      <div className="mt-4 rounded-2xl border bg-card p-4">
+      <SetupCard icon={Home} title="Spent on the house" className="mt-4" bodyClassName="p-4">
         <p className="text-[28px] font-bold tabular-nums leading-none text-blue-700 dark:text-blue-300" data-testid="house-total"><Money amount={total} currency={cur} /> <span className="text-sm font-semibold text-foreground">spent in {year}</span></p>
         {converted > 0 && <p className="mt-1 text-xs text-muted-foreground" data-testid="house-converted">{converted === 1 ? "One entry is" : `${converted} entries are`} in {cur === "AWG" ? "USD" : "AWG"} and added at the fixed rate, 1 USD = 1.79 AWG.</p>}
-      </div>
+      </SetupCard>
 
       {(projectsUsed.length > 0 || areasUsed.length > 0 || hasLoose) && (
         <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:items-start lg:overflow-visible lg:px-0" role="group" aria-label="Filter">
-          <button type="button" aria-pressed={by === "all"} onClick={() => setBy("all")} className={pill(by === "all")}>All</button>
-          {projectsUsed.map((id) => <button key={id} type="button" aria-pressed={by === id} onClick={() => setBy(id)} className={pill(by === id)}>{names[id]}</button>)}
-          {areasUsed.map((a) => <button key={a} type="button" aria-pressed={by === `${AREA_PREFIX}${a}`} onClick={() => setBy(`${AREA_PREFIX}${a}`)} className={pill(by === `${AREA_PREFIX}${a}`)}>{a}</button>)}
-          {hasLoose && <button type="button" aria-pressed={by === "none"} onClick={() => setBy("none")} className={pill(by === "none")}>No project</button>}
+          <ToggleChip onClick={() => setBy("all")} on={by === "all"}>All</ToggleChip>
+          {projectsUsed.map((id) => <ToggleChip key={id} onClick={() => setBy(id)} on={by === id}>{names[id]}</ToggleChip>)}
+          {areasUsed.map((a) => <ToggleChip key={a} onClick={() => setBy(`${AREA_PREFIX}${a}`)} on={by === `${AREA_PREFIX}${a}`}>{a}</ToggleChip>)}
+          {hasLoose && <ToggleChip onClick={() => setBy("none")} on={by === "none"}>No project</ToggleChip>}
         </div>
       )}
 
       </div>
 
-      <div className="mt-3 rounded-2xl border bg-card px-4 lg:col-start-2 lg:row-start-2 lg:mt-4" data-testid="house-list">
+      <SetupCard icon={Home} title="Spends" className="mt-3 lg:col-start-2 lg:row-start-2 lg:mt-4" bodyClassName="px-4 py-0" data-testid="house-list">
         {rows === null ? <p className="py-4 text-sm text-muted-foreground">&nbsp;</p> : shown.length === 0 ? (
           <p className="py-4 text-sm text-muted-foreground">Nothing yet. In Quick spend, choose the category House.</p>
         ) : (
@@ -97,7 +96,7 @@ export function HouseRepairs() {
                   <span className="block text-[13px] text-muted-foreground">{formatDate(r.expense_date)} · {r.project_id && names[r.project_id] ? names[r.project_id] : r.house_area ? r.house_area : "No project or area"}</span>
                 </span>
                 {r.receipt_path && (
-                  <button type="button" onClick={() => openInvoice(r.receipt_path!)} className="inline-flex min-h-11 items-center gap-1 rounded-full bg-blue-50 px-2.5 text-[13px] font-semibold text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-blue-950 dark:text-blue-200"><ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />Invoice</button>
+                  <Button variant="ghost" type="button" onClick={() => openInvoice(r.receipt_path!)} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto inline-flex min-h-11 items-center gap-1 rounded-full bg-blue-50 px-2.5 text-[13px] font-semibold text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-blue-950 dark:text-blue-200"><ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />Invoice</Button>
                 )}
                 <span className="text-right">
                   <span className="block text-[15px] font-bold tabular-nums"><Money amount={inCur(r) ?? Number(r.amount)} currency={inCur(r) == null ? r.currency : cur} /></span>
@@ -107,7 +106,7 @@ export function HouseRepairs() {
             ))}
           </ul>
         )}
-      </div>
+      </SetupCard>
     </div>
   );
 }

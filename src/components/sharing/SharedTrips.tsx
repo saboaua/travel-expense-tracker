@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { CalendarPlus, Clock, MapPin, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/icon-tile";
 import type { SharedFlight, SharedTrip } from "@/lib/sharing";
 import { FlightCalendarSheet } from "@/components/flights/FlightCalendarSheet";
 import { DestinationPhoto } from "@/components/DestinationPhoto";
@@ -59,7 +61,7 @@ export function SharedTrips({ kind }: { kind: "trip" | "personal_trip" }) {
   };
   return (
     <section className="space-y-3" aria-label="Shared with you" data-testid="shared-trips">
-      <h2 className="flex items-center gap-2 text-lg font-semibold"><Users className="h-5 w-5" aria-hidden="true" /> Shared with you</h2>
+      <h2 className="flex items-center gap-2 text-lg font-semibold"><IconTile tone="sharing" className="h-8 w-8 !rounded-[10px]"><Users className="h-[17px] w-[17px]" /></IconTile> Shared with you</h2>
       <ul className="grid gap-3 lg:grid-cols-2">
         {trips.map((t) => {
           const badge = tripBadge(t.start_date, t.end_date, today);
@@ -97,9 +99,9 @@ export function SharedTrips({ kind }: { kind: "trip" | "personal_trip" }) {
                           <p className="truncate text-sm font-semibold">{f.dep_iata ?? "?"} to {f.arr_iata ?? "?"} <span className="font-normal text-muted-foreground">&middot; {f.flight_number}</span></p>
                           <StatusChip flight={f} />
                         </div>
-                        <button type="button" data-testid="shared-flight-calendar" onClick={() => setCal(f)} aria-label={`Add ${f.flight_number} to calendar`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                        <Button type="button" variant="ghost" size="icon" data-testid="shared-flight-calendar" onClick={() => setCal(f)} aria-label={`Add ${f.flight_number} to calendar`} className="shrink-0 rounded-full text-primary hover:text-primary">
                           <CalendarPlus className="h-5 w-5" aria-hidden="true" />
-                        </button>
+                        </Button>
                       </li>
                     ))}
                     {more > 0 && <li className="text-xs font-semibold text-primary" data-testid="shared-flights-more">{moreFlightsLabel(more)}</li>}

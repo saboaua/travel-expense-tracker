@@ -1,6 +1,8 @@
 "use client";
 
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
+import { StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
 import { Alert } from "@/components/ui/alert";
 import { useEffect, useState } from "react";
 import { Send, BookOpen } from "lucide-react";
@@ -69,8 +71,8 @@ export default function AdminTelegramPage() {
 
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 md:p-8 space-y-6`}>
-      <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader title="Telegram" description={<>Connect the bot here. Nothing needs to be set in Vercel.</>} />
+      <BackLink href="/admin/settings">Admin</BackLink>
+      <AdminTitle title="Telegram" sub="Connect the bot here. Nothing needs to be set in Vercel." icon={Send} tone="telegram" chips={loading ? undefined : enabled && tokenConfigured ? <StatusChip className="border-green-300 bg-green-50 text-green-800">Connected</StatusChip> : <StatusChip>Not connected</StatusChip>} />
 
       <AccordionGroup className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
       <AccordionSection

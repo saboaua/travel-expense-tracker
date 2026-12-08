@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CircleAlert, Clock, Lock, Check } from "lucide-react";
-import { PageHeader, BackLink } from "@/components/ui/page-header";
+import { Banknote, CalendarClock, CircleAlert, Clock, Crown, Lock, Check, User, Briefcase, type LucideIcon } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
+import { ProTabs } from "./ProRail";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Money } from "@/components/ui/money";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Embedded } from "@/components/admin/pro-embed";
@@ -15,7 +17,6 @@ import { planCards } from "@/lib/plan-cards";
 import { DEFAULT_LIMITS, type Limits } from "@/lib/limits";
 import { monthsFree, type PaymentSettings } from "@/lib/payments";
 import { TIER_LABEL, withOverrides, type Tier } from "@/lib/plan-tiers";
-import { cn } from "@/lib/utils";
 import { LimitsPart } from "@/components/admin/pro-parts/LimitsPart";
 import { BusinessPlansPart } from "@/components/admin/pro-parts/BusinessPlansPart";
 import { PlanFeaturesPart } from "@/components/admin/pro-parts/PlanFeaturesPart";
@@ -25,6 +26,7 @@ type Person = { id: string; name: string; role: string; plan: { period: string; 
 type BizPlan = { id: string; name: string; monthly_price: number; yearly_price: number; active: boolean };
 type Sheet = "free" | "pro" | "business" | "features" | "split" | null;
 
+const TIER_ICON: Record<Tier, LucideIcon> = { free: User, pro: Crown, business: Briefcase };
 const live = (e: string | null | undefined, today: string) => !e || e >= today;
 const addDays = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
@@ -74,8 +76,7 @@ export default function AdminPlansTab() {
   const column = (tier: Tier, edit: Sheet, price: React.ReactNode, sub: React.ReactNode, n: number) => {
     const c = cards.find((x) => x.tier === tier)!;
     return (
-      <Card key={tier} className={cn(tier === "business" && "border-2 border-primary")} data-testid={`plan-col-${tier}`}><CardContent className="flex h-full flex-col gap-2 py-4">
-        <h2 className="text-lg font-extrabold">{TIER_LABEL[tier]}</h2>
+      <SetupCard key={tier} icon={TIER_ICON[tier]} title={TIER_LABEL[tier]} help={`${n} ${n === 1 ? "person" : "people"}`} className="flex flex-col" bodyClassName="flex flex-1 flex-col gap-2 space-y-0" data-testid={`plan-col-${tier}`}>
         <div><div className="text-2xl font-extrabold leading-tight">{price}</div><p className="text-xs text-muted-foreground">{sub}</p></div>
         <ul className="flex-1 space-y-1.5 text-sm">
           {c.intro && <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-green-700" aria-hidden="true" /><span>{c.intro}</span></li>}
@@ -83,14 +84,15 @@ export default function AdminPlansTab() {
           {tier === "free" && <li className="flex gap-2 text-muted-foreground"><Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>Pro and Business features are locked</span></li>}
         </ul>
         <div className="flex items-center justify-between gap-2 border-t pt-3"><span className="text-xs text-muted-foreground" data-testid={`plan-count-${tier}`}>{n} {n === 1 ? "person" : "people"}</span><Button variant="outline" size="sm" onClick={() => setSheet(edit)} data-testid={`plan-edit-${tier}`}>{tier === "free" ? "Edit limits" : "Edit plan"}</Button></div>
-      </CardContent></Card>
+      </SetupCard>
     );
   };
 
   return (
     <div className="space-y-5 p-4 md:p-8">
-      <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader title="Plans" description="What Free, Pro and Business include, what they cost, and who has them" />
+      <BackLink href="/admin/settings">Admin</BackLink>
+      <AdminTitle title="Pro plan" sub="What Free, Pro and Business include, what they cost, and who has them" icon={Crown} tone="badges" chips={loaded ? <StatusChip soft>{counts.free + counts.pro + counts.business} people</StatusChip> : undefined} />
+      <ProTabs />
       {error && <Alert>{error}</Alert>}
       {!loaded && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
       {loaded && (
@@ -114,10 +116,10 @@ export default function AdminPlansTab() {
           </div>
           <div className="flex justify-end"><Button variant="outline" onClick={() => setSheet("features")} data-testid="plan-features-open">Choose which plan has each feature</Button></div>
           <div className="grid gap-3 md:grid-cols-2">
-            <Card><CardContent className="space-y-1 py-4"><div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">Ending soon</h2><span className="text-xs text-muted-foreground">next 14 days</span></div>
+            <SetupCard icon={CalendarClock} title="Ending soon" help="Next 14 days" bodyClassName="space-y-1">
               {counts.soon.length === 0 ? <p className="text-sm text-muted-foreground">Nobody&apos;s plan ends soon.</p> : <ul className="divide-y text-sm">{counts.soon.slice(0, 6).map((x, i) => <li key={i} className="flex justify-between py-1.5"><span className="truncate">{x.name}</span><span className="text-muted-foreground">{x.ends}</span></li>)}</ul>}
-              <Link href="/admin/pro/people" className="inline-block pt-1 text-sm font-bold text-primary">Open People</Link></CardContent></Card>
-            <Card><CardContent className="space-y-1 py-4"><h2 className="text-sm font-extrabold">Payments</h2><p className="text-sm text-muted-foreground">{waiting ? `${waiting} to check.` : "Nothing to check."} Bank accounts and Bitcoin are set on the Payments tab.</p><Link href="/admin/pro/payments" className="inline-block pt-1 text-sm font-bold text-primary">Open Payments</Link></CardContent></Card>
+              <Link href="/admin/pro/people" className="inline-block pt-1 text-sm font-bold text-primary">Open People</Link></SetupCard>
+            <SetupCard icon={Banknote} title="Payments" help={waiting ? `${waiting} to check` : "Nothing to check"} bodyClassName="space-y-1"><p className="text-sm text-muted-foreground">{waiting ? `${waiting} to check.` : "Nothing to check."} Bank accounts and Bitcoin are set on the Payments tab.</p><Link href="/admin/pro/payments" className="inline-block pt-1 text-sm font-bold text-primary">Open Payments</Link></SetupCard>
           </div>
         </>
       )}

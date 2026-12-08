@@ -4,10 +4,12 @@ import Link from "next/link";
 import { Money } from "@/components/ui/money";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
-import { ArrowDown, ArrowUp, ChevronRight, Crown, Hammer, Plane, Plus, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BarChart3, ChevronRight, Crown, Hammer, ListChecks, PieChart, Plane, Plus, SlidersHorizontal, Store, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn, formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { ToggleChip } from "@/components/ui/chip";
+import { SetupCard } from "@/components/ui/setup-card";
 import {
   BASE_CURRENCY,
   DEFAULT_FILTER,
@@ -86,9 +88,7 @@ function initials(name: string) {
   return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || "?").slice(0, 2)).toUpperCase();
 }
 
-const sectionLabel = "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
 const chipBase = "inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full border px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-const chipOn = "border-primary bg-primary font-semibold text-primary-foreground";
 const chipOff = "border-input bg-card hover:bg-accent";
 
 /** The spending numbers. Spent in the last 30 days is free; the date ranges, filters, categories and stores are Pro (`pro`). */
@@ -132,26 +132,26 @@ export default function PersonalDashboard({ rows, projects, today, pro }: { rows
       <div className="flex items-center gap-2">
         <div role="group" aria-label="Date range" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-0.5">
           {RANGES.map((r) => (
-            <button key={r.id} type="button" aria-pressed={filter.range === r.id} onClick={() => set({ range: r.id })} className={cn(chipBase, filter.range === r.id ? chipOn : chipOff)}>
+            <ToggleChip key={r.id} on={filter.range === r.id} onClick={() => set({ range: r.id })}>
               {r.label}
-            </button>
+            </ToggleChip>
           ))}
           {filter.range === "custom" && (
-            <button type="button" aria-pressed="true" onClick={() => setSheet(true)} className={cn(chipBase, chipOn)}>
+            <ToggleChip on onClick={() => setSheet(true)}>
               {range.from > "0001-01-01" ? longDate(range.from, false) : "Start"} – {range.to < "9999-01-01" ? longDate(range.to, false) : "now"}
-            </button>
+            </ToggleChip>
           )}
         </div>
-        <button
+        <Button variant="ghost"
           type="button"
           aria-label={sheetFilters ? `Filters, ${sheetFilters} on` : "Filters"}
           aria-haspopup="dialog"
           onClick={() => setSheet(true)}
-          className={cn("relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", sheetFilters ? "border-primary bg-primary/10 text-primary" : "border-input bg-card")}
+          className={cn("justify-start whitespace-normal font-normal p-0", "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", sheetFilters ? "border-primary bg-primary/10 text-primary" : "border-input bg-card")}
         >
           <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
           {sheetFilters > 0 && <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">{sheetFilters}</span>}
-        </button>
+        </Button>
       </div>
       )}
 
@@ -167,13 +167,13 @@ export default function PersonalDashboard({ rows, projects, today, pro }: { rows
               .map((c) => (
                 <span key={c.key} className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-primary py-0 pl-3.5 pr-1.5 text-sm font-semibold text-primary-foreground">
                   <span className="max-w-[10rem] truncate">{c.label}</span>
-                  <button type="button" aria-label={`Remove ${c.label} filter`} onClick={() => set({ [c.key]: "" })} className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                  <Button variant="ghost" type="button" aria-label={`Remove ${c.label} filter`} onClick={() => set({ [c.key]: "" })} className="justify-start whitespace-normal font-normal p-0 flex h-11 w-11 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                  </Button>
                 </span>
               ))}
           </div>
-          <button type="button" onClick={clearFilters} className="min-h-[44px] shrink-0 px-2 text-sm font-semibold text-primary">Clear filter</button>
+          <Button variant="ghost" type="button" onClick={clearFilters} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto min-h-[44px] shrink-0 px-2 text-sm font-semibold text-primary">Clear filter</Button>
         </div>
       )}
 
@@ -184,7 +184,7 @@ export default function PersonalDashboard({ rows, projects, today, pro }: { rows
       )}
 
       {/* Hero: how much, versus before, how it is moving */}
-      <section aria-label="Spending summary" className="space-y-2.5 rounded-2xl border bg-card p-4 shadow-sm">
+      <SetupCard icon={BarChart3} title="Spending" help={rangeText} bodyClassName="space-y-2.5 p-4" aria-label="Spending summary">
         <p className="text-sm text-muted-foreground">
           {filter.category || "Spent"} · {rangeText}
         </p>
@@ -229,30 +229,28 @@ export default function PersonalDashboard({ rows, projects, today, pro }: { rows
           <div><dd className="truncate text-base font-bold tabular-nums">{money(a.avgPerDay)}</dd><dt className="text-xs text-muted-foreground">per day</dt></div>
           <div><dd className="truncate text-base font-bold">{busiest ? shortDay(busiest.date) : "—"}</dd><dt className="text-xs text-muted-foreground">busiest day</dt></div>
         </dl>
-      </section>
+      </SetupCard>
 
 
       {!pro ? (
-        <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950" data-testid="reports-locked">
-          <p className="flex items-center gap-2 text-base font-bold text-amber-950 dark:text-amber-100"><Crown className="h-5 w-5" aria-hidden="true" />The rest of the numbers are part of Pro</p>
-          <ul className="list-disc space-y-1 pl-5 text-[13.5px] text-amber-950 dark:text-amber-100">
+        <SetupCard icon={Crown} title="The rest of the numbers are part of Pro" help="Ranges, filters and reports" bodyClassName="space-y-3 p-4" data-testid="reports-locked">
+          <ul className="list-disc space-y-1 pl-5 text-[13.5px]">
             <li>Other date ranges and filters by store and project</li>
             <li>Groceries by category and your top stores</li>
             <li>Excel and PDF for any month or project, with your logo</li>
           </ul>
           <Link href="/personal/pro" data-testid="reports-get-pro" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">Get Pro</Link>
-        </div>
+        </SetupCard>
       ) : (
         <>
       {a.count === 0 ? (
-          <div className="rounded-2xl border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+          <SetupCard icon={ListChecks} title="Nothing to show" bodyClassName="px-4 py-10 text-center text-sm text-muted-foreground">
             No personal spending found for these filters. Try a wider date range.
-          </div>
+          </SetupCard>
         ) : (
           <>
             {/* Where it goes: every row filters the page */}
-            <h2 className={cn(sectionLabel, "pt-1")}>Groceries by category</h2>
-            <section aria-label="Where it goes" className="rounded-2xl border bg-card p-2">
+            <SetupCard icon={PieChart} title="Groceries by category" help="Tap one to filter" bodyClassName="p-2" aria-label="Where it goes">
               <div className="flex flex-col items-center gap-2 p-2 md:flex-row md:gap-6">
                 <Donut
                   parts={[...heads.map((c, i) => ({ label: c.label, value: c.value, color: PALETTE[i % PALETTE.length] })), ...(restTotal > 0 ? [{ label: "Everything else", value: restTotal, color: PALETTE[5] }] : [])]}
@@ -265,12 +263,12 @@ export default function PersonalDashboard({ rows, projects, today, pro }: { rows
                   const on = filter.category === c.label;
                   return (
                     <li key={c.label}>
-                      <button type="button" aria-pressed={on} onClick={() => toggleCategory(c.label)} className={cn("flex min-h-[52px] w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", on && "bg-primary/10")}>
+                      <Button variant="ghost" type="button" aria-pressed={on} onClick={() => toggleCategory(c.label)} className={cn("h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto", "flex min-h-[52px] w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", on && "bg-primary/10")}>
                         <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} aria-hidden="true" />
                         <span className={cn("min-w-0 flex-1 truncate text-[15px]", on ? "font-semibold" : "font-medium")}>{c.label}</span>
                         <span className="text-[15px] font-semibold tabular-nums text-muted-foreground">{Math.round((c.value / listTotal) * 100)}%</span>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </li>
                   );
                 })}
@@ -285,17 +283,16 @@ export default function PersonalDashboard({ rows, projects, today, pro }: { rows
               </ul>
                 </div>
               </div>
-            </section>
+            </SetupCard>
   
-            <h2 className={cn(sectionLabel, "pt-1")}>Top stores</h2>
-            <section aria-label="Top stores" className="rounded-2xl border bg-card p-2">
+            <SetupCard icon={Store} title="Top stores" help="Tap one to filter" bodyClassName="p-2" aria-label="Top stores">
               <ul>
                 {a.topMerchants.map((m, i) => {
                   const tone = STORE_TONES[i % STORE_TONES.length];
                   const share = (m.value / (a.total || 1)) * 100;
                   return (
                     <li key={m.label}>
-                      <button type="button" aria-pressed={filter.store === m.label} onClick={() => set({ store: filter.store === m.label ? "" : m.label })} className={cn("w-full rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", filter.store === m.label && "bg-primary/10")}>
+                      <Button variant="ghost" type="button" aria-pressed={filter.store === m.label} onClick={() => set({ store: filter.store === m.label ? "" : m.label })} className={cn("h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto", "w-full rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", filter.store === m.label && "bg-primary/10")}>
                         <span className="flex min-h-[44px] items-center gap-3">
                           <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold", tone.badge)} aria-hidden="true">{initials(m.label)}</span>
                           <span className="min-w-0 flex-1">
@@ -311,12 +308,12 @@ export default function PersonalDashboard({ rows, projects, today, pro }: { rows
                           </span>
                         </span>
                         <span className="mt-2 block h-1.5 rounded-full bg-muted" aria-hidden="true"><span className={cn("block h-1.5 rounded-full", tone.bar)} style={{ width: `${Math.min(100, share)}%` }} /></span>
-                      </button>
+                      </Button>
                     </li>
                   );
                 })}
               </ul>
-            </section>
+            </SetupCard>
   
             <details className="rounded-2xl border bg-card px-4 py-1">
               <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold">More detail</summary>
@@ -399,14 +396,14 @@ function FiltersSheet({ filter, set, stores, projects, count, from, to, onReset,
   const pick = "flex-wrap";
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" data-testid="filters-sheet">
-      <button type="button" aria-label="Close filters" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-slate-900/50" />
+      <Button variant="ghost" type="button" aria-label="Close filters" tabIndex={-1} onClick={onClose} className="absolute inset-0 h-auto min-h-0 w-full rounded-none bg-slate-900/50 p-0 hover:bg-slate-900/50 md:h-auto" />
       <div role="dialog" aria-modal="true" aria-label="Filters" className="relative flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-3xl bg-background p-4 pb-5 shadow-2xl sm:rounded-3xl">
         <span className="mx-auto h-1.5 w-10 rounded-full bg-muted-foreground/30 sm:hidden" aria-hidden="true" />
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold">Filters</h2>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={onReset} className="min-h-[44px] px-2 text-sm font-semibold text-primary">Reset</button>
-            <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><X className="h-5 w-5" aria-hidden="true" /></button>
+            <Button variant="ghost" type="button" onClick={onReset} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto min-h-[44px] px-2 text-sm font-semibold text-primary">Reset</Button>
+            <Button variant="ghost" ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="justify-start whitespace-normal font-normal p-0 flex h-11 w-11 items-center justify-center rounded-full hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><X className="h-5 w-5" aria-hidden="true" /></Button>
           </div>
         </div>
 
@@ -422,12 +419,12 @@ function FiltersSheet({ filter, set, stores, projects, count, from, to, onReset,
         <div className="space-y-2">
           <p className="text-[13px] font-semibold text-muted-foreground">Store</p>
           <div className={cn("flex gap-2", pick)}>
-            <button type="button" aria-pressed={!filter.store} onClick={() => set({ store: "" })} className={cn(chipBase, !filter.store ? chipOn : chipOff)}>All stores</button>
+            <ToggleChip on={!filter.store} onClick={() => set({ store: "" })}>All stores</ToggleChip>
             {shown.map((s) => (
-              <button key={s} type="button" aria-pressed={filter.store === s} onClick={() => set({ store: s })} className={cn(chipBase, filter.store === s ? chipOn : chipOff)}>{s}</button>
+              <ToggleChip key={s} on={filter.store === s} onClick={() => set({ store: s })}>{s}</ToggleChip>
             ))}
             {!allStores && stores.length > 8 && (
-              <button type="button" onClick={() => setAllStores(true)} className={cn(chipBase, chipOff, "font-semibold text-primary")}>+ {stores.length - 8} more</button>
+              <Button variant="ghost" type="button" onClick={() => setAllStores(true)} className={cn("h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0", chipBase, chipOff, "font-semibold text-primary")}>+ {stores.length - 8} more</Button>
             )}
           </div>
         </div>
@@ -435,12 +432,12 @@ function FiltersSheet({ filter, set, stores, projects, count, from, to, onReset,
         <div className="space-y-2">
           <p className="text-[13px] font-semibold text-muted-foreground">Project or trip</p>
           <div className={cn("flex gap-2", pick)}>
-            <button type="button" aria-pressed={!filter.project} onClick={() => set({ project: "" })} className={cn(chipBase, !filter.project ? chipOn : chipOff)}>Everything</button>
+            <ToggleChip on={!filter.project} onClick={() => set({ project: "" })}>Everything</ToggleChip>
             {projects.map((p) => (
-              <button key={p.id} type="button" aria-pressed={filter.project === p.id} onClick={() => set({ project: p.id })} className={cn(chipBase, filter.project === p.id ? chipOn : chipOff)}>
+              <ToggleChip key={p.id} on={filter.project === p.id} onClick={() => set({ project: p.id })}>
                 {p.kind === "home_project" ? <Hammer className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> : <Plane className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />}
                 <span className="max-w-[10rem] truncate">{p.name}</span>
-              </button>
+              </ToggleChip>
             ))}
             {projects.length === 0 && <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Plus className="h-3.5 w-3.5" aria-hidden="true" />No trips or projects yet.</p>}
           </div>

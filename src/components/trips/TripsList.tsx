@@ -5,8 +5,11 @@ import { Money } from "@/components/ui/money";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarCheck, CalendarDays, CalendarPlus, Check, CloudOff, ChevronRight, BedDouble, MapPin, Plane, RefreshCw, Search, X } from "lucide-react";
+import { CalendarCheck, CalendarPlus, Check, CheckSquare, CloudOff, ChevronRight, BedDouble, Layers, Plane, RefreshCw, Search, X, type LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/icon-tile";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { cn, formatCurrency, formatDateRange } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { applyRows, isRowSave, waitingRowIds } from "@/lib/row-outbox";
@@ -20,38 +23,33 @@ import { groupCompletedByYear, matchesQuery, phaseLabel, sortActive, tripPhase, 
 
 type Tab = "active" | "completed" | "all";
 
-const PHASE_STYLE: Record<Phase, { accent: string; chip: string }> = {
-  ongoing: { accent: "bg-blue-500", chip: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300" },
-  upcoming: { accent: "bg-emerald-500", chip: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300" },
-  ended: { accent: "bg-amber-500", chip: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300" },
-  completed: { accent: "bg-slate-300 dark:bg-slate-600", chip: "border-border bg-muted text-muted-foreground" },
+const PHASE_CHIP: Record<Phase, string> = {
+  ongoing: "border-primary/25 bg-primary/10 text-primary",
+  upcoming: "border-primary/25 bg-primary/10 text-primary",
+  ended: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300",
+  completed: "border-border bg-muted text-muted-foreground",
 };
 
 const CAL_STYLE: Record<MarkState, { label: string; className: string; Icon: typeof CalendarPlus }> = {
-  none: { label: "Calendar", className: "border-primary/25 bg-primary/10 text-primary hover:bg-primary/15", Icon: CalendarPlus },
-  added: { label: "Added", className: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300", Icon: CalendarCheck },
-  changed: { label: "Update", className: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300", Icon: RefreshCw },
+  none: { label: "Calendar", className: "", Icon: CalendarPlus },
+  added: { label: "Added", className: "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300", Icon: CalendarCheck },
+  changed: { label: "Update", className: "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300", Icon: RefreshCw },
 };
 
-/** Calendar button on a trip card: Calendar → Added, or Update once the trip's dates or place change. */
+/** Calendar button on a trip row: Calendar → Added, or Update once the trip's dates or place change. */
 function CalendarButton({ trip, mark, onOpen }: { trip: ListTrip; mark: CalendarMark | null; onOpen: () => void }) {
   const state = markState(trip, mark);
   const { label, className, Icon } = CAL_STYLE[state];
   const aria = state === "none" ? `Add ${trip.name} to calendar` : state === "added" ? `${trip.name} is in your calendar` : `${trip.name} changed, update calendar`;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={aria}
-      className={cn("pointer-events-auto relative z-10 inline-flex h-11 items-center gap-1.5 rounded-full border pl-3 pr-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", className)}
-    >
+    <Button type="button" variant="tint" onClick={onOpen} aria-label={aria} className={cn("pointer-events-auto relative z-10 h-11 gap-1.5 rounded-full pl-3 pr-3.5 text-xs font-semibold md:h-11", className)}>
       <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
       {label}
-    </button>
+    </Button>
   );
 }
 
-function TripCard({
+function TripRow({
   trip,
   today,
   waiting = false,
@@ -67,33 +65,18 @@ function TripCard({
   onCalendar?: (trip: ListTrip) => void;
 }) {
   const phase = tripPhase(trip, today);
-  const style = PHASE_STYLE[phase];
   // A trip that has not reached the server has no page of its own yet
   // Upcoming and in-progress trips that are already saved can go to the phone's calendar
   const canCalendar = !unsent && !!onCalendar && (phase === "upcoming" || phase === "ongoing");
-  const card = (
-      <div className="pointer-events-none relative h-full overflow-hidden rounded-xl border bg-card p-5 pl-6 shadow-sm transition-shadow group-hover:shadow-md group-has-[a:focus-visible]:ring-2 group-has-[a:focus-visible]:ring-primary">
-        <span className={cn("absolute inset-y-0 left-0 w-1.5", style.accent)} aria-hidden="true" />
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="font-semibold leading-snug">{trip.name}</h3>
-          <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium", style.chip)}>
-            {phase === "completed" && <Check className="h-3 w-3" aria-hidden="true" />}
-            {phaseLabel(trip, today)}
-          </span>
-        </div>
-
-        {waiting && <p className="mt-2 flex items-center gap-1 text-xs font-medium text-amber-600"><CloudOff className="h-3.5 w-3.5" aria-hidden="true" /> Waiting to sync</p>}
-        <div className="mt-3 space-y-1.5 text-xs text-muted-foreground">
-          {trip.destination && (
-            <p className="flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{trip.destination}</span>
-            </p>
-          )}
-          <p className="flex items-center gap-1.5">
-            <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {formatDateRange(trip.start_date, trip.end_date)}
-          </p>
+  const done = phase === "completed";
+  const row = (
+    <div className="pointer-events-none relative flex items-center gap-3 border-t px-4 py-3 transition-colors group-first:border-0 group-hover:bg-accent/40 group-has-[a:focus-visible]:ring-2 group-has-[a:focus-visible]:ring-inset group-has-[a:focus-visible]:ring-primary">
+      <IconTile tone={done ? "savings" : "travel"} className="h-[34px] w-[34px] !rounded-[10px]">{done ? <Check className="h-[17px] w-[17px]" /> : <Plane className="h-[17px] w-[17px]" />}</IconTile>
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate text-[15px] font-bold leading-snug">{trip.name}</h3>
+        <p className="truncate text-[13px] text-muted-foreground">{[trip.destination, formatDateRange(trip.start_date, trip.end_date)].filter(Boolean).join(" · ")}</p>
+        {waiting && <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-amber-600"><CloudOff className="h-3.5 w-3.5" aria-hidden="true" /> Waiting to sync</p>}
+        <div className="space-y-0.5 text-xs text-muted-foreground empty:hidden">
           {trip.flight && <FlightLine flight={trip.flight} />}
           {trip.hotel && (
             <p className="flex items-center gap-1.5" data-testid="trip-hotel-line">
@@ -102,54 +85,35 @@ function TripCard({
             </p>
           )}
         </div>
-
-        <div className="mt-4 flex items-end justify-between gap-3 border-t pt-4">
-          <div>
-            <p className="text-2xl font-bold tracking-tight"><Money amount={trip.total} currency="USD" /></p>
-            <p className="text-xs text-muted-foreground">
-              {trip.count} expense{trip.count !== 1 ? "s" : ""}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {canCalendar && <CalendarButton trip={trip} mark={mark} onOpen={() => onCalendar?.(trip)} />}
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </span>
-          </div>
-        </div>
       </div>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold", PHASE_CHIP[phase])}>{phaseLabel(trip, today)}</span>
+        <span className="text-[13px] font-bold tabular-nums"><Money amount={trip.total} currency="USD" /></span>
+        <span className="text-xs text-muted-foreground">{trip.count} expense{trip.count !== 1 ? "s" : ""}</span>
+      </div>
+      {canCalendar && <CalendarButton trip={trip} mark={mark} onOpen={() => onCalendar?.(trip)} />}
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+    </div>
   );
-  if (unsent) return <div className="block [&>div]:pointer-events-auto">{card}</div>;
-  // The whole card opens the trip; the calendar button sits above the link so it is its own control (no button inside a link)
+  if (unsent) return <div className="group block [&>div]:pointer-events-auto">{row}</div>;
+  // The whole row opens the trip; the calendar button sits above the link so it is its own control (no button inside a link)
   return (
-    <div className="group relative h-full">
-      <Link href={`/trips/${trip.id}`} aria-label={`Open ${trip.name}`} className="absolute inset-0 z-0 rounded-xl focus-visible:outline-none" />
-      {card}
+    <div className="group relative">
+      <Link href={`/trips/${trip.id}`} aria-label={`Open ${trip.name}`} className="absolute inset-0 z-0 focus-visible:outline-none" />
+      {row}
     </div>
   );
 }
 
 type CalendarProps = { marks: Record<string, CalendarMark | null>; onCalendar: (trip: ListTrip) => void };
 
-function Grid({ trips, today, waiting, unsent, marks, onCalendar }: { trips: ListTrip[]; today: string; waiting: Set<string>; unsent: Set<string> } & CalendarProps) {
+function Group({ title, help, icon, count, right, trips, today, waiting, unsent, marks, onCalendar }: { title: string; help: string; icon: LucideIcon; count: number; right?: string; trips: ListTrip[]; today: string; waiting: Set<string>; unsent: Set<string> } & CalendarProps) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <SetupCard icon={icon} title={title} help={help} end={<HeaderChip>{right ?? `${count} trip${count === 1 ? "" : "s"}`}</HeaderChip>} bodyClassName="space-y-0 p-0">
       {trips.map((t) => (
-        <TripCard key={t.id} trip={t} today={today} waiting={waiting.has(t.id)} unsent={unsent.has(t.id)} mark={marks[t.id] ?? null} onCalendar={onCalendar} />
+        <TripRow key={t.id} trip={t} today={today} waiting={waiting.has(t.id)} unsent={unsent.has(t.id)} mark={marks[t.id] ?? null} onCalendar={onCalendar} />
       ))}
-    </div>
-  );
-}
-
-function Heading({ title, count, right }: { title: string; count: number; right?: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        {title}
-        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-medium text-muted-foreground">{count}</span>
-      </h2>
-      {right && <span className="text-sm text-muted-foreground">{right}</span>}
-    </div>
+    </SetupCard>
   );
 }
 
@@ -210,6 +174,7 @@ export function TripsList({ trips: saved, today }: { trips: ListTrip[]; today: s
     { id: "completed", label: "Completed", count: allCompleted },
     { id: "all", label: "All", count: trips.length },
   ];
+  const tabIcon: Record<Tab, LucideIcon> = { active: Plane, completed: CheckSquare, all: Layers };
 
   const showActive = tab !== "completed";
   const showCompleted = tab !== "active";
@@ -234,7 +199,7 @@ export function TripsList({ trips: saved, today }: { trips: ListTrip[]; today: s
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs label="Trip filter" value={tab} onChange={(id) => setTab(id as typeof tab)} options={tabs.map((t) => ({ id: t.id, label: t.label, count: t.count }))} />
+        <Tabs label="Trip filter" value={tab} onChange={(id) => setTab(id as typeof tab)} options={tabs.map((t) => ({ id: t.id, label: t.label, count: t.count, icon: tabIcon[t.id] }))} />
 
         <div className="relative sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -247,9 +212,9 @@ export function TripsList({ trips: saved, today }: { trips: ListTrip[]; today: s
             className="h-10 w-full rounded-lg border bg-background pl-9 pr-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
-            <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground">
+            <Button type="button" variant="ghost" size="icon" onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-0 top-1/2 h-9 w-9 -translate-y-1/2 text-muted-foreground md:h-9 md:w-9">
               <X className="h-4 w-4" />
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -270,19 +235,13 @@ export function TripsList({ trips: saved, today }: { trips: ListTrip[]; today: s
       )}
 
       {showActive && active.length > 0 && (
-        <section className="space-y-4">
-          {tab === "all" && <Heading title="Active" count={active.length} />}
-          <Grid trips={active} today={today} waiting={waiting} unsent={unsent} marks={marks} onCalendar={setCalendarTrip} />
-        </section>
+        <Group title="Active trips" help="Receipts can still be added" icon={Plane} count={active.length} trips={active} today={today} waiting={waiting} unsent={unsent} marks={marks} onCalendar={setCalendarTrip} />
       )}
 
       {showCompleted && years.length > 0 && (
-        <div className="space-y-8">
+        <div className="space-y-4">
           {years.map((y) => (
-            <section key={y.year} className="space-y-4">
-              <Heading title={tab === "completed" ? y.year : `Completed · ${y.year}`} count={y.trips.length} right={formatCurrency(y.total, "USD")} />
-              <Grid trips={y.trips} today={today} waiting={waiting} unsent={unsent} marks={marks} onCalendar={setCalendarTrip} />
-            </section>
+            <Group key={y.year} title={tab === "completed" ? y.year : `Completed trips · ${y.year}`} help={`${y.trips.length} trip${y.trips.length === 1 ? "" : "s"}, every invoice is in`} icon={CheckSquare} count={y.trips.length} right={formatCurrency(y.total, "USD")} trips={y.trips} today={today} waiting={waiting} unsent={unsent} marks={marks} onCalendar={setCalendarTrip} />
           ))}
         </div>
       )}

@@ -1,4 +1,6 @@
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { FolderKanban } from "lucide-react";
 import { ProjectForm } from "@/components/projects/ProjectForm";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
@@ -8,7 +10,7 @@ export default function NewProjectPage() {
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-5 p-4 pb-28 md:p-8`}>
       <BackLink href="/projects">Projects</BackLink>
-      <PageHeader title="New project" description="A client, a budget if you have one, and the receipts you spend on it" />
+      <PageTitle title="New project" sub="A client, a budget if you have one, and the receipts you spend on it" icon={FolderKanban} tone="projects" />
       <ProjectForm />
     </div>
   );

@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Camera, Check, Paperclip, X } from "lucide-react";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { Camera, Check, Paperclip, Ticket, X } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { SetupCard } from "@/components/ui/setup-card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { compressReceiptImage } from "@/lib/compress-image";
@@ -78,15 +79,15 @@ export default function NewTripPaperPage() {
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-5 p-4 pb-28 md:p-8`}>
       <BackLink href={`/trips/${id}/papers`}>Trip papers</BackLink>
-      <PageHeader title="Add paper" description="A transfer, ticket or booking for this trip" />
+      <PageTitle title="Add paper" sub="A transfer, ticket or booking for this trip" icon={Ticket} tone="documents" />
       {error && <Alert>{error}</Alert>}
-      <Card><CardContent className="space-y-4 py-4">
-        <div className="space-y-1.5"><label htmlFor="paper-title" className="text-sm font-semibold">Title</label><Input id="paper-title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Transfer arrival" data-testid="paper-title" /></div>
-        <div className="space-y-1.5"><label htmlFor="paper-note" className="text-sm font-semibold">Note (optional)</label><textarea id="paper-note" value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="Driver Luis +507 6123 4567" className="w-full rounded-xl border border-input bg-background px-3 py-2 text-[15px]" data-testid="paper-note" /></div>
+      <SetupCard icon={Ticket} title="Paper" help="A title, a note, and a photo or PDF if you have one">
+        <div className="space-y-1.5"><label htmlFor="paper-title" className="text-sm font-bold">Title</label><Input id="paper-title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Transfer arrival" data-testid="paper-title" /></div>
+        <div className="space-y-1.5"><label htmlFor="paper-note" className="text-sm font-bold">Note (optional)</label><textarea id="paper-note" value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="Driver Luis +507 6123 4567" className="w-full rounded-xl border border-input bg-background px-3 py-2 text-[15px]" data-testid="paper-note" /></div>
         <div className="space-y-1.5">
-          <p className="text-sm font-semibold">Photo or PDF (optional)</p>
+          <p className="text-sm font-bold">Photo or PDF (optional)</p>
           {file ? (
-            <div className="flex min-h-12 items-center gap-2 rounded-xl border bg-muted/40 px-3" data-testid="paper-file"><Paperclip className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate text-sm">{file.name} · {formatBytes(file.size)}</span><button type="button" onClick={() => setFile(null)} aria-label="Remove the file" className="inline-flex h-11 w-11 items-center justify-center rounded-xl hover:bg-accent"><X className="h-4 w-4" aria-hidden="true" /></button></div>
+            <div className="flex min-h-12 items-center gap-2 rounded-xl border bg-muted/40 px-3" data-testid="paper-file"><Paperclip className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate text-sm">{file.name} · {formatBytes(file.size)}</span><Button type="button" variant="ghost" size="icon" onClick={() => setFile(null)} aria-label="Remove the file"><X className="h-4 w-4" aria-hidden="true" /></Button></div>
           ) : (
             <div className="flex gap-2">
               <Button type="button" variant="outline" className="min-h-12 flex-1 gap-2" onClick={() => camera.current?.click()}><Camera className="h-4 w-4" aria-hidden="true" />Take photo</Button>
@@ -97,8 +98,10 @@ export default function NewTripPaperPage() {
           <input ref={picker} type="file" accept={DOC_ACCEPT} className="hidden" data-testid="paper-input" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">No expiry date and no type to choose. Removed {removal ? <>on {formatDate(removal)}, </> : ""}7 days after the trip ends.</p>
-      </CardContent></Card>
-      <Button onClick={save} disabled={busy} className="min-h-12 w-full gap-2 text-[15px]" data-testid="paper-save"><Check className="h-5 w-5" aria-hidden="true" />{busy ? "Saving…" : "Save"}</Button>
+      </SetupCard>
+      <div className="flex justify-end border-t pt-4 max-sm:sticky max-sm:bottom-20 max-sm:bg-background max-sm:pb-2">
+        <Button onClick={save} disabled={busy} size="xl" className="w-full gap-2 sm:w-auto sm:px-10" data-testid="paper-save"><Check className="h-5 w-5" aria-hidden="true" />{busy ? "Saving…" : "Save"}</Button>
+      </div>
     </div>
   );
 }

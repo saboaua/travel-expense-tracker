@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronRight, Hammer, Plane, ShoppingCart } from "lucide-react";
+import { ChevronRight, Hammer, Home, Plane, ShoppingCart } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Card } from "@/components/ui/card";
 import { Money } from "@/components/ui/money";
 import { toneStyle, type IconTone } from "@/lib/icon-tones";
@@ -36,7 +37,7 @@ export function PersonalTiles({ summary, currency = "USD" }: { summary: Personal
 
   return (
     <section aria-label="Personal" className="space-y-3">
-      <h2 className="text-lg font-semibold">Personal</h2>
+      <h2 className="flex items-center gap-2 text-lg font-semibold"><IconTile tone="home" className="h-8 w-8 !rounded-[10px]"><Home className="h-[17px] w-[17px]" /></IconTile>Personal</h2>
       <div className="grid grid-cols-3 gap-2 sm:gap-3 md:gap-4">
         {tiles.map((t) => (
           <Link key={t.href} href={t.href} className="group block focus-visible:outline-none">

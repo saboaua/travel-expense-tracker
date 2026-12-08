@@ -8,6 +8,8 @@ import { useDisplayPrefs } from "@/lib/use-display-prefs";
 import { bridgeTip, countdown, longWeekend, themeOf, upcoming, type HolidayEffect, type HolidayIcon } from "@/lib/holidays/card";
 import { dayMonth, daysUntil, inDays, longDate, shortDate } from "@/lib/holidays/format";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { SetupCard } from "@/components/ui/setup-card";
 
 const ICONS: Record<HolidayIcon, LucideIcon> = { tree: TreePine, gift: Gift, party: PartyPopper, mask: Drama, flag: Flag, crown: Crown, hammer: Hammer, cross: Cross, egg: Egg, cloud: Cloud, calendar: CalendarDays };
 const TONE: Record<string, string> = {
@@ -71,12 +73,12 @@ function HolidayCardView() {
   if (h.loading || h.setup) return null;
   if (list.length === 0) {
     return (
-      <section className="rounded-2xl border bg-card p-4 shadow-sm" data-testid="holiday-card-empty">
-        <Link href="/personal/holidays" className="flex items-center justify-between gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-          <span><b className="block text-base">National holidays</b><span className="text-sm text-muted-foreground">Add your country&apos;s holidays to see the next one here.</span></span>
+      <SetupCard icon={CalendarDays} title="National holidays" help="Add your country's holidays to see the next one here." data-testid="holiday-card-empty" bodyClassName="space-y-0 p-0">
+        <Link href="/personal/holidays" className="flex min-h-14 items-center justify-between gap-2 px-4 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span>Add holidays</span>
           <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </Link>
-      </section>
+      </SetupCard>
     );
   }
   const [next, ...rest] = list;
@@ -113,9 +115,9 @@ function HolidayCardView() {
           <span>Take {dayMonth(tip.from)}{tip.from === tip.to ? "" : ` to ${dayMonth(tip.to)}`} off: {tip.vacationDays} vacation {tip.vacationDays === 1 ? "day gives" : "days give"} you {tip.totalDays} days in a row, {dayMonth(tip.start)} to {dayMonth(tip.end)}.</span>
         </p>
       )}
-      <button type="button" className="flex min-h-11 w-full items-center justify-between border-t px-4 text-sm font-medium text-primary" aria-expanded={all} onClick={() => setAll(!all)} data-testid="hol-all-btn">
+      <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-between rounded-none border-t px-4 font-medium text-primary hover:text-primary md:h-auto" aria-expanded={all} onClick={() => setAll(!all)} data-testid="hol-all-btn">
         <span>{all ? "Show less" : `See all (${list.length} holidays)`}</span>{all ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
-      </button>
+      </Button>
       {all && (
         <div className="px-4 pb-2" data-testid="hol-all">
           <ul>

@@ -7,9 +7,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Money } from "@/components/ui/money";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ArrowLeft, ChevronDown, ChevronUp, Crosshair, ExternalLink, Info, MapPin, Minus, Plus, Search, ShoppingBasket, Trash2 } from "lucide-react";
+import { ListChecks, ChevronDown, ChevronUp, Crosshair, ExternalLink, Info, MapPin, Minus, Plus, Search, ShoppingBasket, Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ToggleChip } from "@/components/ui/chip";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { IconTile } from "@/components/ui/icon-tile";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { MapPin as Pin } from "@/components/personal/StoreMap";
@@ -264,9 +268,8 @@ export function BestStore({ embedded = false }: { embedded?: boolean } = {}) {
     <div className={embedded ? "space-y-4" : `${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
       {!embedded && (
         <div>
-          <Link href="/personal/groceries" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
-          <h1 className="mt-1 text-2xl font-bold">Best Prices</h1>
-          <p className="text-sm text-muted-foreground">Your receipts, community prices and online price lists</p>
+          <BackLink href="/personal/groceries">Groceries</BackLink>
+          <PageHeader plain icon={<IconTile tone="groceries" className="h-11 w-11"><ShoppingBasket className="h-[22px] w-[22px]" /></IconTile>} title="Best Prices" description="Your receipts, community prices and online price lists" />
         </div>
       )}
       <CountrySwitch state={cn} stats={cstats} />
@@ -288,9 +291,8 @@ export function BestStore({ embedded = false }: { embedded?: boolean } = {}) {
         )
       ) : (
         <>
-          <Card data-testid="shopping-list"><CardContent className="space-y-3 p-4">
-            <div><h2 className="text-lg font-bold">Best store for your list</h2><p className="text-sm text-muted-foreground">{list.length} item{list.length === 1 ? "" : "s"}{me && ranked.length ? ` · ${ranked.length} store${ranked.length === 1 ? "" : "s"} within ${radius} km` : ""}</p></div>
-            <div className="flex items-center justify-between"><h3 className={heading}>Your list</h3>{list.length > 0 && <button type="button" onClick={clearList} className="inline-flex min-h-6 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"><Trash2 className="h-3 w-3" aria-hidden="true" /> Clear</button>}</div>
+          <SetupCard icon={ListChecks} title="Best store for your list" help={`${list.length} item${list.length === 1 ? "" : "s"}${me && ranked.length ? ` · ${ranked.length} store${ranked.length === 1 ? "" : "s"} within ${radius} km` : ""}`} end={<HeaderChip>{list.length}</HeaderChip>} data-testid="shopping-list">
+            <div className="flex items-center justify-between"><h3 className={heading}>Your list</h3>{list.length > 0 && <Button type="button" variant="ghost" size="sm" onClick={clearList} className="gap-1 text-xs font-medium text-muted-foreground"><Trash2 className="h-3 w-3" aria-hidden="true" /> Clear</Button>}</div>
             {list.length === 0 && <p className="text-sm text-muted-foreground">Add what you usually buy, or search for an item.</p>}
             <ul className="space-y-1.5">
               {list.map((l) => (
@@ -305,9 +307,9 @@ export function BestStore({ embedded = false }: { embedded?: boolean } = {}) {
               ))}
             </ul>
             <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search an item you bought before" className="pl-9" aria-label="Search an item" /></div>
-            {results.map((p) => <button key={p.key} type="button" onClick={() => { addItem(p.key, p.name); setFind(""); }} className="flex min-h-10 w-full items-center justify-between rounded-lg border px-3 text-left text-sm hover:bg-muted" data-testid="search-result"><span className="truncate">{p.name}{p.size ? ` · ${p.size}` : ""}</span><Plus className="h-4 w-4 shrink-0" aria-hidden="true" /></button>)}
-            {usual.length > 0 && <div><p className={`${heading} mb-1.5`}>Your usual items</p><div className="flex flex-wrap gap-1.5">{usual.slice(0, 12).map((u) => <button key={u.key} type="button" onClick={() => addItem(u.key, u.name)} data-testid="usual-item" className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-3 text-sm hover:bg-muted ${u.due ? "border-primary/50 bg-primary/5" : ""}`}><Plus className="h-3 w-3" aria-hidden="true" />{u.name}{u.due && <span className="text-[11px] font-semibold text-primary">due</span>}</button>)}</div></div>}
-          </CardContent></Card>
+            {results.map((p) => <Button key={p.key} type="button" variant="outline" onClick={() => { addItem(p.key, p.name); setFind(""); }} className="w-full justify-between px-3 text-left font-normal" data-testid="search-result"><span className="truncate">{p.name}{p.size ? ` · ${p.size}` : ""}</span><Plus className="h-4 w-4 shrink-0" aria-hidden="true" /></Button>)}
+            {usual.length > 0 && <div><p className={`${heading} mb-1.5`}>Your usual items</p><div className="flex flex-wrap gap-1.5">{usual.slice(0, 12).map((u) => <ToggleChip key={u.key} on={false} onClick={() => addItem(u.key, u.name)} data-testid="usual-item" className={`inline-flex items-center gap-1 ${u.due ? "border-primary/50 bg-primary/5" : ""}`}><Plus className="h-3 w-3" aria-hidden="true" />{u.name}{u.due && <span className="text-[11px] font-semibold text-primary">due</span>}</ToggleChip>)}</div></div>}
+          </SetupCard>
 
           {items.length > 0 && (
             <>
@@ -355,7 +357,7 @@ export function BestStore({ embedded = false }: { embedded?: boolean } = {}) {
                   return (
                     <Card key={b.store} className={best ? "border-2 border-emerald-600 bg-emerald-50/60 dark:bg-emerald-500/10" : ""} data-testid="store-card">
                       <CardContent className="p-0">
-                        <button type="button" onClick={() => setOpen(open === b.store ? null : b.store)} aria-expanded={open === b.store} className="flex min-h-16 w-full items-center gap-3 p-3 text-left">
+                        <Button type="button" variant="ghost" onClick={() => setOpen(open === b.store ? null : b.store)} aria-expanded={open === b.store} className="h-auto min-h-16 w-full justify-start gap-3 whitespace-normal rounded-none p-3 text-left font-normal md:h-auto">
                           <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${best ? "bg-emerald-600" : "bg-primary"}`}>{i + 1}</span>
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-1.5"><b>{b.store}</b>{best && <span className={`${chip} bg-emerald-600 text-white`}>Best price</span>}</span>
@@ -369,7 +371,7 @@ export function BestStore({ embedded = false }: { embedded?: boolean } = {}) {
                           </span>
                           <span className="shrink-0 text-right"><span className="block text-lg font-bold tabular-nums"><Money amount={b.total} currency={currency} /></span><span className="block text-xs text-muted-foreground">{best && worst > b.total ? `Saves ${fmt(worst - b.total)}` : b.extra > 0 ? `+${fmt(b.extra)}` : ""}</span></span>
                           {open === b.store ? <ChevronUp className="h-4 w-4 shrink-0" aria-hidden="true" /> : <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />}
-                        </button>
+                        </Button>
                         {open === b.store && (
                           <div className="space-y-1 border-t px-3 py-2 text-sm" data-testid="store-detail">
                             {b.lines.map((l) => (

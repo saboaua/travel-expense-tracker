@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { CloudOff, Download, RefreshCw, Trash2 } from "lucide-react";
+import { CloudOff, Download, FileText, RefreshCw, Trash2, UploadCloud } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isExpense, type QueuedExpense } from "@/lib/offline-queue";
 import { browserOutbox, type OutboxItem } from "@/lib/outbox";
@@ -11,6 +10,9 @@ import { SYNC_NOW_EVENT } from "@/lib/sync-event";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { BackLink } from "@/components/ui/page-header";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { PageTitle } from "@/components/layout/PageTitle";
 import { useConfirm } from "@/components/ui/confirm";
 import { DuplicateList } from "@/components/DuplicateList";
 import { formatCurrency } from "@/lib/utils";
@@ -89,10 +91,8 @@ export default function PendingPage() {
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
       <div>
-        <h1 className="text-2xl font-bold">Waiting to sync</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Changes saved on this device while offline. They upload automatically when you are connected.
-        </p>
+        <BackLink href="/" className="mb-3">Home</BackLink>
+        <PageTitle title="Waiting to sync" sub="Changes saved on this device while offline. They upload automatically when you are connected." icon={UploadCloud} tone="data" chips={ready && loaded ? <StatusChip soft>{items.length === 0 ? "All saved" : `${items.length} waiting`}</StatusChip> : undefined} />
       </div>
 
       {!online && (
@@ -110,17 +110,8 @@ export default function PendingPage() {
       )}
 
       {items.filter((i) => !isExpense(i)).map((item) => (
-        <Card key={item.id}>
-          <CardContent className="space-y-3 p-4">
-            <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{item.label || "Change"}</p>
-                {item.summary && <p className="truncate text-sm text-muted-foreground">{item.summary}</p>}
-              </div>
-              <span className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium ${item.status === "pending" ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100" : "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100"}`}>
-                {item.status === "pending" ? "Pending" : item.status === "conflict" ? "Needs attention" : "Failed"}
-              </span>
-            </div>
+        <SetupCard key={item.id} icon={RefreshCw} title={item.label || "Change"} help={item.summary || undefined} end={<HeaderChip>{item.status === "pending" ? "Pending" : item.status === "conflict" ? "Needs attention" : "Failed"}</HeaderChip>}>
+          <div className="space-y-3">
             {item.error && <Alert>{item.error}</Alert>}
             <div className="flex flex-wrap gap-2">
               {item.status !== "conflict" && (
@@ -132,29 +123,16 @@ export default function PendingPage() {
                 <Trash2 className="h-4 w-4" /> Discard
               </Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </SetupCard>
       ))}
 
       {items.filter(isExpense).map((item) => (
-        <Card key={item.id}>
-          <CardContent className="space-y-3 p-4">
+        <SetupCard key={item.id} icon={FileText} title={item.merchant || "Receipt"} help={`${formatCurrency(item.amount, item.currency)} · ${item.category} · ${item.expenseDate}`} end={<HeaderChip>{item.status === "pending" ? "Pending" : item.status === "duplicate" ? "Possible duplicate" : item.status === "conflict" ? "Needs attention" : "Failed"}</HeaderChip>}>
+          <div className="space-y-3">
             <div className="flex items-start gap-3">
               {item.image && <Thumb blob={item.image} />}
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{item.merchant || "Receipt"}</p>
-                <p className="text-sm text-muted-foreground">
-                  {formatCurrency(item.amount, item.currency)} · {item.category} · {item.expenseDate}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">Trip: {tripNames[item.tripId] ?? "…"}</p>
-              </div>
-              <span
-                className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium ${
-                  item.status === "pending" ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100" : "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100"
-                }`}
-              >
-                {item.status === "pending" ? "Pending" : item.status === "duplicate" ? "Possible duplicate" : item.status === "conflict" ? "Needs attention" : "Failed"}
-              </span>
+              <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">Trip: {tripNames[item.tripId] ?? "…"}</p>
             </div>
 
             {item.status === "duplicate" && item.duplicates ? (
@@ -186,13 +164,9 @@ export default function PendingPage() {
                 <Trash2 className="h-4 w-4" /> Discard
               </Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </SetupCard>
       ))}
-
-      <Link href="/" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground">
-        Back to dashboard
-      </Link>
     </div>
   );
 }

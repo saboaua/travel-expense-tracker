@@ -1,7 +1,9 @@
 "use client";
 
 import { PageShell } from "@/components/layout/PageShell";
-import { PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { AccountCard } from "@/components/profile/AccountCard";
 import { Alert } from "@/components/ui/alert";
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -11,7 +13,6 @@ import { BusinessLogoField } from "@/components/BusinessLogoField";
 import { PlanCard } from "@/components/PlanCard";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { AccordionGroup, AccordionSection } from "@/components/ui/accordion";
 import { Camera, User } from "lucide-react";
 import { PasswordCard } from "@/components/profile/PasswordCard";
 import { TelegramCard } from "@/components/profile/TelegramCard";
@@ -199,12 +200,13 @@ export default function ProfilePage() {
 
   return (
     <PageShell size="form">
-      <PageHeader title="Profile" description={<>Manage your personal information, password, and integrations</>} />
+      <BackLink href="/" className="-mb-3">Home</BackLink>
+      <PageTitle title="Profile" sub="Your details, password and what the app tells you" icon={User} tone="profile" />
 
 
       {/* Edit form */}
       {/* Two columns from 1024px, the same order down a phone. The column break sits after the fifth item. Sections are in A to Z order so people can find them: Community prices, Details for entry cards, Home place, Notifications, Password, Personal information, Recommend, Sharing, Sign-in email, Telegram, Your data. */}
-      <AccordionGroup className="lg:columns-2 lg:gap-4 lg:space-y-0 lg:[&>*]:mb-3 lg:[&>*]:break-inside-avoid">
+      <div className="space-y-3 lg:columns-2 lg:gap-4 lg:space-y-0 lg:[&>*]:mb-3 lg:[&>*]:break-inside-avoid">
       {/* Avatar + basic info card */}
       <div className="pb-3 lg:pb-0">
       <Card>
@@ -223,15 +225,16 @@ export default function ProfilePage() {
                   <User className="h-10 w-10 text-muted-foreground" />
                 )}
               </div>
-              <button
+              <Button
                 type="button"
+                size="icon"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
-                className="absolute bottom-0 right-0 h-11 w-11 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md hover:bg-primary/90 transition-colors disabled:opacity-50"
+                className="absolute bottom-0 right-0 h-11 w-11 rounded-full shadow-md"
                 title="Change photo"
               >
                 <Camera className="h-4 w-4" />
-              </button>
+              </Button>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -277,10 +280,10 @@ export default function ProfilePage() {
 
       <div className="lg:break-after-column"><PasswordCard /></div>
 
-      <AccordionSection
+      <AccountCard
         id="personal"
         title="Personal information"
-        icon={<User />} tone="profile"
+        icon={User}
         summary={[displayName, title].filter(Boolean).join(" · ") || "Your name, title and company"}
         description="Update your profile details"
       >
@@ -357,7 +360,7 @@ export default function ProfilePage() {
               {loading ? "Saving..." : "Save Changes"}
             </Button>
           </form>
-      </AccordionSection>
+      </AccountCard>
 
       <RecommendCard />
 
@@ -369,7 +372,7 @@ export default function ProfilePage() {
 
       <YourDataCard />
 
-      </AccordionGroup>
+      </div>
     </PageShell>
   );
 }

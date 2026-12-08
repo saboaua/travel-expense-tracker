@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { LayoutDashboard } from "lucide-react";
-import { AccordionSection } from "@/components/ui/accordion";
+import { AccountCard } from "@/components/profile/AccountCard";
 import { Alert } from "@/components/ui/alert";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { saveDisplayPrefs, useDisplayPrefs } from "@/lib/use-display-prefs";
 import type { WelcomeStyle } from "@/lib/display-prefs";
+import { Button } from "@/components/ui/button";
 
 const STYLES: { id: WelcomeStyle; label: string; hint: string }[] = [
   { id: "full", label: "Full", hint: "Greeting with your name, the date and the weather" },
@@ -25,18 +26,18 @@ export function DisplayCard() {
     if (e) setError(e); else setSaved(true);
   };
   return (
-    <AccordionSection id="display" title="Dashboard" icon={<LayoutDashboard />} tone="profile"
+    <AccountCard id="display" title="Dashboard" icon={LayoutDashboard}
       summary={`${prefs.welcome === "simple" ? "Simple" : "Full"} welcome · holiday card ${prefs.holidayCard ? "on" : "off"}`} description="Choose what the top of your dashboard shows">
       <div className="space-y-5" data-testid="display-card">
         {error && <Alert>{error}</Alert>}
         <div role="radiogroup" aria-label="Welcome card" className="space-y-2">
           <p className="text-sm font-semibold">Welcome card</p>
           {STYLES.map((s) => (
-            <button key={s.id} type="button" role="radio" aria-checked={prefs.welcome === s.id} onClick={() => void change({ welcome: s.id })} data-testid={`display-${s.id}`}
-              className={cn("flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 text-left", prefs.welcome === s.id ? "border-primary bg-primary/5" : "bg-card")}>
+            <Button key={s.id} type="button" variant="ghost" role="radio" aria-checked={prefs.welcome === s.id} onClick={() => void change({ welcome: s.id })} data-testid={`display-${s.id}`}
+              className={cn("h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-xl border px-3 text-left font-normal", prefs.welcome === s.id ? "border-primary bg-primary/5" : "bg-card")}>
               <span className={cn("h-5 w-5 shrink-0 rounded-full border-2", prefs.welcome === s.id ? "border-primary bg-primary shadow-[inset_0_0_0_3px_hsl(var(--card))]" : "border-muted-foreground/40")} aria-hidden="true" />
               <span><b className="block text-sm">{s.label}</b><span className="block text-xs text-muted-foreground">{s.hint}</span></span>
-            </button>
+            </Button>
           ))}
         </div>
         <div className="flex items-center gap-3">
@@ -45,6 +46,6 @@ export function DisplayCard() {
         </div>
         {saved && <p role="status" className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Saved.</p>}
       </div>
-    </AccordionSection>
+    </AccountCard>
   );
 }

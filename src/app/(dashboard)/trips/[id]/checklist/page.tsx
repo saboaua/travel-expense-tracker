@@ -3,12 +3,14 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { BellRing, Check, ChevronRight, Copy, ListChecks, Lock, MoreVertical, Plus, Trash2 } from "lucide-react";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { ArrowLeft, BellRing, Check, ChevronRight, Copy, FileText, HeartPulse, ListChecks, Lock, MoreVertical, Package, Plus, Shirt, Smartphone, Trash2, type LucideIcon } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { ToggleChip } from "@/components/ui/chip";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
 import { OfflineNotice } from "@/components/OfflineNotice";
 import { browserKv, loadWithCache } from "@/lib/offline-store";
 import { checklistKey, checklistTripKey, fetchChecklist, type ChecklistTrip } from "@/lib/offline-data";
@@ -20,7 +22,7 @@ import { CATEGORIES, CHECKLIST_TABLE, MAX_ITEMS, cleanCategory, copyItems, group
 import { cn } from "@/lib/utils";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
-const TONE: Record<ChecklistCategory, string> = { documents: "#4f46e5", clothes: "#c026d3", tech: "#0284c7", health: "#dc2626", other: "#475569" };
+const GROUP_ICON: Record<ChecklistCategory, LucideIcon> = { documents: FileText, clothes: Shirt, tech: Smartphone, health: HeartPulse, other: Package };
 
 function Checklist() {
   const { id } = useParams<{ id: string }>();
@@ -164,31 +166,31 @@ function Checklist() {
 
   if (sheet) {
     const row = (l: PastList) => (
-      <button key={l.tripId} type="button" onClick={() => togglePick(l.tripId)} aria-pressed={picked.includes(l.tripId)} data-testid="copy-option" className="flex min-h-16 w-full items-center gap-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Button key={l.tripId} type="button" variant="ghost" onClick={() => togglePick(l.tripId)} aria-pressed={picked.includes(l.tripId)} data-testid="copy-option" className="h-auto min-h-16 w-full justify-start gap-3 whitespace-normal rounded-none px-0 py-1.5 text-left md:h-auto">
         <span className={cn("flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg", picked.includes(l.tripId) ? "bg-primary text-primary-foreground" : "border-2 border-slate-400")} aria-hidden="true">{picked.includes(l.tripId) && <Check className="h-4 w-4" />}</span>
         <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-extrabold">{l.name}</span><span className="block truncate text-[12.5px] text-muted-foreground">{[l.destination, l.startDate ? new Date(`${l.startDate}T00:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : ""].filter(Boolean).join(" · ")}</span></span>
         <span className="text-[13px] font-bold text-muted-foreground">{l.count} thing{l.count === 1 ? "" : "s"}</span>
-      </button>
+      </Button>
     );
     return (
       <div className={`${PAGE_WIDTH.formColumn} space-y-5 p-4 pb-28 md:p-8`}>
-        <button type="button" onClick={() => setSheet(false)} className="inline-flex min-h-9 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">‹ Checklist</button>
-        <PageHeader title="Copy from an earlier trip" description="Same place, so you do not start from zero" />
+        <Button type="button" variant="ghost" onClick={() => setSheet(false)} className="-ml-3 min-h-11 gap-2 text-sm font-normal text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Checklist</Button>
+        <PageTitle title="Copy from an earlier trip" sub="Same place, so you do not start from zero" icon={Copy} tone="travel" />
         {error && <Alert>{error}</Alert>}
-        {lists?.same.length ? <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-50">You went to <b>{place}</b> {lists.same.length === 1 ? "once" : `${lists.same.length} times`} before. Tick the lists to bring in.</div> : null}
-        {lists?.same.length ? <Card><CardContent className="divide-y px-4 py-1">{lists.same.map(row)}</CardContent></Card> : null}
+        {lists?.same.length ? <div className="flex items-start gap-2.5 rounded-xl bg-muted p-3 text-sm">You went to <b>{place}</b> {lists.same.length === 1 ? "once" : `${lists.same.length} times`} before. Tick the lists to bring in.</div> : null}
+        {lists?.same.length ? <SetupCard icon={Copy} title={place ? `Your ${place} trips` : "Same place"} help="Tick the lists to bring in" bodyClassName="divide-y space-y-0 px-4 py-1">{lists.same.map(row)}</SetupCard> : null}
         {lists?.others.length ? (
           <>
-            <button type="button" onClick={() => setShowOthers((v) => !v)} className="flex min-h-14 w-full items-center gap-3 rounded-xl border bg-card px-4 text-left shadow-sm" data-testid="copy-other">
+            <Button type="button" variant="outline" onClick={() => setShowOthers((v) => !v)} className="h-auto min-h-14 w-full justify-start gap-3 rounded-xl px-4 text-left md:h-auto" data-testid="copy-other">
               <span className="min-w-0 flex-1"><span className="block text-[15px] font-extrabold">Pick a different trip</span><span className="block text-[12.5px] text-muted-foreground">Any trip with a list</span></span>
               <ChevronRight className={cn("h-5 w-5 text-muted-foreground transition-transform", showOthers && "rotate-90")} aria-hidden="true" />
-            </button>
-            {showOthers && <Card><CardContent className="divide-y px-4 py-1">{lists.others.map(row)}</CardContent></Card>}
+            </Button>
+            {showOthers && <SetupCard icon={ListChecks} title="Other trips" help="Any trip with a list" bodyClassName="divide-y space-y-0 px-4 py-1">{lists.others.map(row)}</SetupCard>}
           </>
         ) : null}
-        {!lists?.same.length && !lists?.others.length && <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">You have no earlier lists to copy yet.</CardContent></Card>}
+        {!lists?.same.length && !lists?.others.length && <SetupCard icon={Copy} title="No earlier lists" help="You have no earlier lists to copy yet." bodyClassName="hidden" />}
         <p className="text-sm text-muted-foreground">Everything comes in <b>unticked</b>, and the same thing from two trips is added once. You can edit or remove items before you go.</p>
-        <Button className="min-h-[52px] w-full text-base font-bold" disabled={busy || !picked.length} onClick={() => copyFrom(picked)} data-testid="copy-confirm"><Check className="mr-2 h-5 w-5" aria-hidden="true" />{picked.length ? `Add ${pickedCount} thing${pickedCount === 1 ? "" : "s"}` : "Pick a list"}</Button>
+        <Button size="xl" className="w-full font-bold" disabled={busy || !picked.length} onClick={() => copyFrom(picked)} data-testid="copy-confirm"><Check className="mr-2 h-5 w-5" aria-hidden="true" />{picked.length ? `Add ${pickedCount} thing${pickedCount === 1 ? "" : "s"}` : "Pick a list"}</Button>
       </div>
     );
   }
@@ -197,13 +199,13 @@ function Checklist() {
     <div className={`${PAGE_WIDTH.formColumn} space-y-5 p-4 pb-28 md:p-8`}>
       <BackLink href={`/trips/${id}`}>{trip?.name ?? "Trip"}</BackLink>
       <div className="relative">
-        <PageHeader title="Checklist" description={trip ? [trip.name, place].filter(Boolean).join(" · ") : undefined} actions={state === "ready" ? (
-          <button type="button" onClick={() => setMenu((v) => !v)} aria-label="More" aria-expanded={menu} className="inline-flex h-11 w-11 items-center justify-center rounded-full border bg-card hover:bg-accent max-sm:!w-11" data-testid="checklist-menu"><MoreVertical className="h-5 w-5" aria-hidden="true" /></button>
+        <PageTitle title="Checklist" sub={trip ? [trip.name, place].filter(Boolean).join(" · ") : undefined} icon={ListChecks} tone="travel" chips={state === "ready" && total > 0 ? <StatusChip soft>{done} of {total} ticked</StatusChip> : undefined} actions={state === "ready" ? (
+          <Button type="button" variant="outline" size="icon" onClick={() => setMenu((v) => !v)} aria-label="More" aria-expanded={menu} className="rounded-full max-sm:!w-11" data-testid="checklist-menu"><MoreVertical className="h-5 w-5" aria-hidden="true" /></Button>
         ) : null} />
         {menu && (
           <div className="absolute right-0 top-16 z-10 w-64 overflow-hidden rounded-xl border bg-card shadow-lg" role="menu">
-            <button type="button" role="menuitem" onClick={() => void openSheet()} className="flex min-h-12 w-full items-center gap-2.5 px-4 text-left text-sm font-semibold hover:bg-accent" data-testid="checklist-copy-menu"><Copy className="h-4 w-4" aria-hidden="true" />Copy from an earlier trip</button>
-            <button type="button" role="menuitem" onClick={() => void untickAll()} disabled={done === 0} className="flex min-h-12 w-full items-center gap-2.5 border-t px-4 text-left text-sm font-semibold hover:bg-accent disabled:opacity-50"><ListChecks className="h-4 w-4" aria-hidden="true" />Untick everything</button>
+            <Button type="button" variant="ghost" role="menuitem" onClick={() => void openSheet()} className="min-h-12 w-full justify-start gap-2.5 rounded-none px-4 text-sm font-semibold" data-testid="checklist-copy-menu"><Copy className="h-4 w-4" aria-hidden="true" />Copy from an earlier trip</Button>
+            <Button type="button" variant="ghost" role="menuitem" onClick={() => void untickAll()} disabled={done === 0} className="min-h-12 w-full justify-start gap-2.5 rounded-none border-t px-4 text-sm font-semibold"><ListChecks className="h-4 w-4" aria-hidden="true" />Untick everything</Button>
           </div>
         )}
       </div>
@@ -223,8 +225,8 @@ function Checklist() {
           </div>
 
           {suggestion && (
-            <div className="space-y-2.5 rounded-xl border border-green-200 bg-green-50 p-3 dark:border-green-900 dark:bg-green-950" data-testid="checklist-suggest">
-              <p className="flex items-center gap-2.5 text-sm leading-snug text-green-950 dark:text-green-100"><Copy className="h-5 w-5 shrink-0 text-green-700" aria-hidden="true" /><span><b>You have a {suggestion.destination.split(/[,;(]/)[0].trim() || "same-place"} list.</b> Copy its {suggestion.count} thing{suggestion.count === 1 ? "" : "s"}?</span></p>
+            <div className="space-y-2.5 rounded-2xl border border-primary/25 bg-primary/5 p-3" data-testid="checklist-suggest">
+              <p className="flex items-center gap-2.5 text-sm leading-snug "><Copy className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /><span><b>You have a {suggestion.destination.split(/[,;(]/)[0].trim() || "same-place"} list.</b> Copy its {suggestion.count} thing{suggestion.count === 1 ? "" : "s"}?</span></p>
               <Button className="min-h-12 w-full font-bold" disabled={busy} onClick={() => (lists!.same.length > 1 ? void openSheet() : void copyFrom([suggestion.tripId]))} data-testid="checklist-suggest-copy"><Copy className="mr-2 h-4 w-4" aria-hidden="true" />{lists!.same.length > 1 ? "Choose lists to copy" : "Copy it"}</Button>
             </div>
           )}
@@ -232,37 +234,32 @@ function Checklist() {
           {groups.map((g) => {
             const gp = progress(g.items);
             return (
-              <section key={g.id} className="space-y-2" data-testid={`checklist-group-${g.id}`}>
-                <div className="flex items-center gap-2.5 px-0.5">
-                  <span className="h-7 w-1.5 rounded-full" style={{ background: TONE[g.id] }} aria-hidden="true" />
-                  <h3 className="flex-1 text-[15px] font-extrabold">{g.label}</h3>
-                  <span className="text-[13px] font-bold text-muted-foreground">{gp.done} of {gp.total}</span>
-                </div>
-                <Card><CardContent className="divide-y px-4 py-0.5">
+              <SetupCard key={g.id} icon={GROUP_ICON[g.id]} title={g.label} end={<HeaderChip>{gp.done} of {gp.total}</HeaderChip>} data-testid={`checklist-group-${g.id}`} bodyClassName="space-y-0 divide-y px-4 py-0.5">
                   {g.items.map((i) => (
                     <div key={i.id} className="flex items-center gap-3 py-1" data-testid="checklist-row">
-                      <button type="button" role="checkbox" aria-checked={i.done} onClick={() => void toggle(i)} className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="checklist-tick">
+                      <Button type="button" variant="ghost" role="checkbox" aria-checked={i.done} onClick={() => void toggle(i)} className="h-auto min-h-[52px] min-w-0 flex-1 justify-start gap-3 whitespace-normal px-0 text-left hover:bg-transparent md:h-auto" data-testid="checklist-tick">
                         <span className={cn("flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg", i.done ? "bg-primary text-primary-foreground" : "border-2 border-slate-400")} aria-hidden="true">{i.done && <Check className="h-4 w-4" />}</span>
                         <span className={cn("min-w-0 flex-1 break-words text-[15.5px] font-semibold", i.done && "text-muted-foreground line-through")}>{i.title}</span>
-                      </button>
-                      <button type="button" onClick={() => void remove(i)} aria-label={`Remove ${i.title}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent" data-testid="checklist-remove"><Trash2 className="h-5 w-5" aria-hidden="true" /></button>
+                      </Button>
+                      <Button type="button" variant="ghost" size="icon" onClick={() => void remove(i)} aria-label={`Remove ${i.title}`} className="shrink-0 text-muted-foreground" data-testid="checklist-remove"><Trash2 className="h-5 w-5" aria-hidden="true" /></Button>
                     </div>
                   ))}
-                </CardContent></Card>
-              </section>
+              </SetupCard>
             );
           })}
 
-          {total === 0 && !suggestion && <Card><CardContent className="py-8 text-center text-sm text-muted-foreground" data-testid="checklist-empty">Nothing here yet. Add what to pack and do before you go.</CardContent></Card>}
+          {total === 0 && !suggestion && <SetupCard icon={ListChecks} title="Nothing here yet" help="Add what to pack and do before you go." data-testid="checklist-empty" bodyClassName="hidden" />}
 
-          <form onSubmit={add} className="space-y-2.5" data-testid="checklist-add">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Group">
-              {CATEGORIES.map((c) => <button key={c.id} type="button" onClick={() => setCategory(c.id)} aria-pressed={category === c.id} className={cn("min-h-10 rounded-full border px-3.5 text-sm font-semibold", category === c.id ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground")}>{c.label}</button>)}
-            </div>
-            <div className="flex gap-2.5">
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a thing" maxLength={120} className="h-[52px] flex-1 text-base" aria-label="Add a thing" data-testid="checklist-input" />
-              <Button type="submit" className="h-[52px] px-5 font-bold" data-testid="checklist-add-button"><Plus className="mr-1.5 h-5 w-5" aria-hidden="true" />Add</Button>
-            </div>
+          <form onSubmit={add} data-testid="checklist-add">
+            <SetupCard icon={Plus} title="Add a thing" help="Pick a group, then type what to pack or do">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Group">
+                {CATEGORIES.map((c) => <ToggleChip key={c.id} on={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</ToggleChip>)}
+              </div>
+              <div className="flex gap-2.5">
+                <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a thing" maxLength={120} className="h-[52px] flex-1 text-base" aria-label="Add a thing" data-testid="checklist-input" />
+                <Button type="submit" className="h-[52px] px-5 font-bold" data-testid="checklist-add-button"><Plus className="mr-1.5 h-5 w-5" aria-hidden="true" />Add</Button>
+              </div>
+            </SetupCard>
           </form>
         </>
       )}

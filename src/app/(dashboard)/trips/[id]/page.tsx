@@ -12,7 +12,9 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/session";
-import { Camera, CalendarDays, ChevronRight, Clock, ListChecks, MapPin, Pencil, Plus, Tag, Ticket } from "lucide-react";
+import { BarChart3, Camera, ChevronRight, FileText, ListChecks, Pencil, Plane, Plus, Receipt, Ticket } from "lucide-react";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { daysBetween, formatCurrency, formatDate, formatDateRange, todayISO } from "@/lib/utils";
 import { getDestinationInfo } from "@/lib/destination";
 import { DestinationPhoto } from "@/components/DestinationPhoto";
@@ -32,9 +34,9 @@ import { DETAILS_COLS, cleanDetails, entryStatus, homeFlight, isConfirmationPape
 
 function Tile({ label, value, sub, wide }: { label: string; value: React.ReactNode; sub?: string; wide?: boolean }) {
   return (
-    <div className={`rounded-xl border bg-card p-4 shadow-sm sm:p-5 ${wide ? "col-span-2 lg:col-span-1" : ""}`}>
+    <div className={`rounded-2xl border bg-card p-4 shadow-sm sm:p-5 ${wide ? "col-span-2 lg:col-span-1" : ""}`}>
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1.5 truncate text-2xl font-bold tracking-tight sm:text-3xl">{value}</p>
+      <p className="mt-1.5 truncate font-mono text-2xl font-bold tracking-tight sm:text-3xl">{value}</p>
       <p className="mt-1 min-h-[1rem] truncate text-xs text-muted-foreground">{sub}</p>
     </div>
   );
@@ -125,70 +127,53 @@ export default async function TripDetailPage({ params, searchParams }: { params:
 
   const info = await getDestinationInfo(trip.destination);
 
-  // Badge on the photo
+  // Status chip next to the title: blue for what is going on, amber when the dates passed but the trip is still open
   let badge: { label: string; cls: string };
-  if (completed) badge = { label: "Completed", cls: "bg-slate-600 text-white" };
+  if (completed) badge = { label: "Completed", cls: "bg-muted text-muted-foreground" };
   else if (upcoming) {
     const d = daysBetween(today, trip.start_date);
-    badge = { label: `Upcoming \u00b7 ${d} day${d !== 1 ? "s" : ""} left`, cls: "bg-emerald-500 text-white" };
+    badge = { label: `Upcoming \u00b7 ${d} day${d !== 1 ? "s" : ""} left`, cls: "border-primary/25 bg-primary/10 text-primary" };
   } else if (!passed) {
     const total = daysBetween(trip.start_date, endDate) + 1;
-    badge = { label: `In progress \u00b7 Day ${elapsedDays} of ${total}`, cls: "bg-blue-500 text-white" };
-  } else badge = { label: "Passed \u00b7 still active", cls: "bg-amber-500 text-white" };
+    badge = { label: `In progress \u00b7 Day ${elapsedDays} of ${total}`, cls: "border-primary/25 bg-primary/10 text-primary" };
+  } else badge = { label: "Passed \u00b7 still active", cls: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300" };
 
   return (
     <PageShell size="wide" className="pb-28 md:pb-8">
       <BackLink href="/trips">Trips</BackLink>
 
-      <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="relative h-44 bg-gradient-to-br from-slate-800 to-slate-600 md:h-56">
-          {info?.imageUrl && <DestinationPhoto src={info.imageUrl} />}
-          <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/75" />
-          <span className={`absolute right-3 top-3 inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold shadow ${badge.cls}`}>
-            <Clock className="h-3 w-3" />
-            {badge.label}
-          </span>
-          <div className="absolute inset-x-0 bottom-0 p-4 text-white md:p-5">
-            {trip.destination && (
-              <p className="flex items-center gap-1 text-sm opacity-90">
-                <MapPin className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{trip.destination}</span>
-              </p>
-            )}
-            <h1 className="mt-0.5 text-2xl font-bold leading-tight md:text-3xl">{trip.name}</h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm opacity-90">
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarDays className="h-3.5 w-3.5" />
-                {formatDateRange(trip.start_date, trip.end_date)}
-              </span>
-              {trip.category && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Tag className="h-3.5 w-3.5" />
-                  {trip.category}
-                </span>
-              )}
-            </p>
-          </div>
-        </div>
+      <PageTitle
+        title={trip.name}
+        sub={[trip.destination, formatDateRange(trip.start_date, trip.end_date), trip.category].filter(Boolean).join(" \u00b7 ")}
+        icon={Plane}
+        tone="travel"
+        chips={<StatusChip className={badge.cls}>{badge.label}</StatusChip>}
+        actions={
+          <Link href={`/trips/${id}/add-expense`} className={cn(buttonVariants(), "gap-2 px-4")}>
+            <Camera className="h-4 w-4" /> Add expense
+          </Link>
+        }
+      />
 
-        <div className="space-y-3 p-3 md:p-4">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1.4fr_1fr_1fr]">
-            <Link href={`/trips/${id}/add-expense`} className={cn(buttonVariants(), "col-span-2 px-3 sm:col-span-1")}>
-              <Camera className="h-4 w-4" /> Add expense
-            </Link>
-            <Link href={`/trips/${id}/edit`} className={actionBtn}>
-              <Pencil className="h-4 w-4" /> Edit
-            </Link>
-            <ExportMenu tripId={id} className={`${actionBtn} w-full`} />
+      <div className="-mt-2 space-y-3">
+        {info?.imageUrl && (
+          <div className="relative h-32 overflow-hidden rounded-2xl border bg-gradient-to-br from-slate-800 to-slate-600 md:h-40">
+            <DestinationPhoto src={info.imageUrl} />
           </div>
-          <AccountingExport target={{ scope: "trip", id }} className={`${actionBtn} w-full`} />
-          {trip.notes && <p className="whitespace-pre-wrap rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">{trip.notes}</p>}
-          {info?.summary && (
-            <p className="line-clamp-2 px-1 text-xs text-muted-foreground">
-              {info.summary} <span className="opacity-70">(Wikipedia)</span>
-            </p>
-          )}
+        )}
+        <div className="grid grid-cols-2 gap-2 sm:max-w-md">
+          <Link href={`/trips/${id}/edit`} className={actionBtn}>
+            <Pencil className="h-4 w-4" /> Edit
+          </Link>
+          <ExportMenu tripId={id} className={`${actionBtn} w-full`} />
         </div>
+        <AccountingExport target={{ scope: "trip", id }} className={`${actionBtn} w-full sm:max-w-md`} />
+        {trip.notes && <p className="whitespace-pre-wrap rounded-xl bg-muted/50 p-3 text-sm text-muted-foreground">{trip.notes}</p>}
+        {info?.summary && (
+          <p className="line-clamp-2 px-1 text-xs text-muted-foreground">
+            {info.summary} <span className="opacity-70">(Wikipedia)</span>
+          </p>
+        )}
       </div>
 
       {/* One column on a phone, in this order. From 1024px: the trip itself on the left, papers, checklist and documents on the right */}
@@ -221,34 +206,28 @@ export default async function TripDetailPage({ params, searchParams }: { params:
               </div>
 
               {slices.length > 0 && (
-                <section className="rounded-xl border bg-card p-5 shadow-sm">
-                  <div className="mb-4">
-                    <h2 className="text-base font-semibold">Spending by category</h2>
-                    <p className="text-xs text-muted-foreground">Share of this trip&apos;s total in USD</p>
-                  </div>
+                <SetupCard icon={BarChart3} title="Spending by category" help="Share of this trip's total in USD">
                   <CategoryDonut slices={slices} total={usdTotal} fmt={(n) => formatCurrency(n, "USD")} />
-                </section>
+                </SetupCard>
               )}
         <div className="space-y-6 lg:col-start-2 lg:row-start-1 lg:row-span-6 lg:self-start">
-        <Link href={`/trips/${id}/papers`} className="flex min-h-16 items-center gap-3 rounded-xl border bg-card p-4 shadow-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="trip-papers-link">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300" aria-hidden="true"><Ticket className="h-5 w-5" /></span>
-          <span className="min-w-0 flex-1"><span className="block text-base font-semibold">Trip papers{paperCount > 0 && <span className="ml-1.5 text-muted-foreground">{paperCount}</span>}</span><span className="block text-xs text-muted-foreground">Transfers, tickets and booking details. Removed a week after the trip ends.</span></span>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </Link>
+        <SetupCard icon={Ticket} title="Trip papers" help="Transfers, tickets and booking details. Removed a week after the trip ends." bodyClassName="space-y-0 p-0">
+          <Link href={`/trips/${id}/papers`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" data-testid="trip-papers-link">
+            <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">Trip papers{paperCount > 0 && <span className="ml-1.5 text-muted-foreground">{paperCount}</span>}</span><span className="block text-[13px] text-muted-foreground">Open papers</span></span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
+        </SetupCard>
 
         {checklist && (
-          <Link href={`/trips/${id}/checklist`} className="flex min-h-16 items-center gap-3 rounded-xl border bg-card p-4 shadow-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="trip-checklist-link">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" aria-hidden="true"><ListChecks className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1"><span className="block text-base font-semibold">Checklist{checklist.total > 0 && <span className="ml-1.5 text-muted-foreground">{checklist.done} of {checklist.total}</span>}</span><span className="block text-xs text-muted-foreground">Things to pack and do before you go. Only you see it.</span></span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </Link>
+          <SetupCard icon={ListChecks} title="Checklist" help="Things to pack and do before you go. Only you see it." bodyClassName="space-y-0 p-0">
+            <Link href={`/trips/${id}/checklist`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" data-testid="trip-checklist-link">
+              <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">Checklist{checklist.total > 0 && <span className="ml-1.5 text-muted-foreground">{checklist.done} of {checklist.total}</span>}</span><span className="block text-[13px] text-muted-foreground">Open checklist</span></span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          </SetupCard>
         )}
 
-        <section className="rounded-xl border bg-card p-5 shadow-sm">
-          <div className="mb-3">
-            <h2 className="text-base font-semibold">Documents</h2>
-            <p className="text-xs text-muted-foreground">Tickets, bookings, visa and insurance for this trip, kept private.</p>
-          </div>
+        <SetupCard icon={FileText} title="Documents" help="Tickets, bookings, visa and insurance for this trip, kept private." bodyClassName="space-y-3 p-4">
           {Number(docs_failed) > 0 && (
             <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
               {docs_failed} document{Number(docs_failed) !== 1 ? "s" : ""} could not be uploaded when the trip was created. Add {Number(docs_failed) !== 1 ? "them" : "it"} below.
@@ -261,17 +240,11 @@ export default async function TripDetailPage({ params, searchParams }: { params:
             </p>
           )}
           <DocumentsManager tripId={id} />
-        </section>
+        </SetupCard>
         </div>
-        <section className="rounded-xl border bg-card p-5 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold">Expenses</h2>
-            <Link href={`/trips/${id}/add-expense`} className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90">
-              <Plus className="h-3.5 w-3.5" /> Add
-            </Link>
-          </div>
+        <SetupCard icon={Receipt} title="Expenses" help="Newest first" end={<Link href={`/trips/${id}/add-expense`} className={cn(buttonVariants({ variant: "onBrand" }), "h-8 gap-1.5 px-3 text-xs md:h-8")}><Plus className="h-3.5 w-3.5" /> Add</Link>}>
           <ExpenseList expenses={list} currency={trip.currency} tripId={id} />
-        </section>
+        </SetupCard>
       </div>
     </PageShell>
   );

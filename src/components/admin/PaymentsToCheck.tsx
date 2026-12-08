@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Banknote, Check } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Money } from "@/components/ui/money";
 import { explorerAddress, explorerTx, formatBtc } from "@/lib/bitcoin";
 
@@ -34,8 +34,7 @@ export function PaymentsToCheck() {
       {notice && <Alert variant="success">{notice}</Alert>}
       {pending.length > 0 && (
         <section className="space-y-2" data-testid="pay-pending">
-          <p className="text-xs font-extrabold tracking-wide text-muted-foreground">PAYMENTS TO CHECK</p>
-          <Card><CardContent className="divide-y p-0">
+          <SetupCard icon={Banknote} title="Payments to check" help="Confirm a payment to turn the plan on" end={<HeaderChip>{pending.length} waiting</HeaderChip>} bodyClassName="divide-y space-y-0 p-0">
             {pending.map((p) => (
               <div key={p.id} className="space-y-3 p-4" data-testid="pay-request">
                 <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{p.name}</p><p className="text-sm text-muted-foreground">{p.kind === "business" ? `${p.product} · ` : ""}{p.method === "bitcoin" ? "Bitcoin · " : ""}{p.period === "yearly" ? "Yearly" : "Monthly"} · {p.reference}</p></div><Money amount={Number(p.amount)} currency={p.currency} className="text-base" /></div>
@@ -50,7 +49,7 @@ export function PaymentsToCheck() {
                 <div className="flex gap-2"><Button size="sm" className="bg-green-700 text-white hover:bg-green-800" onClick={() => decide(p.id, "confirm")} data-testid="pay-confirm"><Check className="h-4 w-4" aria-hidden="true" />Confirm payment</Button><Button size="sm" variant="outline" className="text-red-700" onClick={() => decide(p.id, "reject")} data-testid="pay-reject">Reject</Button></div>
               </div>
             ))}
-          </CardContent></Card>
+          </SetupCard>
         </section>
       )}
     </>

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { Check, FileText } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { SetupCard } from "@/components/ui/setup-card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,11 +65,11 @@ export default function EntryCardDetailsPage() {
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-4 px-4 pb-28 pt-4`}>
       <BackLink href="/profile">Profile</BackLink>
-      <PageHeader title="Details for entry cards" description="Saved once, used for every entry card. Private to you." />
+      <PageTitle title="Details for entry cards" sub="Saved once, used for every entry card. Private to you." icon={FileText} tone="documents" />
       {state === "loading" && <p className="text-sm text-muted-foreground">Loading…</p>}
       {state === "setup" && <Alert variant="warning">This needs one database update. Ask the admin to run migration_entry_card.sql.</Alert>}
       {state === "ready" && (
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <form onSubmit={(e) => { e.preventDefault(); void save(); }}><SetupCard icon={FileText} title="Your details" help="Used to fill the Aruba entry card" bodyClassName="space-y-4">
           <label className="block space-y-1.5"><span className={L}>Last name(s)</span><Input value={d.last_name} onChange={set("last_name")} autoComplete="family-name" className="h-12 text-base" /></label>
           <label className="block space-y-1.5"><span className={L}>First name(s)</span><Input value={d.first_name} onChange={set("first_name")} autoComplete="given-name" className="h-12 text-base" /></label>
           <label className="block space-y-1.5">
@@ -87,7 +89,7 @@ export default function EntryCardDetailsPage() {
           {saved && <Alert variant="success">Saved.</Alert>}
           <Button type="submit" className="h-12 w-full" disabled={busy}><Check className="h-4 w-4" aria-hidden /> Save my details</Button>
           <p className="text-xs text-muted-foreground">Hidden until you tap Show. Included in Export my data and removed with Delete account. Never sent anywhere.</p>
-        </form>
+        </SetupCard></form>
       )}
     </div>
   );

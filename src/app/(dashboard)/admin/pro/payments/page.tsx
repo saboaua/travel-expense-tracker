@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Bitcoin, Check, Plus, Trash2 } from "lucide-react";
+import { Bitcoin, Check, FileText, KeyRound, Landmark, List, Plus, Trash2 } from "lucide-react";
 import { ProSubHeader } from "@/components/admin/ProSubHeader";
 import { PaymentsToCheck } from "@/components/admin/PaymentsToCheck";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { SetupCard } from "@/components/ui/setup-card";
+import { Switch } from "@/components/ui/switch";
+import { Tabs } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { BankAccount } from "@/lib/payments";
@@ -111,8 +113,7 @@ export default function PaymentSettingsPage() {
       {loading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
         <>
           <p className="rounded-xl bg-muted px-4 py-3 text-sm" data-testid="pay-prices-note">Pro prices and the currency are on the <Link href="/admin/pro" className="font-bold underline">Plans</Link> tab, under Edit plan.</p>
-          <Card><CardContent className="space-y-4 py-4">
-            <p className="font-semibold">Bank accounts</p>
+          <SetupCard icon={Landmark} title="Bank accounts" help="Where people send the money for Pro">
             {accounts.length === 0 && <p className="text-sm text-muted-foreground">No bank account yet. People can only pay by Bitcoin, and only if it is on and has an address.</p>}
             {accounts.map((a, i) => (
               <div key={i} className="space-y-2 rounded-xl border p-3" data-testid="pay-account">
@@ -126,27 +127,19 @@ export default function PaymentSettingsPage() {
               </div>
             ))}
             {accounts.length < 6 && <Button type="button" variant="outline" onClick={() => setAccounts((a) => [...a, blank(currency)])} data-testid="pay-add-account"><Plus className="h-4 w-4" aria-hidden="true" />Add bank account</Button>}
-          </CardContent></Card>
-          <Card><CardContent className="space-y-1.5 py-4">
+          </SetupCard>
+          <SetupCard icon={FileText} title="Extra instructions" help="One line shown with the payment details" bodyClassName="space-y-1.5">
             <label htmlFor="pay-instructions" className="text-sm font-semibold">Extra instructions</label>
             <Input id="pay-instructions" value={instructions} maxLength={600} onChange={(e) => setInstructions(e.target.value)} placeholder="Use your reference in the description." />
-          </CardContent></Card>
-          <Card><CardContent className="space-y-4 py-4" data-testid="btc-settings">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200"><Bitcoin className="h-5 w-5" aria-hidden="true" /></span>
-              <div className="flex-1"><p className="font-semibold">Bitcoin</p><p className="text-sm text-muted-foreground">Show Bitcoin to people who pick Pro</p></div>
-              <button type="button" role="switch" aria-checked={btcOn} aria-label="Show Bitcoin to people" disabled={!btcSetup} onClick={() => setBtcOn((v) => !v)} data-testid="btc-toggle" className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50", btcOn ? "bg-primary" : "bg-muted-foreground/30")}><span className={cn("absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all", btcOn ? "left-[22px]" : "left-0.5")} /></button>
-            </div>
+          </SetupCard>
+          <SetupCard icon={Bitcoin} title="Bitcoin" help="Show Bitcoin to people who pick Pro" end={<Switch checked={btcOn} onChange={setBtcOn} label="Show Bitcoin to people" disabled={!btcSetup} testId="btc-toggle" />}bodyClassName="space-y-4">
+            <div data-testid="btc-settings" className="space-y-4">
             {!btcSetup && <Alert variant="warning">Bitcoin is not set up yet. Run supabase/migration_pro_bitcoin.sql in the Supabase SQL Editor.</Alert>}
             {btcSetup && (
               <>
                 <Alert variant="warning">Paste receiving addresses only. Never paste a seed phrase or a private key anywhere in this app.</Alert>
                 {walletSetup && (
-                  <div className="flex gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="How addresses are made">
-                    {([["xpub", "Wallet key (xpub)"], ["list", "Address list"]] as const).map(([m, label]) => (
-                      <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} data-testid={`btc-mode-${m}`} className={cn("min-h-[44px] flex-1 rounded-xl text-sm font-extrabold", mode === m ? "bg-card shadow-sm" : "text-muted-foreground")}>{label}</button>
-                    ))}
-                  </div>
+                  <Tabs label="How addresses are made" fullWidth value={mode} onChange={(id) => setMode(id as typeof mode)} testIdPrefix="btc-mode" options={[{ id: "xpub", label: "Wallet key (xpub)", icon: KeyRound }, { id: "list", label: "Address list", icon: List }]} />
                 )}
                 {walletSetup && mode === "xpub" && (
                   <div className="space-y-3" data-testid="btc-xpub-card">
@@ -204,7 +197,7 @@ export default function PaymentSettingsPage() {
                         <li key={a.address} className="flex items-center gap-2 px-3 py-2 text-sm" data-testid="btc-address-row">
                           <span className="min-w-0 flex-1 truncate font-mono text-xs">{short(a.address)}</span>
                           <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-extrabold", a.used ? "bg-muted text-muted-foreground" : "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200")}>{a.used ? "Used" : "Free"}</span>
-                          {!a.used && <button type="button" className="text-xs font-semibold text-red-700" onClick={() => removeAddress(a.address)} aria-label={`Remove ${short(a.address)}`}>Remove</button>}
+                          {!a.used && <Button type="button" variant="ghost" size="sm" className="h-9 px-2 text-xs font-semibold text-red-700 hover:text-red-700" onClick={() => removeAddress(a.address)} aria-label={`Remove ${short(a.address)}`}>Remove</Button>}
                         </li>
                       ))}
                     </ul>
@@ -220,7 +213,8 @@ export default function PaymentSettingsPage() {
                 </div>
               </>
             )}
-          </CardContent></Card>
+            </div>
+          </SetupCard>
           <Button className="min-h-[52px] w-full" onClick={save} disabled={saving} data-testid="pay-save"><Check className="h-5 w-5" aria-hidden="true" />Save</Button>
         </>
       )}

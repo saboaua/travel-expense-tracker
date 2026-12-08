@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileSpreadsheet } from "lucide-react";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { Database, FileSpreadsheet } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAccess } from "@/lib/use-access";
 import { formatDate } from "@/lib/utils";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
@@ -63,23 +64,20 @@ export default function AdminDoitPage() {
   return (
     <div className={`${PAGE_WIDTH.form} p-4 md:p-8 pb-24 space-y-6`}>
       <BackLink href="/admin/supermarkets">Directory</BackLink>
-      <PageHeader title="Do it Aruba prices" description={<>Imported from the exported Excel file, not read live. Shown in the Price tracker as an online store.</>} />
+      <AdminTitle title="Do it Aruba prices" sub="Imported from the exported Excel file, not read live. Shown in the Price tracker as an online store." icon={FileSpreadsheet} tone="shop" chips={status ? <StatusChip soft>{status.rows.toLocaleString()} items</StatusChip> : undefined} />
       {error && <Alert>{error}</Alert>}
       {done && <Alert variant="success">{done}</Alert>}
 
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-lg">Saved list</CardTitle></CardHeader>
-        <CardContent className="text-sm" data-testid="doit-status">
+      <SetupCard icon={Database} title="Saved list" help="What is in the app now" bodyClassName="text-sm">
+        <div data-testid="doit-status">
           {!status ? "Loading…" : status.rows === 0 ? "Nothing imported yet." : (
             <>{status.rows.toLocaleString()} items · imported {formatDate(status.importedAt!.slice(0, 10))}
               {age !== null && age > 30 && <b className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">Old, import a newer file</b>}</>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </SetupCard>
 
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-lg"><FileSpreadsheet className="h-5 w-5" aria-hidden="true" />Import a file</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
+      <SetupCard icon={FileSpreadsheet} title="Import a file" help="Replaces the saved list">
           <p className="text-sm text-muted-foreground">Choose the Do it export (.xlsx). Sold-out, hidden and closeout items are skipped. Importing replaces the saved list.</p>
           <input ref={input} type="file" accept=".xlsx" aria-label="Do it Excel file" data-testid="doit-file" disabled={busy} onChange={(e) => choose(e.target.files?.[0] ?? null)} className="block w-full text-sm file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border file:bg-background file:px-4 file:text-sm file:font-semibold" />
           {busy && !preview && <p className="text-sm text-muted-foreground">Reading the file…</p>}
@@ -98,8 +96,7 @@ export default function AdminDoitPage() {
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+      </SetupCard>
     </div>
   );
 }

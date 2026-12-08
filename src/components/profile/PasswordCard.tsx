@@ -6,7 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PasswordHints, PasswordInput } from "@/components/auth/PasswordInput";
 import { PASSWORD_RULE, friendlyAuthError, passwordFormProblem, retryOnNetwork } from "@/lib/password-policy";
-import { AccordionSection } from "@/components/ui/accordion";
+import { AccountCard } from "@/components/profile/AccountCard";
 import { Key } from "lucide-react";
 
 export function PasswordCard() {
@@ -50,7 +50,7 @@ export function PasswordCard() {
   };
 
   return (
-    <AccordionSection id="password" title="Password" icon={<Key />} tone="security" summary="Change how you sign in" description="Update your account password">
+    <AccountCard id="password" title="Password" icon={Key} summary="Change how you sign in" description="Update your account password">
         <form onSubmit={handlePasswordChange} noValidate className="space-y-4">
           <div className="space-y-2">
             <label htmlFor="newPassword" className="text-sm font-medium">
@@ -95,6 +95,6 @@ export function PasswordCard() {
             {pwLoading ? "Updating..." : "Update Password"}
           </Button>
         </form>
-    </AccordionSection>
+    </AccountCard>
   );
 }

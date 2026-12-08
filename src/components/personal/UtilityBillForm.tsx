@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Mail } from "lucide-react";
+import { Mail, Receipt } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { ToggleChip } from "@/components/ui/chip";
+import { Switch } from "@/components/ui/switch";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
+import { UtilityIcon } from "@/components/personal/utility-ui";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -24,9 +28,6 @@ import { browserBlobs } from "@/lib/offline-store";
 import { deleteRow, makeRowApi, saveRow } from "@/lib/row-outbox";
 import { useConfirm } from "@/components/ui/confirm";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
-
-const chip = (on: boolean) =>
-  `inline-flex min-h-10 items-center rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900" : "bg-card hover:bg-accent"}`;
 
 /** Add a bill, or change one (?id=). Saves on this phone first, so it works with no signal. */
 export function UtilityBillForm() {
@@ -200,17 +201,18 @@ export function UtilityBillForm() {
 
   return (
     <div className={`${PAGE_WIDTH.form} p-4 pb-28 md:p-8`}>
-      <Link href="/personal/utilities" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Utilities</Link>
-      <h1 className="text-xl font-bold">{editId ? (fromEmail ? "Bill from email" : "Change bill") : "Add bill"}</h1>
+      <BackLink href="/personal/utilities">Utilities</BackLink>
+      <PageHeader plain icon={<UtilityIcon kind={kind} />} title={editId ? (fromEmail ? "Bill from email" : "Change bill") : "Add bill"} description="Save it on this phone first, so it works with no signal" />
       {fromEmail && (
         <p className="mt-2 flex gap-2 rounded-xl bg-blue-50 px-3 py-2 text-[13px] leading-snug text-blue-900 dark:bg-blue-950 dark:text-blue-100" data-testid="util-email-banner"><Mail className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{fromEmail.check ? "From your email. Check the amount and the month, then tap Save when you pay." : "From your email. Tap Save when you pay, or choose Not paid yet."}</p>
       )}
 
-      <form onSubmit={submit} className="mt-4 space-y-4 rounded-2xl border bg-card p-4 lg:grid lg:grid-cols-2 lg:gap-x-6 lg:space-y-0 lg:gap-y-4 lg:p-6" data-testid="util-form">
+      <form onSubmit={submit} className="mt-4" data-testid="util-form">
+      <SetupCard icon={Receipt} title="The bill" help={kindLabel(kind)} end={fromEmail ? <HeaderChip>From email</HeaderChip> : undefined} bodyClassName="lg:grid lg:grid-cols-2 lg:gap-x-6 lg:space-y-0 lg:gap-y-4 lg:p-6">
         <div>
           <span className={label} id="ub-kind">Utility</span>
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="ub-kind">
-            {UTILITY_KINDS.map((k) => <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => { setKind(k.id); setProviderTouched(false); }} className={chip(kind === k.id)}>{k.label}</button>)}
+            {UTILITY_KINDS.map((k) => <ToggleChip key={k.id} on={kind === k.id} onClick={() => { setKind(k.id); setProviderTouched(false); }}>{k.label}</ToggleChip>)}
           </div>
         </div>
 
@@ -227,8 +229,8 @@ export function UtilityBillForm() {
         <div>
           <span className={label} id="ub-paid">Payment</span>
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="ub-paid">
-            <button type="button" aria-pressed={paid} onClick={() => setPaid(true)} className={chip(paid)}>Paid</button>
-            <button type="button" aria-pressed={!paid} onClick={() => setPaid(false)} className={chip(!paid)}>Not paid yet</button>
+            <ToggleChip on={paid} onClick={() => setPaid(true)}>Paid</ToggleChip>
+            <ToggleChip on={!paid} onClick={() => setPaid(false)}>Not paid yet</ToggleChip>
           </div>
           {paid ? (
             <div className="mt-2"><label htmlFor="ub-paidon" className="mb-1 block text-xs text-muted-foreground">Paid on <span>(the month it counts in)</span></label><Input id="ub-paidon" type="date" value={paidOn} max={todayISO()} onChange={(e) => setPaidOn(e.target.value)} className="h-12" />
@@ -240,7 +242,7 @@ export function UtilityBillForm() {
             <div className="mt-3 rounded-xl border bg-muted/40 p-3" data-testid="ub-auto">
               <div className="flex items-center justify-between gap-3">
                 <span id="ub-auto-l" className="text-sm font-semibold">My bank pays it automatically</span>
-                <button type="button" role="switch" aria-checked={autoOn} aria-labelledby="ub-auto-l" data-testid="ub-auto-switch" onClick={() => { setAutoTouched(true); setAutoOn((v) => !v); }} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${autoOn ? "bg-primary" : "bg-muted-foreground/40"}`}><span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition-all ${autoOn ? "left-[22px]" : "left-0.5"}`} /></button>
+                <Switch checked={autoOn} label="My bank pays it automatically" testId="ub-auto-switch" onChange={() => { setAutoTouched(true); setAutoOn((v) => !v); }} />
               </div>
               {autoOn ? (
                 <div className="mt-3 space-y-2">
@@ -275,8 +277,9 @@ export function UtilityBillForm() {
         </div>
 
         {error && <Alert className="lg:col-span-2">{error}</Alert>}
-        <Button type="submit" disabled={saving} className="h-12 w-full text-base lg:col-span-2 lg:w-64" data-testid="util-save">{saving ? "Saving..." : "Save bill"}</Button>
-        {editId && <Button type="button" variant="outline" disabled={saving} onClick={removeBill} className="h-12 w-full border-red-300 text-base text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950 lg:col-span-2 lg:w-64" data-testid="util-delete">Delete this bill</Button>}
+        <Button type="submit" disabled={saving} className="h-12 w-full text-base lg:col-span-2 lg:ml-auto lg:w-64" data-testid="util-save">{saving ? "Saving..." : "Save bill"}</Button>
+        {editId && <Button type="button" variant="dangerOutline" disabled={saving} onClick={removeBill} className="h-12 w-full text-base lg:col-span-2 lg:w-64" data-testid="util-delete">Delete this bill</Button>}
+      </SetupCard>
       </form>
     </div>
   );

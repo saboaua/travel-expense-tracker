@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Money } from "@/components/ui/money";
 import Link from "next/link";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, PieChart } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/card";
+import { SetupCard } from "@/components/ui/setup-card";
 import { Button } from "@/components/ui/button";
 import { spentByArea, spentByTypeId, uncountedEntries, utilitiesDueAmount, type SpentArea } from "@/lib/personal/budget";
 import { fetchCurrentPeriod, fetchMonthInputs } from "@/lib/personal/budget-data";
@@ -62,17 +63,10 @@ export function WhereItGoes({ currency }: { currency?: BudgetCurrency | null }) 
 
   if (!data) return <Card className="min-h-[120px] rounded-2xl md:col-span-2" aria-hidden="true">&nbsp;</Card>;
   const currencyShown = data.cur;
-  const head = (
-    <div className="flex items-center justify-between">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Where it goes</h2>
-      <span className="text-[13px] font-semibold text-muted-foreground">{monthName}</span>
-    </div>
-  );
   const toggle = data.topics ? <Tabs label="How to group the month" size="sm" semantics="group" testIdPrefix="where-view" value={view} onChange={(v) => setView(v as "topic" | "area")} options={[{ id: "topic", label: "By category" }, { id: "area", label: "By area" }]} /> : null;
   return (
-    <Card className="rounded-2xl p-4 md:col-span-2 md:p-5" data-testid="where-it-goes">
-      {head}
-      {toggle && <div className="mt-2" data-testid="where-toggle">{toggle}</div>}
+    <SetupCard icon={PieChart} title="Where it goes" help={monthName} className="md:col-span-2" bodyClassName="p-4 md:p-5" data-testid="where-it-goes">
+      {toggle && <div className="" data-testid="where-toggle">{toggle}</div>}
       {total <= 0 ? (
         <div className="py-6 text-center" data-testid="where-empty">
           <p className="text-[15px] font-semibold">Nothing recorded in {monthName} yet</p>
@@ -131,6 +125,6 @@ export function WhereItGoes({ currency }: { currency?: BudgetCurrency | null }) 
       )}
       {data.due > 0 && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-snug text-amber-900 dark:bg-amber-950 dark:text-amber-100" data-testid="where-due">{formatCurrency(data.due, currencyShown)} of utilities is due and not counted until you pay it.</p>}
       {data.uncounted > 0 && <p className="mt-2 text-xs text-muted-foreground" data-testid="where-uncounted">{data.uncounted} {data.uncounted === 1 ? "entry is" : "entries are"} in another currency and not counted here.</p>}
-    </Card>
+    </SetupCard>
   );
 }

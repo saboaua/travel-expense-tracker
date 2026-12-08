@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, BellRing, Briefcase, Check, FileSpreadsheet, ChevronDown, ChevronUp, Mail, Plane, Send, Share2, Users, Sparkles, FileText, type LucideIcon } from "lucide-react";
+import { Bell, BellRing, Briefcase, CalendarDays, Check, Crown, FileSpreadsheet, ChevronDown, ChevronUp, Mail, Plane, Power, Send, Share2, SlidersHorizontal, Timer, Users, Sparkles, FileText, type LucideIcon } from "lucide-react";
 import { ProSubHeader } from "@/components/admin/ProSubHeader";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
+import { Tabs } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { cn, formatDate, todayISO } from "@/lib/utils";
 import { DEFAULT_LIMITS, LIMIT_KEYS, LIMIT_LABEL, limitOn, type LimitKey, type Limits } from "@/lib/limits";
@@ -118,21 +119,17 @@ export function LimitsPart() {
 
   const Row = ({ k, icon: Icon, first, hint }: { k: LimitKey; icon: LucideIcon; first: boolean; hint?: string }) => {
     const isOpen = open === k;
-    const seg = (m: Mode, label: string) => (
-      <button type="button" role="radio" aria-checked={modes[k] === m} onClick={() => setMode(k, m)} data-testid={`lim-mode-${k}-${m}`}
-        className={cn("min-h-10 flex-1 rounded-[10px] text-[13.5px] font-bold transition-colors", modes[k] === m ? "bg-background text-foreground shadow" : "text-muted-foreground")}>{label}</button>
-    );
     return (
       <div className={cn(!first && "border-t")}>
-        <button type="button" onClick={() => setOpen(isOpen ? null : k)} aria-expanded={isOpen} data-testid={`lim-row-${k}`} className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left">
+        <Button type="button" variant="ghost" onClick={() => setOpen(isOpen ? null : k)} aria-expanded={isOpen} data-testid={`lim-row-${k}`} className="h-auto min-h-[60px] w-full justify-start gap-3 whitespace-normal rounded-none px-0 py-2 text-left font-normal hover:bg-transparent">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary" aria-hidden="true"><Icon className="h-5 w-5" /></span>
           <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-bold">{LIMIT_LABEL[k]}</span><span className="block text-[12.5px] text-muted-foreground">{hint && hint !== "Pro only" && modes[k] !== "off" ? hint : sub(k)}</span></span>
           {chip(k)}
           {isOpen ? <ChevronUp className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronDown className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />}
-        </button>
+        </Button>
         {isOpen && (
           <div className="space-y-3 pb-3 pt-1">
-            <div><p className="mb-1.5 text-[13px] font-semibold">When does it start?</p><div role="radiogroup" aria-label={`When ${LIMIT_LABEL[k]} starts`} className="flex rounded-xl bg-muted p-[3px]">{seg("off", "Off")}{seg("now", "Start now")}{seg("date", "On a date")}</div></div>
+            <div><p className="mb-1.5 text-[13px] font-semibold">When does it start?</p><Tabs semantics="group" fullWidth label={`When ${LIMIT_LABEL[k]} starts`} value={modes[k]} onChange={(id) => setMode(k, id as Mode)} testIdPrefix={`lim-mode-${k}`} options={[{ id: "off", label: "Off", icon: Power }, { id: "now", label: "Start now", icon: Timer }, { id: "date", label: "On a date", icon: CalendarDays }]} /></div>
             {modes[k] === "date" && <div className="space-y-1.5"><label htmlFor={`lim-date-${k}`} className="text-sm font-medium">Start date</label><Input id={`lim-date-${k}`} type="date" min={addDay(today)} value={l.starts[k] ?? ""} onChange={(e) => setDate(k, e.target.value)} data-testid={`lim-date-${k}`} /></div>}
             {fields(k) && <div className="flex gap-3">{fields(k)}</div>}
             <p className="text-xs leading-relaxed text-muted-foreground">{help[k] ?? "Free people see Get Pro for this."}{modes[k] === "now" && " Starts today when you save."}</p>
@@ -150,14 +147,8 @@ export function LimitsPart() {
       {loading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
         <>
           <Alert variant="info">Every feature has its own start. Switch on the ones you want now and leave the rest off. Nothing people already saved is removed. Admins and Pro always have everything.</Alert>
-          <div className="space-y-1.5">
-            <p className="px-0.5 text-xs font-bold tracking-wide text-muted-foreground">LIMITS ON FREE</p>
-            <Card><CardContent className="py-1.5">{FREE_LIMITS.map((f, i) => <Row key={f.key} k={f.key} icon={f.icon} first={i === 0} />)}</CardContent></Card>
-          </div>
-          <div className="space-y-1.5">
-            <p className="px-0.5 text-xs font-bold tracking-wide text-muted-foreground">PRO ONLY</p>
-            <Card><CardContent className="py-1.5">{PRO_ONLY.map((f, i) => <Row key={f.key} k={f.key} icon={f.icon} first={i === 0} hint={f.hint} />)}</CardContent></Card>
-          </div>
+          <SetupCard icon={SlidersHorizontal} title="Limits on Free" help="Tap a limit to change it" end={<HeaderChip>{FREE_LIMITS.length}</HeaderChip>} bodyClassName="space-y-0 py-1.5">{FREE_LIMITS.map((f, i) => <Row key={f.key} k={f.key} icon={f.icon} first={i === 0} />)}</SetupCard>
+          <SetupCard icon={Crown} title="Pro only" help="Free people see Get Pro for these" end={<HeaderChip>{PRO_ONLY.length}</HeaderChip>} bodyClassName="space-y-0 py-1.5">{PRO_ONLY.map((f, i) => <Row key={f.key} k={f.key} icon={f.icon} first={i === 0} hint={f.hint} />)}</SetupCard>
           <Button className="min-h-[52px] w-full" onClick={save} disabled={saving} data-testid="lim-save"><Check className="h-5 w-5" aria-hidden="true" />Save</Button>
         </>
       )}

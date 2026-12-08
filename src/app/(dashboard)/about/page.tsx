@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { DEFAULT_APP_NAME } from "@/lib/brand-default";
 import Link from "next/link";
-import { ChevronRight, ImageIcon, Mail, Shield } from "lucide-react";
-import { PageHeader } from "@/components/ui/page-header";
+import { ChevronRight, ImageIcon, Info, Mail, Shield } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { PageTitle } from "@/components/layout/PageTitle";
 import { Card } from "@/components/ui/card";
+import { SetupCard } from "@/components/ui/setup-card";
 import { CheckForUpdates } from "@/components/about/CheckForUpdates";
 import { getBrand } from "@/lib/brand-icon";
 import { aboutInfo } from "@/lib/about";
@@ -20,7 +22,8 @@ export default async function AboutPage() {
 
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-5 p-4 pb-24 md:p-8`}>
-      <PageHeader title="About" />
+      <BackLink href="/" className="-mb-2">Home</BackLink>
+      <PageTitle title="About" sub="Version, updates and privacy" icon={Info} tone="help" />
 
       <Card className="p-5">
         <div className="flex flex-col items-center text-center">
@@ -43,9 +46,8 @@ export default async function AboutPage() {
 
       <CheckForUpdates />
 
-      <Card className="p-5">
-        <h2 className="text-lg font-bold">Privacy</h2>
-        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">Your receipts, trips and money details belong to your account. Only you and the people you share with can see them. Read how your information is used and kept.</p>
+      <SetupCard icon={Shield} title="Privacy" help="How your information is kept" bodyClassName="space-y-0">
+        <p className="text-sm leading-relaxed text-muted-foreground">Your receipts, trips and money details belong to your account. Only you and the people you share with can see them. Read how your information is used and kept.</p>
         <div className="mt-2">
           <Link href="/privacy?from=about" className="flex min-h-14 items-center gap-3 border-t py-3" data-testid="about-privacy">
             <Shield className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -58,7 +60,7 @@ export default async function AboutPage() {
             <ChevronRight className="h-[18px] w-[18px] text-muted-foreground" aria-hidden="true" />
           </Link>
         </div>
-      </Card>
+      </SetupCard>
     </div>
   );
 }

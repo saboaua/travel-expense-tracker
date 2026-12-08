@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { SetupCard } from "@/components/ui/setup-card";
 import { currentSubscription, enablePush, isRegistered, pushSupport, type PushSupport } from "@/lib/push-client";
 
 /** For a login that only has the subscription page: turn phone reminders on or off (5 days, 2 days and the day it ends). */
@@ -43,9 +44,8 @@ export function ReminderSwitch() {
 
   if (support === null) return null;
   return (
-    <section className="rounded-2xl border bg-card p-4 shadow-sm" data-testid="iptv-reminders" aria-label="Reminders">
+    <SetupCard icon={Bell} title="Reminders" help="Before your subscription ends" data-testid="iptv-reminders">
       <div className="flex items-center gap-3">
-        <Bell className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">Remind me before it ends</span>
           <span className="block text-sm text-muted-foreground">
@@ -55,6 +55,6 @@ export function ReminderSwitch() {
         <Switch checked={on} label="Remind me before it ends" disabled={busy || support !== "ok"} onChange={change} />
       </div>
       {msg && <p role="alert" className="mt-2 text-sm text-destructive">{msg}</p>}
-    </section>
+    </SetupCard>
   );
 }

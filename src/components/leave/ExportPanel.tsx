@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Field, Msg, Panel } from "@/components/leave/parts";
@@ -32,7 +33,7 @@ export function ExportPanel({ s }: { s: OrgState }) {
   }
 
   return (
-    <Panel title="Export" hint={on ? "Days per person, vacation and sick leave for one year." : "Export is part of a business plan. Ask the admin to switch it on for this business."} testId="leave-export">
+    <Panel icon={Download} title="Export" hint={on ? "Days per person, vacation and sick leave for one year." : "Export is part of a business plan. Ask the admin to switch it on for this business."} testId="leave-export">
       <Msg error={error} testId="export" />
       {on && (
         <>

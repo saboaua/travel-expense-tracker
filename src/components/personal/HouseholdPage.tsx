@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Crown, Mail, Receipt, UserMinus, Users, X } from "lucide-react";
+import { Crown, Mail, Receipt, UserMinus, Users, X } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
-import { PageHeader } from "@/components/ui/page-header";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { IconTile } from "@/components/ui/icon-tile";
+import { SetupCard } from "@/components/ui/setup-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { HouseholdList } from "@/components/personal/HouseholdList";
@@ -43,15 +45,15 @@ export function HouseholdPage() {
 
   return (
     <PageShell size="wide" className="space-y-4">
-      <Link href="/personal" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Personal</Link>
-      <PageHeader title="Household" description="One shopping list for you and your partner, and the spending you share." />
+      <BackLink href="/personal">Personal</BackLink>
+      <PageHeader plain icon={<IconTile tone="sharing" className="h-11 w-11"><Users className="h-[22px] w-[22px]" /></IconTile>} title="Household" description="One shopping list for you and your partner, and the spending you share." />
       {error && <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" role="alert" data-testid="household-error">{error}</p>}
       {note && <p className="rounded-xl border p-3 text-sm" role="status" data-testid="household-note">{note}</p>}
 
       {!st ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : (
         <>
           {st.myInvites.map((i) => (
-            <div key={i.id} className="rounded-2xl border border-primary/40 bg-primary/5 p-4" data-testid="household-invite-card">
+            <SetupCard key={i.id} icon={Mail} title="Invitation" help="Someone asked you to join" bodyClassName="p-4" data-testid="household-invite-card">
               <p className="font-semibold">{i.from} invited you to their household</p>
               <p className="mt-1 text-sm text-muted-foreground">You share one shopping list and see the household&apos;s grocery spending. Everything else stays private.</p>
               <div className="mt-3 flex gap-2">
@@ -59,26 +61,22 @@ export function HouseholdPage() {
                 <Button variant="outline" className="h-11 flex-1" disabled={busy} onClick={() => run("household_decline", { p_invite: i.id })} data-testid="household-decline">Decline</Button>
               </div>
               {st.household && <p className="mt-2 text-xs text-muted-foreground">You are already in a household. Leave it first to join this one.</p>}
-            </div>
+            </SetupCard>
           ))}
 
           {!st.household ? (
             <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
 <div className="space-y-4">
               {st.canHost ? (
-                <div className="rounded-2xl border bg-card p-4" data-testid="household-start">
-                  <Users className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                  <p className="mt-1 font-semibold">Start a household</p>
+                <SetupCard icon={Users} title="Start a household" help="Share a list with a partner" bodyClassName="p-4" data-testid="household-start">
                   <p className="mt-1 text-sm text-muted-foreground">Invite your partner by email. They join free. Your Pro covers the household, up to {HOUSEHOLD_MAX} people.</p>
                   <Button className="mt-3 h-11 w-full" disabled={busy} onClick={() => run("household_create", { p_currency: "AWG" })} data-testid="household-create">Start a household</Button>
-                </div>
+                </SetupCard>
               ) : (
-                <div className="rounded-2xl border bg-card p-4" data-testid="household-pro">
-                  <Users className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                  <p className="mt-1 font-semibold">Share with a partner</p>
+                <SetupCard icon={Users} title="Share with a partner" help="A Pro feature" bodyClassName="p-4" data-testid="household-pro">
                   <p className="mt-1 text-sm text-muted-foreground">Sharing is a Pro feature. Your partner joins free.</p>
                   <Link href="/personal/pro" className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground" data-testid="household-get-pro"><Crown className="h-4 w-4" aria-hidden="true" />Get Pro</Link>
-                </div>
+                </SetupCard>
               )}
               <Link href="/personal/household/shared" className="flex min-h-14 items-center gap-3 rounded-2xl border p-4 hover:bg-accent" data-testid="household-shared-link">
                 <Receipt className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -91,14 +89,14 @@ export function HouseholdPage() {
           ) : (
             <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
 <div className="space-y-4">
-              <section className="rounded-2xl border bg-card p-4" data-testid="household-people" aria-label="People">
+              <SetupCard icon={Users} title="People" help="Who shares the list" bodyClassName="p-4" data-testid="household-people">
                 <ul>
                   {st.members.map((m) => (
                     <li key={m.user_id} className="flex min-h-14 items-center gap-3 border-b last:border-b-0" data-testid="household-member">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{m.name.slice(0, 2).toUpperCase()}</span>
                       <span className="min-w-0 flex-1"><b className="block truncate text-sm">{m.user_id === st.me ? "You" : m.name}</b><span className="block text-xs text-muted-foreground">{m.role === "owner" ? "Owner" : "Member"}</span></span>
                       {st.household?.owner_id === st.me && m.user_id !== st.me && (
-                        <button type="button" onClick={() => run("household_remove", { p_user: m.user_id })} aria-label={`Remove ${m.name}`} data-testid="household-remove" className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent"><UserMinus className="h-4 w-4" aria-hidden="true" /></button>
+                        <Button variant="ghost" type="button" onClick={() => run("household_remove", { p_user: m.user_id })} aria-label={`Remove ${m.name}`} data-testid="household-remove" className="justify-start whitespace-normal font-normal p-0 flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent"><UserMinus className="h-4 w-4" aria-hidden="true" /></Button>
                       )}
                     </li>
                   ))}
@@ -106,7 +104,7 @@ export function HouseholdPage() {
                     <li key={i.id} className="flex min-h-14 items-center gap-3 border-b last:border-b-0" data-testid="household-pending">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><Mail className="h-4 w-4" aria-hidden="true" /></span>
                       <span className="min-w-0 flex-1"><b className="block truncate text-sm">{i.email}</b><span className="block text-xs text-muted-foreground">Invited</span></span>
-                      <button type="button" onClick={() => run("household_decline", { p_invite: i.id })} aria-label={`Cancel the invite for ${i.email}`} className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent"><X className="h-4 w-4" aria-hidden="true" /></button>
+                      <Button variant="ghost" type="button" onClick={() => run("household_decline", { p_invite: i.id })} aria-label={`Cancel the invite for ${i.email}`} className="justify-start whitespace-normal font-normal p-0 flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent"><X className="h-4 w-4" aria-hidden="true" /></Button>
                     </li>
                   ))}
                 </ul>
@@ -117,7 +115,7 @@ export function HouseholdPage() {
                   </form>
                 )}
                 <p className="mt-3 text-xs text-muted-foreground">Only the shopping list and the receipts you mark Household are shared. Everything else stays private.</p>
-              </section>
+              </SetupCard>
 
               <Link href="/personal/household/spending" className="flex min-h-14 items-center gap-3 rounded-2xl border p-4 hover:bg-accent" data-testid="household-spending-link">
                 <Receipt className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -129,10 +127,10 @@ export function HouseholdPage() {
               {uid && <HouseholdList state={st} uid={uid} />}
 
               {leaving ? (
-                <div className="rounded-2xl border bg-card border-red-300 p-4 dark:border-red-800" data-testid="household-leave-confirm">
+                <SetupCard icon={UserMinus} title="Leave the household?" bodyClassName="p-4" data-testid="household-leave-confirm">
                   <p className="text-sm">{st.household.owner_id === st.me ? "You are the owner. Leaving closes the household for everyone. Shared items stay with whoever added them." : "You leave the household. Your receipts and private items stay yours."}</p>
                   <div className="mt-3 flex gap-2"><Button variant="outline" className="h-11 flex-1" onClick={() => setLeaving(false)}>Stay</Button><Button className="h-11 flex-1 bg-red-700 text-white hover:bg-red-800" disabled={busy} onClick={async () => { await run("household_leave"); setLeaving(false); }} data-testid="household-leave-yes">Leave</Button></div>
-                </div>
+                </SetupCard>
               ) : <Button variant="ghost" className="h-11 w-full text-red-700 dark:text-red-300" onClick={() => setLeaving(true)} data-testid="household-leave">Leave household</Button>}
               </div>
             </div>

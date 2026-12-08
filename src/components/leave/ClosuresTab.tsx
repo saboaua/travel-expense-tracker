@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { CalendarOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Field, Msg, Panel } from "@/components/leave/parts";
+import { Field, Msg, Panel, RowAction } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { shortDate } from "@/lib/holidays/format";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
@@ -59,7 +61,7 @@ function ClosedPanel({ s, staff, setError, setNote }: Shared) {
     <>
       {staff && (
         <form onSubmit={add}>
-          <Panel title="Add a closed day" hint="Days the whole business is closed. They come off everyone's days once, and a request that includes them does not count them again." testId="leave-closed-add">
+          <Panel icon={CalendarOff} title="Add a closed day" hint="Days the whole business is closed. They come off everyone's days once, and a request that includes them does not count them again." testId="leave-closed-add">
             <div className="grid grid-cols-[1fr_150px] gap-2">
               <Field id="lc-name" label="Name"><Input id="lc-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className="h-12" data-testid="lc-name" /></Field>
               <Field id="lc-date" label="Date"><Input id="lc-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-12" data-testid="lc-date" /></Field>
@@ -70,17 +72,16 @@ function ClosedPanel({ s, staff, setError, setNote }: Shared) {
         </form>
       )}
       {s.closed.length > 0 && (
-        <section className="rounded-2xl border bg-card px-4" data-testid="lc-list">
-          <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">Closed days</b></div>
+        <SetupCard icon={CalendarOff} title="Closed days" help="Everyone's days go down once for each of these" end={<HeaderChip>{s.closed.length}</HeaderChip>} bodyClassName="space-y-0 px-4 py-0" data-testid="lc-list">
           <ul className="divide-y">
             {s.closed.map((r) => (
               <li key={r.id} className="flex min-h-12 items-center gap-2 py-1 text-sm" data-testid="lc-row">
                 <span className="min-w-0 flex-1"><span className="block truncate">{r.name}</span><span className="block text-xs text-muted-foreground">{shortDate(r.closed_date)} · {PART_LABEL[r.part]}</span></span>
-                {staff && <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" disabled={busy} onClick={() => void remove(r.id)} aria-label={`Remove ${r.name}`} data-testid="lc-remove">Remove</button>}
+                {staff && <RowAction disabled={busy} onClick={() => void remove(r.id)} aria-label={`Remove ${r.name}`} data-testid="lc-remove">Remove</RowAction>}
               </li>
             ))}
           </ul>
-        </section>
+        </SetupCard>
       )}
     </>
   );

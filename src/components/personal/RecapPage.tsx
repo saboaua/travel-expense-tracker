@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { PageShell } from "@/components/layout/PageShell";
 import { PageHeader } from "@/components/ui/page-header";
+import { IconTile } from "@/components/ui/icon-tile";
+import { SetupCard } from "@/components/ui/setup-card";
+import { CalendarDays } from "lucide-react";
 import { PersonalTabs } from "@/components/layout/PersonalTabs";
 import { RecapView } from "@/components/personal/RecapView";
 import { fetchRecap } from "@/lib/personal/recap-data";
@@ -21,17 +24,16 @@ export function RecapPage() {
   const recap = q.data?.recap ?? null;
   return (
     <PageShell size="form" className="space-y-4">
-      <PageHeader title="Monthly recap" description={`How ${monthName(month)} went.`} />
+      <PageHeader plain icon={<IconTile tone="reports" className="h-11 w-11"><CalendarDays className="h-[22px] w-[22px]" /></IconTile>} title="Monthly recap" description={`How ${monthName(month)} went.`} />
       <PersonalTabs />
       {q.loading && !q.data ? <p className="py-6 text-center text-sm text-muted-foreground" data-testid="recap-loading">Adding up {monthName(month)}…</p>
         : q.error && !q.data ? <p className="py-6 text-center text-sm text-muted-foreground" role="alert">{q.error}</p>
         : recap ? <RecapView recap={recap} full />
         : (
-          <div className="rounded-2xl border p-5 text-center" data-testid="recap-empty">
-            <p className="font-semibold">Nothing recorded in {monthName(month)}</p>
+          <SetupCard icon={CalendarDays} title={`Nothing recorded in ${monthName(month)}`} help="Your recap shows here on the 1st" bodyClassName="p-5 text-center" data-testid="recap-empty">
             <p className="mt-1 text-sm text-muted-foreground">Add receipts and spending during the month, and your recap shows here on the 1st.</p>
             <Link href="/personal/spend" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">Add a quick spend</Link>
-          </div>
+          </SetupCard>
         )}
     </PageShell>
   );

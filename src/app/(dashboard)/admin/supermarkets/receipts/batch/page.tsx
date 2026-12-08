@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { AlertTriangle, CalendarClock, History, ListChecks, Loader2, Layers, SlidersHorizontal } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
+import { Tabs } from "@/components/ui/tabs";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAccess } from "@/lib/use-access";
 import { formatDate } from "@/lib/utils";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
@@ -62,15 +64,14 @@ export default function ReceiptBatchPage() {
   return (
     <div className={`${PAGE_WIDTH.form} space-y-6 p-4 pb-24 md:p-8`} data-testid="batch-page">
       <BackLink href="/admin/supermarkets/receipts">Receipts to review</BackLink>
-      <PageHeader title="Batch reading" description="Receipts people upload are read together overnight, on their own schedule, away from the app's daytime traffic. Nothing here needs a page left open." />
+      <AdminTitle title="Batch reading" sub="Receipts people upload are read together overnight, on their own schedule, away from the app's daytime traffic. Nothing here needs a page left open." icon={Layers} tone="shop" chips={s ? <StatusChip soft>{s.waiting} waiting</StatusChip> : undefined} />
       {err && <Alert>{err}</Alert>}
       {!s && !err && <div className="h-40 animate-pulse rounded-2xl bg-muted" aria-hidden="true" />}
 
       {s && (
         <>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-lg">{run ? "Reading now" : s.settings.paused ? "Paused" : "Next reading"}</CardTitle></CardHeader>
-            <CardContent className="space-y-3" data-testid="batch-status">
+          <SetupCard icon={CalendarClock} title={run ? "Reading now" : s.settings.paused ? "Paused" : "Next reading"} help="When receipts are read" end={run ? <HeaderChip tone="good">Running</HeaderChip> : s.settings.paused ? <HeaderChip>Paused</HeaderChip> : undefined}>
+            <div className="space-y-3" data-testid="batch-status">
               {run ? (
                 <>
                   <p className="flex items-center gap-2 text-sm font-semibold"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{done} of {run.total || s.waiting + done} receipts read{run.failed ? `, ${run.failed} need a look` : ""}</p>
@@ -87,28 +88,27 @@ export default function ReceiptBatchPage() {
                   ? <Button variant="outline" className="h-11" disabled={busy} onClick={() => act({ action: "resume" })} data-testid="batch-resume">Resume</Button>
                   : <Button variant="outline" className="h-11" disabled={busy} onClick={() => act({ action: "pause" })} data-testid="batch-pause">Pause</Button>}
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </SetupCard>
 
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-lg">Right now</CardTitle></CardHeader>
-            <CardContent>
+          <SetupCard icon={ListChecks} title="Right now" help="Where the receipts are">
               <dl className="divide-y rounded-xl border text-sm" data-testid="batch-counts">
                 {[["Waiting to be read", s.waiting], ["Being read", s.reading], ["Ready to review", s.ready], ["Need attention", s.failed], ["Photos stored", s.stored]].map(([l, v]) => (
                   <div key={String(l)} className="flex justify-between gap-3 px-3 py-2"><dt>{l}</dt><dd className="font-semibold tabular-nums">{Number(v).toLocaleString()}</dd></div>
                 ))}
               </dl>
-            </CardContent>
-          </Card>
+          </SetupCard>
 
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-lg">How often</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div role="radiogroup" aria-label="Read every" className="flex gap-2">
-                {[2, 3, 4].map((d) => (
-                  <button key={d} type="button" role="radio" aria-checked={s.settings.interval_days === d} disabled={busy} onClick={() => act({ action: "interval", days: d })} className={`min-h-11 flex-1 rounded-xl border text-sm font-semibold ${s.settings.interval_days === d ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"}`} data-testid={`batch-every-${d}`}>Every {d} days</button>
-                ))}
-              </div>
+          <SetupCard icon={SlidersHorizontal} title="How often" help="How often receipts are read, and the limits">
+              <Tabs
+                semantics="group"
+                fullWidth
+                label="Read every"
+                value={String(s.settings.interval_days)}
+                onChange={(id) => { if (!busy) act({ action: "interval", days: Number(id) }); }}
+                testIdPrefix="batch-every"
+                options={[2, 3, 4].map((d) => ({ id: String(d), label: `Every ${d} days`, icon: CalendarClock, disabled: busy }))}
+              />
               <div className="grid grid-cols-3 gap-2">
                 {([["per_batch", "Per upload"], ["per_day", "Per person a day"], ["keep_days", "Keep photos (days)"]] as const).map(([k, l]) => (
                   <label key={k} className="text-xs font-semibold text-muted-foreground">{l}
@@ -118,13 +118,10 @@ export default function ReceiptBatchPage() {
               </div>
               <Button variant="outline" className="h-11" disabled={busy} onClick={() => act({ action: "caps", per_batch: Number(caps.per_batch), per_day: Number(caps.per_day), keep_days: Number(caps.keep_days) })} data-testid="batch-save-caps">Save limits</Button>
               <p className="text-xs text-muted-foreground">These limits are separate from the AI scan allowance. Photos are always deleted when a receipt is approved or rejected, and never kept longer than the days above.</p>
-            </CardContent>
-          </Card>
+          </SetupCard>
 
           {s.attention.length > 0 && (
-            <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-lg">Needs attention</CardTitle></CardHeader>
-              <CardContent>
+            <SetupCard icon={AlertTriangle} title="Needs attention" help="Receipts that could not be read" end={<HeaderChip>{s.attention.length}</HeaderChip>}>
                 <ul className="divide-y rounded-xl border" data-testid="batch-attention">
                   {s.attention.map((b) => (
                     <li key={b.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5 text-sm" data-testid="batch-attention-row">
@@ -134,13 +131,10 @@ export default function ReceiptBatchPage() {
                     </li>
                   ))}
                 </ul>
-              </CardContent>
-            </Card>
+            </SetupCard>
           )}
 
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-lg">Past runs</CardTitle></CardHeader>
-            <CardContent>
+          <SetupCard icon={History} title="Past runs" help="The latest readings">
               {s.runs.length === 0 ? <p className="text-sm text-muted-foreground">No run yet.</p> : (
                 <ul className="divide-y rounded-xl border text-sm" data-testid="batch-runs">
                   {s.runs.map((r) => (
@@ -148,8 +142,7 @@ export default function ReceiptBatchPage() {
                   ))}
                 </ul>
               )}
-            </CardContent>
-          </Card>
+          </SetupCard>
         </>
       )}
     </div>

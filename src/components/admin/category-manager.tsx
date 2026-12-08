@@ -123,7 +123,7 @@ export function CategoryManager({
     else await load();
   };
 
-  const iconBtn = "flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent disabled:opacity-30 disabled:hover:bg-transparent";
+  const iconBtn = "text-muted-foreground disabled:opacity-30";
 
   return (
     <div className="space-y-4">
@@ -205,15 +205,15 @@ export function CategoryManager({
                     </label>
                   )}
                   <span className="flex-1 md:w-4 md:flex-none" />
-                  <button type="button" className={iconBtn} disabled={i === 0} onClick={() => void move(i, -1)} aria-label={`Move ${row.name} up`}>
+                  <Button type="button" variant="ghost" size="icon" className={iconBtn} disabled={i === 0} onClick={() => void move(i, -1)} aria-label={`Move ${row.name} up`}>
                     <ArrowUp className="h-[18px] w-[18px]" aria-hidden="true" />
-                  </button>
-                  <button type="button" className={iconBtn} disabled={i === rows.length - 1} onClick={() => void move(i, 1)} aria-label={`Move ${row.name} down`}>
+                  </Button>
+                  <Button type="button" variant="ghost" size="icon" className={iconBtn} disabled={i === rows.length - 1} onClick={() => void move(i, 1)} aria-label={`Move ${row.name} down`}>
                     <ArrowDown className="h-[18px] w-[18px]" aria-hidden="true" />
-                  </button>
-                  <button type="button" className={`${iconBtn} text-red-600 hover:text-red-700`} onClick={() => void remove(row.id)} aria-label={`Delete ${row.name}`}>
+                  </Button>
+                  <Button type="button" variant="ghost" size="icon" className={`${iconBtn} text-red-600 hover:text-red-700`} onClick={() => void remove(row.id)} aria-label={`Delete ${row.name}`}>
                     <Trash2 className="h-[18px] w-[18px]" aria-hidden="true" />
-                  </button>
+                  </Button>
                 </div>
               </li>
             );

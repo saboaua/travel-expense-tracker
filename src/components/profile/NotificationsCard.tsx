@@ -3,7 +3,7 @@
 import { useBrand } from "@/lib/use-brand";
 import { useCallback, useEffect, useState } from "react";
 import { Bell } from "lucide-react";
-import { AccordionSection } from "@/components/ui/accordion";
+import { AccountCard } from "@/components/profile/AccountCard";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useAccess } from "@/lib/use-access";
@@ -142,7 +142,7 @@ export function NotificationsCard() {
   const status = !support ? "" : support === "ok" ? (state === "repair" ? "Needs repair" : state === "restore" ? "Off on this device. You had alerts on before" : state === "blocked" ? "Blocked in your phone's settings" : on ? "On for this device" : "Off") : support === "needs-install" ? "Add to Home Screen first" : "Not available here";
 
   return (
-    <AccordionSection id="notifications" title="Notifications" icon={<Bell />} tone="notifications" summary={configured === false ? "Not set up yet" : status} description="Get a message on this device when something needs you, even when the app is closed.">
+    <AccountCard id="notifications" title="Notifications" icon={Bell} summary={configured === false ? "Not set up yet" : status} description="Get a message on this device when something needs you, even when the app is closed.">
       <div className="space-y-4" data-testid="notifications-card">
         {configured === false && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">Alerts are not set up on the server yet, so they cannot be turned on. An admin needs to add the push keys.</p>}
         {support === "needs-install" && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"><strong className="font-semibold">On iPhone or iPad,</strong> add the app to your Home Screen first, then open it from there and turn alerts on.</p>}
@@ -221,7 +221,7 @@ export function NotificationsCard() {
           </div>
         </Section>
       </div>
-    </AccordionSection>
+    </AccountCard>
   );
 }
 
@@ -238,8 +238,8 @@ function StyleChoice({ id, current, onPick, title, sub, sample }: { id: PushDeta
   const { appName } = useBrand();
   const on = current === id;
   return (
-    <button type="button" role="radio" aria-checked={on} onClick={() => onPick(id)} data-testid={`push-style-${id}`}
-      className={`rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? "border-2 border-primary bg-primary/5" : "bg-card hover:bg-accent"}`}>
+    <Button type="button" variant="ghost" role="radio" aria-checked={on} onClick={() => onPick(id)} data-testid={`push-style-${id}`}
+      className={`h-auto flex-col items-stretch justify-start whitespace-normal rounded-xl border p-3 text-left font-normal ${on ? "border-2 border-primary bg-primary/5" : "bg-card"}`}>
       <span className="flex items-center gap-2.5">
         <span className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-primary" : "border-muted-foreground/60"}`} aria-hidden="true">{on && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}</span>
         <span><span className="block text-[15px] font-bold">{title}</span><span className="block text-[13px] text-muted-foreground">{sub}</span></span>
@@ -248,6 +248,6 @@ function StyleChoice({ id, current, onPick, title, sub, sample }: { id: PushDeta
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground" aria-hidden="true"><Bell className="h-4 w-4" /></span>
         <span className="text-[13px] leading-snug"><span className="block font-semibold">{appName}</span>{sample}</span>
       </span>
-    </button>
+    </Button>
   );
 }

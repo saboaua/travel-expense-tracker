@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, ChevronRight, FileText, FolderKanban, Plane } from "lucide-react";
-import { BusinessHeader, BusinessTabs } from "@/components/layout/BusinessTabs";
+import { Briefcase, CalendarDays, ChevronRight, FileText, FolderKanban, Plane, Users } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { BusinessTabs } from "@/components/layout/BusinessTabs";
+import { Title } from "@/components/personal/FixedCosts";
 import { PageShell } from "@/components/layout/PageShell";
-import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconTile } from "@/components/ui/icon-tile";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import type { IconTone } from "@/lib/icon-tones";
 import { useAccess } from "@/lib/use-access";
 import { useMyOrgs } from "@/lib/leave/use-leave";
@@ -30,34 +32,31 @@ export default function BusinessHubPage() {
     right: waiting > 0 ? `${waiting} waiting` : undefined,
   }] : [];
 
-  const group = (name: string, rows: Row[], id: string) => rows.length === 0 ? null : (
-    <section aria-labelledby={id} className="space-y-2" data-testid={id}>
-      <h2 id={id} className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{name}</h2>
-      <Card className="rounded-2xl px-4 py-1 md:px-5">
-        <ul className="divide-y">
-          {rows.map((t) => (
-            <li key={t.href}>
-              <Link href={t.href} data-testid={t.testId} className="group flex min-h-[64px] min-w-0 items-center gap-3 py-2.5">
-                <IconTile tone={t.tone} className="h-11 w-11"><t.icon className="h-[22px] w-[22px]" /></IconTile>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold leading-snug">{t.title}</span>
-                  <span className="block text-[13px] text-muted-foreground">{t.text}{t.right ? <> {"·"} <span className="font-semibold text-primary">{t.right}</span></> : null}</span>
-                </span>
-                <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Card>
-    </section>
+  const group = (name: string, help: string, icon: LucideIcon, rows: Row[], id: string) => rows.length === 0 ? null : (
+    <SetupCard icon={icon} title={name} help={help} end={<HeaderChip>{rows.length}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid={id}>
+      <ul className="divide-y">
+        {rows.map((t) => (
+          <li key={t.href}>
+            <Link href={t.href} data-testid={t.testId} className="group flex min-h-[64px] min-w-0 items-center gap-3 px-4 py-2.5 hover:bg-accent/40">
+              <IconTile tone={t.tone} className="h-11 w-11"><t.icon className="h-[22px] w-[22px]" /></IconTile>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold leading-snug">{t.title}</span>
+                <span className="block text-[13px] text-muted-foreground">{t.text}{t.right ? <> {"·"} <span className="font-semibold text-primary">{t.right}</span></> : null}</span>
+              </span>
+              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </SetupCard>
   );
 
   return (
     <PageShell size="wide">
-      <BusinessHeader title="Business" description="Trips, projects, reports and your team's vacation and sick leave." />
+      <Title title="Business" sub="Trips, projects, reports and your team's vacation and sick leave." icon={Briefcase} tone="travel" />
       <BusinessTabs title="Business" />
       {loaded && work.length + team.length === 0 ? <EmptyState icon={FolderKanban} tone="projects" title="Nothing here yet">Your role has no business tools. Ask an admin to give you access.</EmptyState> : (
-        <div className="space-y-4">{group("Work", work, "biz-work")}{group("Team", team, "biz-team")}</div>
+        <div className="grid items-start gap-4 lg:grid-cols-2"><div className="space-y-4">{group("Work", "Trips, projects and reports", Plane, work, "biz-work")}</div><div className="space-y-4">{group("Team", "Your people and their time away", Users, team, "biz-team")}</div></div>
       )}
     </PageShell>
   );

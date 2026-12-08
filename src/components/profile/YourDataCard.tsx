@@ -4,7 +4,7 @@ import { useBrand } from "@/lib/use-brand";
 import { useCallback, useEffect, useState } from "react";
 import { DatabaseBackup, Download, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { AccordionSection } from "@/components/ui/accordion";
+import { AccountCard } from "@/components/profile/AccountCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/sharing/Modal";
@@ -105,10 +105,10 @@ export function YourDataCard() {
 
   const mb = (b: number) => (b >= 1_048_576 ? `${(b / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
   return (
-    <AccordionSection
+    <AccountCard
       id="your-data"
       title="Your data"
-      icon={<DatabaseBackup />} tone="data"
+      icon={DatabaseBackup}
       summary={scheduled ? `Deletion on ${niceDate(scheduled)}` : "Download a copy, or delete your account"}
       badge={scheduled ? { text: "Deletion scheduled", tone: "attention" } : null}
       description="Take a copy of everything you have stored here, or remove it for good."
@@ -169,6 +169,6 @@ export function YourDataCard() {
           </div>
         </Modal>
       )}
-    </AccordionSection>
+    </AccountCard>
   );
 }

@@ -1,14 +1,15 @@
 "use client";
 
 import { TileButton } from "@/components/ui/TileButton";
-import { BackLink } from "@/components/ui/page-header";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { SetupCard } from "@/components/ui/setup-card";
+import { ToggleChip } from "@/components/ui/chip";
 import { Money } from "@/components/ui/money";
 import { SharedTrips } from "@/components/sharing/SharedTrips";
 import { Alert } from "@/components/ui/alert";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Plus, Hammer, Plane, ChevronRight, CloudOff } from "lucide-react";
 import { KIND_META, type PersonalKind } from "@/lib/personal/constants";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -19,7 +20,6 @@ import { applyRows, isRowSave, waitingRowIds } from "@/lib/row-outbox";
 import { OfflineNotice } from "@/components/OfflineNotice";
 import { TypeChip, TypeTile } from "@/components/personal/ProjectType";
 import { resolveType, typeId } from "@/lib/personal/project-types";
-import { cn } from "@/lib/utils";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
 
@@ -91,35 +91,22 @@ export function ProjectsList({ kind }: { kind: PersonalKind }) {
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 md:p-8 space-y-8`}>
       <BackLink href="/personal">Personal</BackLink>
-      <div className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-3 text-2xl font-bold md:text-3xl">{kind === "home_project" ? <TileButton id="projects" icon={Hammer} tone="projects" /> : <TileButton id="travel" icon={Plane} tone="travel" />}{meta.plural}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {kind === "home_project" ? "Home, car, boat or anything else: scan tickets and see what each project costs you" : "Scan receipts and see what a trip cost you"}
-          </p>
-        </div>
-        <Link href={`${meta.path}/new`}>
-          <Button className="w-full gap-2 sm:w-auto"><Plus className="h-4 w-4" /> New {meta.noun}</Button>
-        </Link>
-      </div>
+      <PageHeader plain icon={kind === "home_project" ? <TileButton id="projects" icon={Hammer} tone="projects" /> : <TileButton id="travel" icon={Plane} tone="travel" />} title={meta.plural} description={kind === "home_project" ? "Home, car, boat or anything else: scan tickets and see what each project costs you" : "Scan receipts and see what a trip cost you"} actions={<Link href={`${meta.path}/new`}><Button className="w-full gap-2 sm:w-auto"><Plus className="h-4 w-4" /> New {meta.noun}</Button></Link>} />
 
       <OfflineNotice savedAt={savedAt} writable />
       {error && <Alert>{error}</Alert>}
 
       {!loading && !error && rows.length === 0 && (
-        <Card>
-          <CardContent className="py-16 text-center">
+        <SetupCard icon={Icon} title={`No ${meta.plural.toLowerCase()} yet`} help="Create the first one" bodyClassName="py-16 text-center">
             <Icon className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-            <p className="mb-4 text-muted-foreground">No {meta.plural.toLowerCase()} yet</p>
             <Link href={`${meta.path}/new`}><Button><Plus className="mr-2 h-4 w-4" /> Create your first {meta.noun}</Button></Link>
-          </CardContent>
-        </Card>
+        </SetupCard>
       )}
 
       {kind === "home_project" && typesHere.length > 1 && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by type" data-testid="type-filter">
           {[["all", null] as const, ...typesHere].map(([id, t]) => (
-            <button key={id} type="button" onClick={() => setFilter(id)} aria-pressed={filter === id} className={cn("inline-flex min-h-[38px] items-center rounded-xl border px-3 text-[13.5px] font-bold", filter === id ? "border-primary bg-primary text-primary-foreground" : "bg-card")}>{t ? t.label : "All"}</button>
+            <ToggleChip key={id} on={filter === id} onClick={() => setFilter(id)}>{t ? t.label : "All"}</ToggleChip>
           ))}
         </div>
       )}

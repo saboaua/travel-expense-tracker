@@ -1,16 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { Ban, Check, ChevronLeft, Eye, Loader2, Mail, Share2, Unlink } from "lucide-react";
+import { Ban, Check, Eye, ListFilter, Loader2, Mail, Pencil, Share2, Unlink, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { BackLink } from "@/components/ui/page-header";
+import { Tabs } from "@/components/ui/tabs";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { StatusChip } from "@/components/ui/setup-card";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
 type Item = { id: string; kind: string; partner: string | null; partner_id: string | null; item: string | null; item_kind: string | null; at: string };
 type Page = { items: Item[]; more: boolean; partners: { id: string; name: string }[] };
 
-const FILTERS = [["all", "All"], ["views", "Views"], ["changes", "Changes"]] as const;
+const FILTERS = [["all", "All", ListFilter], ["views", "Views", Eye], ["changes", "Changes", Pencil]] as const;
 const KIND_LABEL: Record<string, string> = { loyalty_card: "Loyalty card", trip: "Trip dates", personal_trip: "Personal trip dates" };
 
 function sentence(i: Item) {
@@ -82,24 +85,14 @@ export default function SharingActivityPage() {
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 md:p-8`} data-testid="sharing-activity">
       <div>
-        <Link href="/profile#sharing" className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-primary"><ChevronLeft className="h-4 w-4" aria-hidden="true" /> Profile</Link>
-        <h1 className="text-2xl font-bold tracking-tight">Sharing activity</h1>
-        <p className="text-sm text-muted-foreground">See who looked at what you shared, and every change. Only you can see this.</p>
+        <BackLink href="/profile#sharing" className="mb-3">Profile</BackLink>
+        <PageTitle title="Sharing activity" sub="See who looked at what you shared, and every change. Only you can see this." icon={Share2} tone="sharing" chips={<StatusChip>{items.length}{more ? "+" : ""} {items.length === 1 ? "entry" : "entries"}</StatusChip>} />
       </div>
 
-      <div role="group" aria-label="Show" className="flex gap-1 rounded-2xl bg-muted p-1">
-        {FILTERS.map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className={cn("min-h-[44px] flex-1 rounded-xl text-sm font-medium", filter === k ? "bg-background font-semibold shadow-sm" : "text-muted-foreground")}>{label}</button>
-        ))}
-      </div>
+      <Tabs label="Show" semantics="group" size="md" fullWidth value={filter} onChange={(k) => setFilter(k as typeof filter)} options={FILTERS.map(([id, label, icon]) => ({ id, label, icon }))} />
 
       {partners.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Person">
-          {[{ id: "", name: "Everyone" }, ...partners].map((p) => {
-            const on = (partner ?? "") === p.id;
-            return <button key={p.id || "all"} type="button" aria-pressed={on} onClick={() => setPartner(p.id || null)} className={cn("min-h-[44px] whitespace-nowrap rounded-full border px-4 text-sm", on ? "border-primary bg-primary font-semibold text-primary-foreground" : "bg-background")}>{p.name}</button>;
-          })}
-        </div>
+        <Tabs chips label="Person" semantics="group" value={partner ?? ""} onChange={(id) => setPartner(id || null)} options={[{ id: "", name: "Everyone" }, ...partners].map((p) => ({ id: p.id, label: p.name, icon: Users }))} />
       )}
 
       {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}

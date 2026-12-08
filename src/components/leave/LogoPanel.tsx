@@ -38,7 +38,7 @@ export function LogoPanel({ s }: { s: OrgState }) {
   }
 
   return (
-    <Panel title="Company logo" hint="Shown beside the business name. PNG, JPG or WebP, up to 2 MB.">
+    <Panel icon={ImageUp} title="Company logo" hint="Shown beside the business name. PNG, JPG or WebP, up to 2 MB.">
       <Msg error={error} note={note} testId="logo" />
       <input ref={input} type="file" accept={LOGO_TYPES.join(",")} className="sr-only" tabIndex={-1} onChange={(e) => void pick(e)} data-testid="logo-file" aria-label="Choose a logo" />
       {org.logo ? (
@@ -50,11 +50,11 @@ export function LogoPanel({ s }: { s: OrgState }) {
           </div>
         </div>
       ) : (
-        <button type="button" disabled={busy} onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-muted-foreground/40 p-5 text-center transition-colors hover:bg-muted/50 disabled:opacity-60" data-testid="logo-add">
+        <Button type="button" variant="ghost" disabled={busy} onClick={() => input.current?.click()} className="h-auto w-full flex-col gap-1.5 whitespace-normal rounded-xl border-[1.5px] border-dashed border-muted-foreground/40 p-5 text-center font-normal md:h-auto" data-testid="logo-add">
           <ImageUp className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
           <span className="text-sm font-semibold">{busy ? "Saving…" : "Add your logo"}</span>
           <span className="text-xs text-muted-foreground">PNG, JPG or WebP, up to 2 MB</span>
-        </button>
+        </Button>
       )}
     </Panel>
   );

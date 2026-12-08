@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Bell, Send } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Msg, Panel } from "@/components/leave/parts";
@@ -54,7 +56,7 @@ export function NoticesTab({ s }: { s: OrgState }) {
     <div className="space-y-3" data-testid="leave-notices">
       <Msg error={error} testId="notices" />
       {NOTICE_EVENTS.map((ev) => (
-        <Panel key={ev.id} title={ev.label} testId={`notice-${ev.id}`}>
+        <Panel key={ev.id} icon={Bell} title={ev.label} testId={`notice-${ev.id}`}>
           <div className="flex flex-wrap gap-x-5">
             {ROLES.map((r) => (
               <label key={r.id} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" disabled={busy} checked={!!roleRule(ev.id, r.id)} onChange={(e) => void toggleRole(ev.id, r.id, e.target.checked)} data-testid={`notice-${ev.id}-${r.id}`} />{r.label}</label>
@@ -62,7 +64,7 @@ export function NoticesTab({ s }: { s: OrgState }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {people(ev.id).map((r) => (
-              <span key={r.id} className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-sm" data-testid="notice-person">{nameOf(r)}<button type="button" className="min-h-8 min-w-8 text-base leading-none" aria-label={`Stop telling ${nameOf(r)}`} disabled={busy} onClick={() => void removeRule(r.id)}>×</button></span>
+              <span key={r.id} className="inline-flex items-center gap-1 rounded-full border bg-card py-0.5 pl-3 pr-1 text-sm font-semibold" data-testid="notice-person">{nameOf(r)}<Button type="button" variant="ghost" className="h-8 w-8 rounded-full p-0 text-base leading-none md:h-8" aria-label={`Stop telling ${nameOf(r)}`} disabled={busy} onClick={() => void removeRule(r.id)}>×</Button></span>
             ))}
           </div>
           <div>
@@ -74,7 +76,7 @@ export function NoticesTab({ s }: { s: OrgState }) {
           </div>
         </Panel>
       ))}
-      <Panel title="Send by" hint="Notices never include dates or amounts. Details are inside the app, for people allowed to see them. Anyone who isn't the owner, HR or an approver only hears that a team member is away.">
+      <Panel icon={Send} title="Send by" hint="Notices never include dates or amounts. Details are inside the app, for people allowed to see them. Anyone who isn't the owner, HR or an approver only hears that a team member is away.">
         <div className="flex items-center justify-between"><span className="text-sm">Push</span><Switch checked={org.notify_push} onChange={(v) => void channel("notify_push", v)} label="Send by push" disabled={busy} testId="notice-push" /></div>
         <div className="flex items-center justify-between"><span className="text-sm">Email</span><Switch checked={org.notify_email} onChange={(v) => void channel("notify_email", v)} label="Send by email" disabled={busy} testId="notice-email" /></div>
       </Panel>

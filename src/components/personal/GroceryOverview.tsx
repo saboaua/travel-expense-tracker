@@ -4,15 +4,17 @@ import { TileButton } from "@/components/ui/TileButton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PaidFilter, NO_FILTER, applyPaidFilter } from "@/components/personal/PaidFilter";
 import { CardsThisMonth } from "@/components/personal/CardsThisMonth";
-import { BackLink } from "@/components/ui/page-header";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { IconTile } from "@/components/ui/icon-tile";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { Money } from "@/components/ui/money";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChevronLeft, ChevronRight, Users, Globe, CloudOff, Plus, TrendingUp, ShoppingCart, ShoppingBag } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { BarChart3, ChevronLeft, ChevronRight, Users, Globe, CloudOff, Plus, Receipt, TrendingUp, ShoppingCart, ShoppingBag, Trophy, Zap } from "lucide-react";
 import { Bars } from "@/components/personal/Bars";
 import { categoryTotals, monthlyTotals, monthOf, percentChange, topItems, type ReceiptLite } from "@/lib/personal/grocery";
 import { fetchMonthItems, fetchOverview, monthItemsKey, monthItemsLoaded, overviewItemsWithWaiting, overviewKey, type Overview } from "@/lib/offline-grocery";
@@ -172,25 +174,23 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
     <div className={`${PAGE_WIDTH.wide} space-y-6 p-4 pb-28 md:p-8`}>
       <BackLink href="/personal">Personal</BackLink>
 
-      <div className="space-y-4 border-b pb-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h1 className="flex items-center gap-3 text-2xl font-bold md:text-3xl">{rtype && <TypeIcon icon={rtype.icon} color={rtype.color} className="h-10 w-10" />}{!typed && (shopping ? <TileButton id="shopping" icon={ShoppingBag} tone="projects" /> : <TileButton id="groceries" icon={ShoppingCart} tone="groceries" />)}{typed ? rtype?.name ?? "Receipts" : shopping ? "Shopping" : "Groceries"}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{typed ? "Your receipts of this type, month by month" : shopping ? "Clothes, electronics, home and other stores" : "Monthly spending, categories and item price changes"}</p>
-          </div>
-          <Link href={`${base}/new`} className="block max-md:hidden md:shrink-0"><Button className="h-12 w-full gap-2 rounded-2xl text-base shadow-md shadow-primary/30 md:h-11 md:w-auto md:px-8"><Plus className="h-5 w-5" /> {typed ? "Scan receipt" : shopping ? "Scan shopping receipt" : "Scan receipt"}</Button></Link>
-        </div>
+      <div className="space-y-4">
+        <PageHeader plain
+          icon={typed ? (rtype ? <TypeIcon icon={rtype.icon} color={rtype.color} className="h-11 w-11" /> : <IconTile tone="projects" className="h-11 w-11"><Receipt className="h-[22px] w-[22px]" /></IconTile>) : shopping ? <TileButton id="shopping" icon={ShoppingBag} tone="projects" /> : <TileButton id="groceries" icon={ShoppingCart} tone="groceries" />}
+          title={typed ? rtype?.name ?? "Receipts" : shopping ? "Shopping" : "Groceries"}
+          description={typed ? "Your receipts of this type, month by month" : shopping ? "Clothes, electronics, home and other stores" : "Monthly spending, categories and item price changes"}
+          actions={<>{thisMonth && <StatusChip soft>{thisMonth.count} receipt{thisMonth.count !== 1 ? "s" : ""} this month</StatusChip>}<Link href={`${base}/new`} className="block max-md:hidden md:shrink-0"><Button className="h-11 w-full gap-2 md:w-auto md:px-6"><Plus className="h-5 w-5" /> {typed ? "Scan receipt" : shopping ? "Scan shopping receipt" : "Scan receipt"}</Button></Link></>} />
         {rtype && <TypeActions type={rtype} all={types} onChanged={reloadTypes} />}
         {!shopping && (
           <Link href="/personal/groceries/prices" data-testid="prices-link" className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card p-3 shadow-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300"><TrendingUp className="h-5 w-5" aria-hidden="true" /></span>
+            <IconTile tone="groceries" className="h-11 w-11"><TrendingUp className="h-5 w-5" /></IconTile>
             <span className="min-w-0 flex-1"><b className="block text-sm">Prices</b><span className="block text-xs text-muted-foreground">Search any item, see what you buy and your best store</span></span>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </Link>
         )}
         {!shopping && (
           <Link href="/personal/household" data-testid="household-link" className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card p-3 shadow-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300"><Users className="h-5 w-5" aria-hidden="true" /></span>
+            <IconTile tone="sharing" className="h-11 w-11"><Users className="h-5 w-5" /></IconTile>
             <span className="min-w-0"><b className="block text-sm">Household</b><span className="block text-xs text-muted-foreground">One shopping list and the spending you share</span></span>
           </Link>
         )}
@@ -198,14 +198,14 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
 
       {!shopping && (
         <Link href="/personal/shopping" data-testid="to-shopping" className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-sm shadow-sm transition-colors hover:bg-muted/50">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300"><ShoppingBag className="h-5 w-5" aria-hidden="true" /></span>
+          <IconTile tone="shopping" className="h-9 w-9"><ShoppingBag className="h-5 w-5" /></IconTile>
           <span className="min-w-0 flex-1">Looking for clothes, electronics or home items? They are in <strong>Shopping</strong>.</span>
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </Link>
       )}
       {shopping && !typed && (
         <Link href="/personal/shopping/online" data-testid="to-online" className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-sm shadow-sm transition-colors hover:bg-muted/50">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300"><Globe className="h-5 w-5" aria-hidden="true" /></span>
+          <IconTile tone="reports" className="h-9 w-9"><Globe className="h-5 w-5" /></IconTile>
           <span className="min-w-0 flex-1">Bought on Amazon, AliExpress or eBay? See <strong>Online shopping</strong>.</span>
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </Link>
@@ -253,20 +253,18 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
           </Card>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1">
-            <Card><CardHeader><CardTitle className="text-base">{shopping ? "By category" : "Spending by category"}</CardTitle></CardHeader><CardContent>{itemsReady ? <Bars rows={catRows} currency={calc} /> : <p className="text-sm text-muted-foreground" data-testid="items-loading" role="status">{olderFailed === month ? "This month's lines are not saved on this phone. Connect to see them." : "Loading this month's lines…"}</p>}</CardContent></Card>
-            <Card><CardHeader><CardTitle className="text-base">Last months</CardTitle></CardHeader><CardContent><Bars rows={trend} currency={calc} /></CardContent></Card>
+            <SetupCard icon={BarChart3} title={shopping ? "By category" : "Spending by category"} help={monthLabel(month)}>{itemsReady ? <Bars rows={catRows} currency={calc} /> : <p className="text-sm text-muted-foreground" data-testid="items-loading" role="status">{olderFailed === month ? "This month's lines are not saved on this phone. Connect to see them." : "Loading this month's lines…"}</p>}</SetupCard>
+            <SetupCard icon={BarChart3} title="Last months" help="Total per month"><Bars rows={trend} currency={calc} /></SetupCard>
           </div>
 
           {itemsReady && top.length > 0 && (
-            <Card><CardHeader><CardTitle className="text-base">Where the money went (top items)</CardTitle></CardHeader><CardContent><Bars rows={top.map((t) => ({ label: `${t.name} (${t.count}x)`, value: t.total }))} currency={calc} /></CardContent></Card>
+            <SetupCard icon={Trophy} title="Where the money went" help="Top items"><Bars rows={top.map((t) => ({ label: `${t.name} (${t.count}x)`, value: t.total }))} currency={calc} /></SetupCard>
           )}
 
           </div>
           <div className="min-w-0 space-y-6">
           <CardsThisMonth receipts={monthReceipts} month={month} currency={calc} label={typed ? rtype?.name ?? "Receipts" : shopping ? "Shopping" : "Groceries"} withSubs={shopping} />
-          <Card>
-            <CardHeader><CardTitle className="text-base">Receipts in {monthLabel(month)}</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
+          <SetupCard icon={Receipt} title={`Receipts in ${monthLabel(month)}`} help="Tap one to see the items" end={<HeaderChip>{shownReceipts.length}</HeaderChip>} bodyClassName="space-y-2">
               {removeError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200">{removeError}</p>}
               <PaidFilter all={monthReceipts} shown={shownReceipts} filter={paidFilter} onChange={setPaidFilter} />
               {monthReceipts.length === 0 ? <p className="text-sm text-muted-foreground">No receipts this month.</p> : shownReceipts.length === 0 ? <p className="text-sm text-muted-foreground">No receipts for this choice.</p> : shownReceipts.map((r) => (
@@ -276,20 +274,18 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
                   <div className="flex shrink-0 flex-col items-end pl-3"><p className={`whitespace-nowrap font-semibold ${r.prices_only ? "text-muted-foreground" : ""}`}><Money amount={paidIn(r).total} currency={paidIn(r).currency} /></p>{everything && paidIn(r).currency !== BASE_CURRENCY && <p className="whitespace-nowrap text-xs text-muted-foreground">≈ <Money amount={r.total} currency={BASE_CURRENCY} /></p>}<PaidTag paid={r.paid_with} /></div>
                 </ReceiptRow>
               ))}
-            </CardContent>
-          </Card>
+          </SetupCard>
           {quick.rows.length > 0 && (
-            <Card data-testid="type-quick">
-              <CardHeader><CardTitle className="text-base">Quick spends in {monthLabel(month)}</CardTitle></CardHeader>
-              <CardContent className="space-y-2">
+            <SetupCard icon={Zap} title={`Quick spends in ${monthLabel(month)}`} help="No receipt" data-testid="type-quick" bodyClassName="space-y-2">
+              <>
                 {quick.rows.map((x) => (
                   <Link key={x.id} href="/personal/spend" className="flex items-center gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50">
                     <div className="min-w-0 flex-1"><p className="font-medium">{x.merchant || x.category}</p><p className="text-xs text-muted-foreground">{formatDate(x.expense_date)} · No receipt</p></div>
                     <p className="shrink-0 whitespace-nowrap font-semibold"><Money amount={Number(x.amount)} currency={x.currency} /></p>
                   </Link>
                 ))}
-              </CardContent>
-            </Card>
+              </>
+            </SetupCard>
           )}
           </div>
         </div>

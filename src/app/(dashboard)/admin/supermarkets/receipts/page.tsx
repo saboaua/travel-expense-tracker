@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Download } from "lucide-react";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { ClipboardCheck, Download, Layers, X } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { HeaderAction, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/lib/use-access";
@@ -69,9 +71,15 @@ export default function ReceiptReviewPage() {
   return (
     <div className={`${PAGE_WIDTH.form} space-y-5 p-4 pb-24 md:p-8`} data-testid="receipts-page">
       <BackLink href="/admin/supermarkets/community">Community prices</BackLink>
-      <PageHeader title="Receipts to review" description="Prices read from receipts people uploaded. Approve them to add the prices to the community. The photo is deleted when you decide." />
+      <AdminTitle
+        title="Receipts to review"
+        sub="Prices read from receipts people uploaded. Approve them to add the prices to the community. The photo is deleted when you decide."
+        icon={ClipboardCheck}
+        tone="shop"
+        chips={items ? <StatusChip soft>{items.length} to review</StatusChip> : undefined}
+      />
       <div className="flex flex-wrap gap-2">
-        <Link href="/admin/supermarkets/receipts/batch" className="inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-semibold hover:bg-muted" data-testid="receipts-batch-link">Batch reading</Link>
+        <Link href="/admin/supermarkets/receipts/batch" className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-sm font-semibold hover:bg-muted" data-testid="receipts-batch-link"><Layers className="h-4 w-4" aria-hidden="true" />Batch reading</Link>
         <a href="/api/admin/receipt-uploads?export=1" download className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-sm font-semibold hover:bg-muted" data-testid="receipts-export"><Download className="h-4 w-4" aria-hidden="true" />Import file</a>
       </div>
       {err && <Alert>{err}</Alert>}
@@ -80,14 +88,13 @@ export default function ReceiptReviewPage() {
 
       {items && (items.length === 0 ? <p className="rounded-2xl border p-4 text-sm text-muted-foreground" data-testid="receipts-empty">Nothing to review. Receipts show up here after the next batch reading.</p> : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3">
-            <p className="text-sm"><b>{clean}</b> clean, <b>{look}</b> need a look</p>
-            <Button className="h-11" disabled={busy || clean === 0} onClick={approveClean} data-testid="receipts-approve-clean">Approve {clean} clean</Button>
-          </div>
+          <SetupCard icon={ClipboardCheck} title="Receipts waiting" help={<><b>{clean}</b> clean, <b>{look}</b> need a look</>} end={
+            <HeaderAction disabled={busy || clean === 0} onClick={approveClean} data-testid="receipts-approve-clean">Approve {clean} clean</HeaderAction>
+          }>
           <ul className="space-y-2" data-testid="receipts-list">
             {items.map((i) => (
               <li key={i.id} className="overflow-hidden rounded-2xl border bg-card" data-testid="receipt-item">
-                <button type="button" onClick={() => show(i.id)} aria-expanded={open === i.id} className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left">
+                <Button type="button" variant="ghost" onClick={() => show(i.id)} aria-expanded={open === i.id} className="h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-none px-3 py-2 text-left font-normal">
                   <span className="min-w-0 flex-1"><b className="block truncate text-sm">{i.store || "No shop name"}</b><span className="text-xs text-muted-foreground">{i.price_count} price{i.price_count === 1 ? "" : "s"} · {formatDate(i.created_at.slice(0, 10))}</span></span>
                   {i.flags.clean ? <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">Clean</span> : (
                     <span className="flex flex-wrap justify-end gap-1">
@@ -96,7 +103,7 @@ export default function ReceiptReviewPage() {
                       {i.flags.noPrices && <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">No prices</span>}
                     </span>
                   )}
-                </button>
+                </Button>
                 {open === i.id && (
                   <div className="space-y-3 border-t p-3" data-testid="receipt-detail">
                     {!detail ? <p className="text-sm text-muted-foreground">Loading…</p> : (
@@ -114,7 +121,7 @@ export default function ReceiptReviewPage() {
                                   <input aria-label="Product" value={r.product} onChange={(e) => patch(n, { product: e.target.value })} className={`${input} min-w-0 flex-1 ${r.farOff ? "border-amber-500" : ""}`} />
                                   <input aria-label="Price" inputMode="decimal" value={r.price} onChange={(e) => patch(n, { price: e.target.value })} className={`${input} w-20 text-right tabular-nums ${r.farOff ? "border-amber-500" : ""}`} />
                                   <select aria-label="Unit" value={r.unit ?? ""} onChange={(e) => patch(n, { unit: e.target.value || null })} className={`${input} w-16`}><option value="">each</option><option value="kg">kg</option><option value="lb">lb</option><option value="g">g</option></select>
-                                  <button type="button" aria-label="Remove this line" onClick={() => setDetail({ ...detail, rows: detail.rows.filter((_, j) => j !== n) })} className="min-h-10 px-2 text-muted-foreground">×</button>
+                                  <Button type="button" variant="ghost" size="icon" aria-label="Remove this line" onClick={() => setDetail({ ...detail, rows: detail.rows.filter((_, j) => j !== n) })} className="text-muted-foreground"><X className="h-4 w-4" aria-hidden="true" /></Button>
                                 </li>
                               ))}
                             </ul>
@@ -132,6 +139,7 @@ export default function ReceiptReviewPage() {
               </li>
             ))}
           </ul>
+          </SetupCard>
         </>
       ))}
     </div>

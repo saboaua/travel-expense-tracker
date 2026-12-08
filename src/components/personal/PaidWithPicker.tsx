@@ -1,6 +1,7 @@
 "use client";
 
 import { Banknote, CreditCard, Landmark } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { PAID_WITH, rememberPaid, type PaidWith } from "@/lib/paid-with";
 
 const ICON = { cash: Banknote, debit: Landmark, credit: CreditCard } as const;
@@ -15,11 +16,11 @@ export function PaidWithPicker({ value, onChange, required = false, remember = t
           const on = value === o.id;
           const Icon = ICON[o.id];
           return (
-            <button key={o.id} type="button" role="radio" aria-checked={on} data-testid={`paid-${o.id}`}
+            <Button variant="ghost" key={o.id} type="button" role="radio" aria-checked={on} data-testid={`paid-${o.id}`}
               onClick={() => { const next = on && !required ? null : o.id; if (next && remember) rememberPaid(next); onChange(next); }}
-              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl border-2 text-[13px] font-bold transition-colors ${on ? "border-primary bg-primary/5 text-primary" : "border-border text-foreground/80 hover:bg-muted"}`}>
+              className={`h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl border-2 text-[13px] font-bold transition-colors ${on ? "border-primary bg-primary/5 text-primary" : "border-border text-foreground/80 hover:bg-muted"}`}>
               <Icon className="h-5 w-5" aria-hidden="true" />{o.label}
-            </button>
+            </Button>
           );
         })}
       </div>

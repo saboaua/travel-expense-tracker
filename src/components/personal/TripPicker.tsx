@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Briefcase, Check, Globe, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatDateRange } from "@/lib/utils";
@@ -44,19 +45,19 @@ export function TripPicker({ trips, value, suggested, onChange }: { trips: TripC
           const on = t.ref === value;
           const Icon = t.kind === "trip" ? Briefcase : Globe;
           return (
-            <button key={t.ref} type="button" role="radio" aria-checked={on} onClick={() => onChange(t.ref)} data-testid={`during-${t.ref}`}
-              className={`flex min-h-14 w-full items-center gap-3 rounded-xl border-2 p-2.5 text-left transition-colors ${on ? "border-primary bg-primary/5" : "border-border hover:bg-muted"}`}>
+            <Button variant="ghost" key={t.ref} type="button" role="radio" aria-checked={on} onClick={() => onChange(t.ref)} data-testid={`during-${t.ref}`}
+              className={`h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto flex min-h-14 w-full items-center gap-3 rounded-xl border-2 p-2.5 text-left transition-colors ${on ? "border-primary bg-primary/5" : "border-border hover:bg-muted"}`}>
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${on ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}><Icon className="h-5 w-5" aria-hidden="true" /></span>
               <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{t.label}</span>
                 <span className="block truncate text-xs text-muted-foreground">{t.kind === "trip" ? "Business trip" : "Personal trip"}{t.start ? ` · ${formatDateRange(t.start, t.end)}` : ""}{t.ref === suggested ? " · On that day" : ""}</span></span>
               {on && <Check className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />}
-            </button>
+            </Button>
           );
         })}
-        <button type="button" role="radio" aria-checked={value === null} onClick={() => onChange(null)} data-testid="during-none"
-          className={`flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-3 text-left text-sm font-semibold ${value === null ? "border-primary bg-primary/5" : "border-border hover:bg-muted"}`}>
+        <Button variant="ghost" type="button" role="radio" aria-checked={value === null} onClick={() => onChange(null)} data-testid="during-none"
+          className={`h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-3 text-left text-sm font-semibold ${value === null ? "border-primary bg-primary/5" : "border-border hover:bg-muted"}`}>
           <X className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Not on a trip
-        </button>
+        </Button>
       </div>
       <p className="text-xs text-muted-foreground">This stays a personal receipt. It never adds to the business trip.</p>
     </div>

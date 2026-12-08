@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Users, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/confirm";
@@ -88,12 +90,8 @@ export function PeopleTab({ s }: { s: OrgState }) {
     <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]" data-testid="leave-people">
       <div className="space-y-3 lg:col-start-1 lg:row-start-1">
       <Msg error={error} note={note} />
-      <section className="rounded-2xl border bg-card p-4 md:p-5" data-testid="lp-people">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <div><h3 className="text-lg font-bold leading-tight">People</h3><p className="text-xs text-muted-foreground">Active members and pending workspace invitations.</p></div>
-        <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium tabular-nums" data-testid="leave-places">{s.used} of {s.limit} places used</span>
-      </div>
-      {full && <p className="mb-3 text-xs text-muted-foreground">Your plan has no free places left. A business plan adds more.</p>}
+      <SetupCard icon={Users} title="People" help="Active members and pending invitations" end={<span data-testid="leave-places"><HeaderChip>{s.used} of {s.limit} places used</HeaderChip></span>} bodyClassName="space-y-0 px-4 py-4" data-testid="lp-people">
+      {full && <p className="mb-3 rounded-xl bg-muted p-3 text-xs text-muted-foreground">Your plan has no free places left. A business plan adds more.</p>}
       <ul className="divide-y" data-testid="lp-list">
         {sorted.map((m) => {
           const st = inviteState(m, new Date());
@@ -128,10 +126,10 @@ export function PeopleTab({ s }: { s: OrgState }) {
           );
         })}
       </ul>
-      </section>
+      </SetupCard>
       </div>
       <form onSubmit={add} className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <Panel title="Add a person" hint="They join when they sign in with this email address, within 14 days." testId="leave-add">
+        <Panel icon={UserPlus} title="Add a person" hint="They join when they sign in with this email address, within 14 days." testId="leave-add">
           <NameInputs id="lp-name" first={first} last={last} number={number} onFirst={setFirst} onLast={setLast} onNumber={setNumber} />
           <Field id="lp-email" label="Email"><Input id="lp-email" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" className="h-12" data-testid="lp-email" /></Field>
           <div className="grid grid-cols-2 gap-2">

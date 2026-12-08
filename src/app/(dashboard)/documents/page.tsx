@@ -1,5 +1,7 @@
 import { PageShell } from "@/components/layout/PageShell";
 import { BackLink } from "@/components/ui/page-header";
+import { Plane } from "lucide-react";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import Link from "next/link";
 import { loadPermissions } from "@/lib/access-server";
 import { createClient } from "@/lib/supabase/server";
@@ -33,14 +35,11 @@ export default async function DocumentsPage() {
 
   return (
     <PageShell size="wide" className="pb-28 md:pb-8">
-      {canSeePersonal && (
-        <BackLink href="/personal">Personal</BackLink>
-      )}
+      <BackLink href={canSeePersonal ? "/personal" : "/business"}>{canSeePersonal ? "Personal" : "Business"}</BackLink>
       <DocumentsManager defaultKind="passport" />
 
       {tripDocs.length > 0 && (
-        <section className="rounded-xl border bg-card p-5 shadow-sm">
-          <h2 className="mb-3 text-base font-semibold">Trip documents</h2>
+        <SetupCard icon={Plane} title="Trip documents" help="Documents you added to a trip" end={<HeaderChip>{tripDocs.length}</HeaderChip>}>
           <ul className="divide-y">
             {tripDocs.map((d) => (
               <li key={d.id} className="flex items-center justify-between gap-3 py-2 text-sm">
@@ -49,7 +48,7 @@ export default async function DocumentsPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </SetupCard>
       )}
     </PageShell>
   );

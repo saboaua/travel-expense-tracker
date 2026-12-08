@@ -1,16 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Briefcase, Coins, Home, ShoppingBasket } from "lucide-react";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { Briefcase, Coins, Home, Receipt, ShoppingBasket, Tag } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
+import { CATEGORY_TOOLS } from "@/lib/admin-tools";
 import { Tabs } from "@/components/ui/tabs";
 import { AccordionGroup, AccordionSection } from "@/components/ui/accordion";
 import { CategoryManager } from "@/components/admin/category-manager";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
 const TRAVEL_TABS = [
-  { id: "receipts", label: "Receipts" },
-  { id: "trips", label: "Trip types" },
+  { id: "receipts", label: "Receipts", icon: Receipt },
+  { id: "trips", label: "Trip types", icon: Briefcase },
 ] as const;
 
 /** All category lists in one place: Travel (receipt categories and trip types) and Groceries. One section open at a time. */
@@ -23,8 +26,8 @@ export default function AdminCategoriesPage() {
 
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 md:p-8 pb-24 space-y-6`}>
-      <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader title="Categories" description={<>Edit, reorder or create the categories offered on receipts, trips, groceries, the house and Quick spend.</>} />
+      <BackLink href="/admin/settings">Admin</BackLink>
+      <AdminTitle title="Categories" sub="Edit, reorder or create the categories offered on receipts, trips, groceries, the house and Quick spend." icon={Tag} tone="projects" chips={<StatusChip soft>{CATEGORY_TOOLS.length} lists</StatusChip>} />
 
       <AccordionGroup className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
         <AccordionSection id="travel" title="Travel" icon={<Briefcase />} tone="travel" summary={travelSummary}>
@@ -33,7 +36,7 @@ export default function AdminCategoriesPage() {
             label="Travel lists"
             value={tab}
             onChange={(id) => setTab(id as typeof tab)}
-            options={TRAVEL_TABS.map((t) => ({ id: t.id, label: t.label }))}
+            options={TRAVEL_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon }))}
             fullWidth
           />
           {/* both lists stay mounted (one hidden), so a name being typed is not lost when switching */}

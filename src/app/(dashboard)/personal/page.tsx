@@ -9,10 +9,10 @@ import { useTileColors } from "@/lib/use-tile-colors";
 import { TILE_IDS, type TileId } from "@/lib/tile-colors";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { Card } from "@/components/ui/card";
+import { SetupCard, HeaderChip } from "@/components/ui/setup-card";
 import { IconTile } from "@/components/ui/icon-tile";
 import type { IconTone } from "@/lib/icon-tones";
-import { Fuel, PiggyBank, ShoppingCart, Hammer, Home, Plane, ChevronRight, FolderOpen, CreditCard, TrendingUp, Repeat, Coins, Zap, Landmark, Mail, Plus, Send, Wallet, ShoppingBag, Tag, BellRing, Search } from "lucide-react";
+import { Fuel, PiggyBank, ShoppingCart, Hammer, Home, Plane, ChevronRight, FolderOpen, CreditCard, TrendingUp, Repeat, Coins, Zap, Landmark, Mail, Plus, Send, Wallet, ShoppingBag, Tag, BellRing, Search, Clock, ListChecks, Bot } from "lucide-react";
 import { PersonalTabs } from "@/components/layout/PersonalTabs";
 import { useAccess } from "@/lib/use-access";
 import { useSharing } from "@/lib/use-sharing";
@@ -148,7 +148,6 @@ export default function PersonalHubPage() {
     { href: "/personal/travel", title: "Personal Travel", icon: Plane, tone: "travel", strong: !!stats && stats.trips.count > 0,
       text: !stats ? "\u00a0" : stats.trips.count > 0 ? `${stats.trips.count} active \u00b7 ${formatCurrency(stats.trips.spent, stats.currency)} spent` : "No active trips \u00b7 tap to start one" },
   ];
-  const label = "text-xs font-semibold uppercase tracking-wider text-muted-foreground";
   type Row = { href: string; title: string; icon: typeof ShoppingCart; tone: IconTone; color?: string; text: string; strong?: boolean; add?: { href: string; label: string; aria?: string }; right?: string; testId?: string };
   const money: Row[] = [
     { href: "/personal/budget", title: "Monthly budget", icon: Wallet, tone: "spend", text: "Set or change what you plan to spend each month" },
@@ -177,10 +176,14 @@ export default function PersonalHubPage() {
     { href: "/profile#telegram", title: "Telegram", icon: Send, tone: "notifications", text: "Reminders, and saving by chat (Pro)" },
   ];
 
+  const GROUP_META: Record<string, { icon: typeof Wallet; help: string }> = {
+    "org-money": { icon: Wallet, help: "Spending, budget and bills" },
+    "org-track": { icon: ListChecks, help: "Things you keep an eye on" },
+    "org-reminders": { icon: BellRing, help: "Alerts at the right time" },
+    "org-auto": { icon: Bot, help: "Added for you from email and chat" },
+  };
   const group = (name: string, rows: Row[], id: string) => rows.length === 0 ? null : (
-    <section aria-labelledby={id} className="space-y-2" data-testid={id}>
-      <h2 id={id} className={`${label} pt-2`}>{name}</h2>
-      <Card className="rounded-2xl px-4 py-1 md:px-5">
+    <SetupCard icon={GROUP_META[id].icon} title={name} help={GROUP_META[id].help} end={<HeaderChip>{plural(rows.length, "item")}</HeaderChip>} data-testid={id} bodyClassName="space-y-0 px-4 py-1 md:px-5">
         <ul className="divide-y">
           {rows.map((t) => (
             <li key={t.href + t.title} className="flex items-center gap-2">
@@ -199,13 +202,12 @@ export default function PersonalHubPage() {
             </li>
           ))}
         </ul>
-      </Card>
-    </section>
+    </SetupCard>
   );
 
   return (
     <PageShell size="wide" className="space-y-4">
-      <PageHeader title="Personal" description="Set up everything here. Your dashboard shows what you add." />
+      <PageHeader plain icon={<IconTile tone="home" className="h-11 w-11"><Home className="h-[22px] w-[22px]" /></IconTile>} title="Personal" description="Set up everything here. Your dashboard shows what you add." />
       <PersonalTabs />
       <h2 className="sr-only">Organizer</h2>
 
@@ -227,8 +229,7 @@ export default function PersonalHubPage() {
 
       {/* Desktop only: what is coming up soonest. Phones and tablets keep the page as it is. */}
       <aside className="hidden space-y-4 lg:block" aria-label="Coming up" data-testid="coming-up">
-        <p className={`${label} pt-2`}>Coming up</p>
-        <Card className="rounded-2xl px-5 py-1">
+        <SetupCard icon={Clock} title="Coming up" help="The next few weeks" bodyClassName="space-y-0 px-5 py-1">
           {comingUp === null ? (
             <p className="py-5 text-sm text-muted-foreground">&nbsp;</p>
           ) : comingUp.length === 0 ? (
@@ -245,7 +246,7 @@ export default function PersonalHubPage() {
               ))}
             </ul>
           )}
-        </Card>
+        </SetupCard>
         <p className="text-[13px] leading-relaxed text-muted-foreground">The soonest few payments, IPTV clients ending (admins) and trips.</p>
       </aside>
       </div>

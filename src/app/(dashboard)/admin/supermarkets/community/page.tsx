@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Download } from "lucide-react";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BookOpen, Download, FileSpreadsheet, Globe, History, Upload, Users } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { CountryField } from "@/components/admin/CountryField";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAccess } from "@/lib/use-access";
 import { formatDate } from "@/lib/utils";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
@@ -79,40 +80,38 @@ export default function AdminCommunityPricesPage() {
   return (
     <div className={`${PAGE_WIDTH.form} p-4 md:p-8 pb-24 space-y-6`}>
       <BackLink href="/admin/supermarkets">Directory</BackLink>
-      <PageHeader title="Community prices import" description="Add prices you checked, from receipts or the shelf, typed into Excel. People see them next to the prices from the app." />
+      <AdminTitle title="Community prices import" sub="Add prices you checked, from receipts or the shelf, typed into Excel. People see them next to the prices from the app." icon={FileSpreadsheet} tone="shop" chips={status ? <StatusChip soft>{status.added.toLocaleString()} prices added</StatusChip> : undefined} />
       {error && <Alert>{error}</Alert>}
       {done && <Alert variant="success"><span data-testid="prices-done">{done}</span></Alert>}
 
       <Link href="/admin/supermarkets/receipts" className="flex min-h-14 items-center justify-between rounded-2xl border bg-card px-4 text-sm font-semibold hover:bg-muted" data-testid="community-receipts-link">Receipts people uploaded, to review<span aria-hidden="true">›</span></Link>
 
-      <Card><CardContent className="p-4"><CountryField value={country} onChange={(c) => { setCountry(c); reset(); }} disabled={busy} /></CardContent></Card>
+      <SetupCard icon={Globe} title="Country" help="Choose it before the file">
+        <CountryField value={country} onChange={(c) => { setCountry(c); reset(); }} disabled={busy} />
+      </SetupCard>
 
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-xs font-bold uppercase tracking-wide text-muted-foreground">So far</CardTitle></CardHeader>
-        <CardContent data-testid="prices-status">
+      <SetupCard icon={Users} title="So far" help="Prices added by uploads">
+        <div data-testid="prices-status">
           {!status ? <p className="text-sm">Loading…</p> : (
             <p className="flex flex-wrap items-baseline gap-x-2"><span className="text-3xl font-extrabold tabular-nums">{status.added.toLocaleString()}</span><span className="text-sm text-muted-foreground">prices added by uploads{status.lastAt ? ` · last on ${formatDate(status.lastAt.slice(0, 10))}` : ""}</span></p>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </SetupCard>
 
       {!!status?.recent?.length && (
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-lg">Recent uploads</CardTitle></CardHeader>
-          <CardContent className="divide-y" data-testid="prices-recent">
+        <SetupCard icon={History} title="Recent uploads" help="The latest files you added" end={<HeaderChip>{status.recent.length}</HeaderChip>}>
+          <div className="divide-y" data-testid="prices-recent">
             {status.recent.map((u) => (
               <div key={`${u.at}${u.file}`} className="space-y-0.5 py-2.5 first:pt-0 last:pb-0 text-sm" data-testid="prices-recent-row">
                 <p className="text-xs text-muted-foreground">{uploadedAt(u.at)}</p>
                 {u.stores.length ? <p className="font-medium">{u.stores.map((s) => `${s.name} ${s.count.toLocaleString()}`).join(" · ")}</p> : <p className="font-medium">{u.added.toLocaleString()} prices <span className="font-normal text-muted-foreground">(shops not recorded)</span></p>}
               </div>
             ))}
-          </CardContent>
-        </Card>
+          </div>
+        </SetupCard>
       )}
 
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-lg">How to do it</CardTitle></CardHeader>
-        <CardContent className="space-y-3 text-sm">
+      <SetupCard icon={BookOpen} title="How to do it" help="Template and the steps" bodyClassName="space-y-3 text-sm">
           <ol className="list-decimal space-y-1.5 pl-5">
             <li>Download the template and open it in Excel.</li>
             <li>One row per price: <b>Store</b>, <b>Product</b>, <b>Price</b>, <b>Currency</b>. Optional: Size like 330 ml, Unit for items sold by weight, and Country (AW, SR, PA) when the file has shops from more than one country.</li>
@@ -120,12 +119,9 @@ export default function AdminCommunityPricesPage() {
           </ol>
           <a href="/api/admin/community-import?template=1" download className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-sm font-semibold hover:bg-muted" data-testid="prices-template"><Download className="h-4 w-4" aria-hidden="true" />Download the template</a>
           <p className="text-xs text-muted-foreground">Importing only adds. Nothing already there is changed or removed. Prices you upload show right away as Confirmed, because you checked them. Prices people share from the app get the Confirmed badge once 3 shoppers agree.</p>
-        </CardContent>
-      </Card>
+      </SetupCard>
 
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-lg">Import a file</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
+      <SetupCard icon={Upload} title="Import a file" help="Only adds prices, never removes">
           <input ref={input} type="file" accept=".xlsx,.csv" aria-label="Community prices file" data-testid="prices-file" disabled={busy} onChange={(e) => choose(e.target.files?.[0] ?? null)} className="block w-full text-sm file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border file:bg-background file:px-4 file:text-sm file:font-semibold" />
           {busy && !preview && <p className="text-sm text-muted-foreground">Reading the file…</p>}
           {preview && sk && (
@@ -143,7 +139,7 @@ export default function AdminCommunityPricesPage() {
                       <p className="font-medium">{s.name} <span className="font-normal text-muted-foreground">· {s.rows.toLocaleString()} prices</span></p>
                       {s.status === "similar" && s.suggestion ? (
                         rename[s.name] === s.suggestion ? (
-                          <p className="flex flex-wrap items-center gap-2 text-muted-foreground">Added as {s.suggestion}.<button type="button" className="min-h-11 font-semibold text-primary" onClick={() => setRename(({ [s.name]: _gone, ...rest }) => { void _gone; return rest; })}>Keep my name</button></p>
+                          <p className="flex flex-wrap items-center gap-2 text-muted-foreground">Added as {s.suggestion}.<Button type="button" variant="link" className="px-0 font-semibold" onClick={() => setRename(({ [s.name]: _gone, ...rest }) => { void _gone; return rest; })}>Keep my name</Button></p>
                         ) : (
                           <div className="flex flex-wrap items-center gap-2"><span className="text-muted-foreground">Looks like {s.suggestion}, a shop that is already there.</span><Button variant="outline" className="h-11" data-testid="prices-shop-use" onClick={() => setRename((r) => ({ ...r, [s.name]: s.suggestion! }))}>Use {s.suggestion}</Button></div>
                         )
@@ -159,8 +155,7 @@ export default function AdminCommunityPricesPage() {
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+      </SetupCard>
     </div>
   );
 }

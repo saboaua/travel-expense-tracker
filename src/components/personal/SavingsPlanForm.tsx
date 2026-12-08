@@ -3,9 +3,13 @@
 import { setupNeeded } from "@/lib/setup-message";
 import { Switch } from "@/components/ui/switch";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { PiggyBank, Target, Wallet } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { IconTile } from "@/components/ui/icon-tile";
+import { ToggleChip } from "@/components/ui/chip";
+import { SetupCard } from "@/components/ui/setup-card";
+import { Tabs } from "@/components/ui/tabs";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -16,8 +20,6 @@ import { fetchSavings } from "@/lib/personal/savings-data";
 import { formatCurrency, todayISO } from "@/lib/utils";
 
 const label = "mb-1.5 block text-[13px] font-bold";
-const chip = (on: boolean) =>
-  `inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900" : "bg-card hover:bg-accent"}`;
 const moneyBox = "flex items-center gap-2 rounded-xl border bg-background px-3";
 
 /** Add a savings plan, or change one (?id=). One amount, every month with no end or until a date, and an optional starting balance and goal. */
@@ -81,13 +83,12 @@ export function SavingsPlanForm() {
 
   return (
     <div className="mx-auto max-w-lg p-4 pb-28 md:p-8 lg:max-w-4xl">
-      <h1 className="sr-only">{editId ? "Change savings plan" : "Add a savings plan"}</h1>
-      <Link href={editId ? `/personal/savings/plan?id=${editId}` : "/personal/savings"} className="mb-2 inline-flex min-h-11 items-center gap-2 text-lg font-bold"><X className="h-5 w-5 text-muted-foreground" aria-hidden="true" /> {editId ? "Change savings plan" : "Add a savings plan"}</Link>
-      <p className="text-[13px] leading-snug text-muted-foreground">Set the amount once. It is counted every month from the start date, with nothing to type each time.</p>
+      <BackLink href={editId ? `/personal/savings/plan?id=${editId}` : "/personal/savings"}>{editId ? "Savings plan" : "Savings"}</BackLink>
+      <PageHeader plain icon={<IconTile tone="savings" className="h-11 w-11"><PiggyBank className="h-[22px] w-[22px]" /></IconTile>} title={editId ? "Change savings plan" : "Add a savings plan"} description="Set the amount once. It is counted every month from the start date, with nothing to type each time." />
       {error && <Alert className="mt-3">{error}</Alert>}
 
       <form onSubmit={save} className="mt-3 space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:gap-y-3 lg:space-y-0" data-testid="savings-form">
-        <div className="space-y-4 rounded-2xl border bg-card p-4">
+        <SetupCard icon={PiggyBank} title="The plan" help="A name, an amount and when it runs">
           <div>
             <label htmlFor="sv-name" className={label}>Name</label>
             <Input id="sv-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Emergency fund" maxLength={80} className="h-12 text-base" />
@@ -96,16 +97,14 @@ export function SavingsPlanForm() {
             <label htmlFor="sv-amount" className={label}>Amount each month</label>
             <div className={moneyBox}>
               <input id="sv-amount" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" className="h-14 min-w-0 flex-1 bg-transparent text-2xl font-bold tabular-nums outline-none" />
-              <div className="flex overflow-hidden rounded-lg border" role="group" aria-label="Currency">
-                {(["AWG", "USD"] as const).map((c) => <button key={c} type="button" aria-pressed={currency === c} onClick={() => setCurrency(c)} className={`min-h-10 px-3 text-sm font-semibold ${currency === c ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : ""}`}>{c}</button>)}
-              </div>
+              <Tabs semantics="group" size="sm" label="Currency" value={currency} onChange={(c) => setCurrency(c as BudgetCurrency)} options={[{ id: "AWG", label: "AWG" }, { id: "USD", label: "USD" }]} />
             </div>
           </div>
           <div>
             <span className={label} id="sv-how">How long</span>
             <div className="flex flex-wrap gap-2" role="group" aria-labelledby="sv-how">
-              <button type="button" aria-pressed={!until} onClick={() => setUntil(false)} className={chip(!until)}>Every month, no end</button>
-              <button type="button" aria-pressed={until} onClick={() => setUntil(true)} className={chip(until)}>Every month until a date</button>
+              <ToggleChip on={!until} onClick={() => setUntil(false)}>Every month, no end</ToggleChip>
+              <ToggleChip on={until} onClick={() => setUntil(true)}>Every month until a date</ToggleChip>
             </div>
           </div>
           <div>
@@ -120,9 +119,9 @@ export function SavingsPlanForm() {
               {planned && <p className="mt-1.5 text-xs text-muted-foreground" data-testid="savings-planned">That is {planned.count} {planned.count === 1 ? "deposit" : "deposits"}, {formatCurrency(planned.total, currency)} in total.</p>}
             </div>
           )}
-        </div>
+        </SetupCard>
 
-        <div className="rounded-2xl border bg-card p-4">
+        <SetupCard icon={Wallet} title="Starting balance" help="Optional">
           <div className="flex items-center gap-3">
             <span className="min-w-0 flex-1"><b className="block text-[15px]">I already have savings</b><span className="block text-[13px] text-muted-foreground">Start from what you have put aside so far.</span></span>
             <Switch checked={hasOpening} onChange={setHasOpening} label="I already have savings" />
@@ -134,9 +133,9 @@ export function SavingsPlanForm() {
               <p className="mt-1.5 text-xs text-muted-foreground">Counts toward your total. It is not counted as spending this month, because you saved it before.</p>
             </div>
           )}
-        </div>
+        </SetupCard>
 
-        <div className="rounded-2xl border bg-card p-4">
+        <SetupCard icon={Target} title="Goal" help="Optional">
           <div className="flex items-center gap-3">
             <span className="min-w-0 flex-1"><b className="block text-[15px]">Savings goal</b><span className="block text-[13px] text-muted-foreground">Optional. Shows how far along you are.</span></span>
             <Switch checked={hasGoal} onChange={setHasGoal} label="Savings goal" />
@@ -144,9 +143,9 @@ export function SavingsPlanForm() {
           {hasGoal && (
             <div className={`${moneyBox} mt-3`}><input id="sv-goal" aria-label="Goal amount" inputMode="decimal" autoComplete="off" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="0" className="h-[54px] min-w-0 flex-1 bg-transparent text-xl font-bold tabular-nums outline-none" /><span className="text-sm text-muted-foreground">{currency}</span></div>
           )}
-        </div>
+        </SetupCard>
 
-        <Button type="submit" disabled={busy || setupMissing} className="h-[52px] w-full text-base lg:col-span-2 lg:w-64" data-testid="savings-save">{busy ? "Saving…" : "Save plan"}</Button>
+        <Button type="submit" disabled={busy || setupMissing} className="h-[52px] w-full text-base lg:col-span-2 lg:ml-auto lg:w-64" data-testid="savings-save">{busy ? "Saving…" : "Save plan"}</Button>
         {!editId && <p className="text-[13px] text-muted-foreground lg:col-span-2">Starting from today with nothing saved yet? Leave &lsquo;I already have savings&rsquo; off.</p>}
       </form>
     </div>

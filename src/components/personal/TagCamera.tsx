@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable no-restricted-syntax -- full-screen camera controls drawn over live video, not page buttons */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, X, Zap, ZapOff } from "lucide-react";

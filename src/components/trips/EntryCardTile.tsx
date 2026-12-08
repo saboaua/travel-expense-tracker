@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { Bell, Check, ChevronRight, FileText } from "lucide-react";
+import { Bell, Check, ChevronRight, FileText, IdCard } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
+import { cn } from "@/lib/utils";
 import type { EntryStatus } from "@/lib/entry-card";
 
 const TONE = {
@@ -13,24 +16,25 @@ export function EntryCardTile({ tripId, status, flightText }: { tripId: string; 
   const t = TONE[status.state];
   const Icon = t.icon;
   return (
-    <section data-testid="entry-card-tile" data-state={status.state} className={`rounded-xl border p-4 shadow-sm ${t.box}`}>
-      <div className="flex items-center gap-3">
-        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-background ${t.text}`}><Icon className="h-6 w-6" aria-hidden /></span>
-        <div className="min-w-0 flex-1">
-          <h2 className={`text-base font-bold ${t.text}`}>{status.title}</h2>
-          <p className="text-sm text-muted-foreground">{status.sub}</p>
+    <div data-testid="entry-card-tile" data-state={status.state}>
+      <SetupCard icon={IdCard} title="Entry card" help="Answers for the Aruba arrival card, ready to copy" end={<HeaderChip>{status.label}</HeaderChip>} bodyClassName="space-y-3 p-4">
+        <div className={`flex items-center gap-3 rounded-xl border p-3 ${t.box}`}>
+          <Icon className={`h-5 w-5 shrink-0 ${t.text}`} aria-hidden />
+          <div className="min-w-0 flex-1">
+            <h3 className={`text-[15px] font-bold ${t.text}`}>{status.title}</h3>
+            <p className="text-sm text-muted-foreground">{status.sub}</p>
+          </div>
         </div>
-        <span className={`shrink-0 rounded-full border bg-background px-2.5 py-0.5 text-xs font-bold ${t.text}`}>{status.label}</span>
-      </div>
-      {status.state !== "green" && (
-        <ul className="mt-3 space-y-1 text-sm">
-          {status.missing.length === 0 ? <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" aria-hidden /> Your details are saved</li> : <li className="flex items-start gap-2 text-red-700 dark:text-red-300">Missing: {status.missing.join(", ")}</li>}
-          <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" aria-hidden /> {flightText}</li>
-        </ul>
-      )}
-      <Link href={`/trips/${tripId}/entry-card`} className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-        {status.state === "green" ? "See my card answers" : "Get my card answers"} <ChevronRight className="h-4 w-4" aria-hidden />
-      </Link>
-    </section>
+        {status.state !== "green" && (
+          <ul className="space-y-1 text-sm">
+            {status.missing.length === 0 ? <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" aria-hidden /> Your details are saved</li> : <li className="flex items-start gap-2 text-red-700 dark:text-red-300">Missing: {status.missing.join(", ")}</li>}
+            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" aria-hidden /> {flightText}</li>
+          </ul>
+        )}
+        <Link href={`/trips/${tripId}/entry-card`} className={cn(buttonVariants({ size: "xl" }), "w-full gap-2 text-sm")}>
+          {status.state === "green" ? "See my card answers" : "Get my card answers"} <ChevronRight className="h-4 w-4" aria-hidden />
+        </Link>
+      </SetupCard>
+    </div>
   );
 }

@@ -66,8 +66,8 @@ function PhotoSlot({ side, savedPath, slot, busy, onFile, onCrop, onRemove }: { 
         </label>
         {has && (
           <>
-            <button type="button" className={btn} onClick={onCrop} disabled={busy || !url}><Crop className="h-4 w-4" aria-hidden="true" /> Crop</button>
-            <button type="button" className={cn(btn, "text-red-600")} onClick={onRemove} disabled={busy}><Trash2 className="h-4 w-4" aria-hidden="true" /> Remove</button>
+            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={onCrop} disabled={busy || !url}><Crop className="h-4 w-4" aria-hidden="true" /> Crop</Button>
+            <Button type="button" variant="dangerOutline" size="sm" className="gap-1.5" onClick={onRemove} disabled={busy}><Trash2 className="h-4 w-4" aria-hidden="true" /> Remove</Button>
           </>
         )}
       </div>
@@ -237,7 +237,7 @@ export function CardForm({ userId, card, waiting, onSaved, onClose }: { userId: 
                 <p>{readFail}</p>
                 <div className="flex gap-2">
                   <Button type="button" variant="outline" size="sm" onClick={readDetails} className="border-orange-300">Try again</Button>
-                  <button type="button" onClick={() => { setReadFail(null); document.getElementById("lc-store")?.focus(); }} className="h-9 rounded-lg px-3 font-medium underline">Type it in</button>
+                  <Button type="button" variant="link" size="sm" onClick={() => { setReadFail(null); document.getElementById("lc-store")?.focus(); }} className="font-medium">Type it in</Button>
                 </div>
               </div>
             )}
@@ -276,7 +276,7 @@ export function CardForm({ userId, card, waiting, onSaved, onClose }: { userId: 
           <div className="relative">
             <div ref={swatches} data-testid="color-row" className="-mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 py-1.5 pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {CARD_COLORS.map((c) => (
-                <button key={c} type="button" onClick={() => setColor(c)} aria-label={`Colour ${c}`} aria-pressed={shownColor === c} className={cn("h-11 w-11 shrink-0 snap-start rounded-full ring-offset-2 ring-offset-card", shownColor === c ? "ring-2 ring-foreground" : "")} style={{ background: c }} />
+                <Button key={c} type="button" variant="ghost" size="icon" onClick={() => setColor(c)} aria-label={`Colour ${c}`} aria-pressed={shownColor === c} className={cn("shrink-0 snap-start rounded-full ring-offset-2 ring-offset-card hover:opacity-90", shownColor === c ? "ring-2 ring-foreground" : "")} style={{ background: c }} />
               ))}
             </div>
             <span className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent" aria-hidden="true" />

@@ -3,7 +3,10 @@
 import { useMemo, useState } from "react";
 import { OrgLogo } from "@/components/leave/OrgLogo";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
-import { Back, Title } from "@/components/personal/FixedCosts";
+import { Back } from "@/components/personal/FixedCosts";
+import { IconTile } from "@/components/ui/icon-tile";
+import { PageHeader } from "@/components/ui/page-header";
+import { initialsOf } from "@/lib/leave/card";
 import { CalendarClock, LayoutGrid, ListChecks, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
@@ -43,12 +46,12 @@ export function LeaveOrgPage({ id, tab: startTab, from }: { id: string; /** Whic
         <p className="rounded-2xl border bg-card p-4 text-sm" data-testid="leave-missing">You are not part of this business. If you were invited, sign in with the email address the invite was sent to.</p>
       ) : (
         <>
-          <div className="flex items-center gap-3">
-            <OrgLogo logo={s.org.logo} size="md" />
-            <div className="min-w-0 flex-1"><Title title={s.org.name} sub={`${ROLE_LABEL[s.me.role]}${staff ? ` · ${s.used} of ${s.limit} places used` : ""}`} /></div>
-            {asks && !locked && active !== "timeoff" && <Button className="hidden h-11 shrink-0 sm:inline-flex" onClick={() => setTab("timeoff")} data-testid="ov-ask">Ask for time off</Button>}
-          </div>
-          {asks && !locked && active !== "timeoff" && <Button block className="h-12 sm:hidden" onClick={() => setTab("timeoff")} data-testid="ov-ask-mobile">Ask for time off</Button>}
+          <PageHeader plain title={s.org.name} description={`${ROLE_LABEL[s.me.role]}${staff ? ` · ${s.used} of ${s.limit} places used` : ""}`}
+            icon={s.org.logo ? <OrgLogo logo={s.org.logo} className="h-11 w-11" /> : <IconTile tone="people" className="h-11 w-11"><span className="text-[15px] font-extrabold">{initialsOf(s.org.name)}</span></IconTile>}
+            actions={asks && !locked && active !== "timeoff" ? <>
+              <Button className="hidden h-11 shrink-0 sm:inline-flex" onClick={() => setTab("timeoff")} data-testid="ov-ask">Ask for time off</Button>
+              <Button block className="h-12 sm:hidden" onClick={() => setTab("timeoff")} data-testid="ov-ask-mobile">Ask for time off</Button>
+            </> : undefined} />
           {locked && (
             <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-50" data-testid="leave-locked">
               <p className="font-semibold">This business is read only</p>

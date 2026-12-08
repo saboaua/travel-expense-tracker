@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Flag } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { createClient } from "@/lib/supabase/client";
 import { useConfirm } from "@/components/ui/confirm";
 import { makeRowApi, saveRow } from "@/lib/row-outbox";
@@ -53,42 +55,29 @@ export function TripStatusToggle({
   };
 
   const pastOpen = !completed && !!ended;
-  const tone = completed
-    ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900/60 dark:bg-emerald-950/30"
-    : pastOpen
-      ? "border-amber-200 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/30"
-      : "bg-card";
-  // A neutral state has no icon: the switch already says it's off
-  const Icon = completed ? CheckCircle2 : pastOpen ? AlertTriangle : null;
-  const iconTone = completed ? "text-emerald-600" : pastOpen ? "text-amber-600" : "text-muted-foreground";
-
   const title = completed ? "Trip complete" : pastOpen ? `Trip ended ${endLabel || ""}`.trim() : "Mark trip complete";
   const text = completed
     ? "All invoices are in. This trip is closed."
     : pastOpen
       ? "Still open so late receipts can be added. Turn this on when every receipt has been uploaded."
       : "Turn on when every receipt has been uploaded.";
+  // Green and amber only say something: done, or past its end date and still open
+  const box = completed ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900/60 dark:bg-emerald-950/30" : pastOpen ? "border-amber-200 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/30" : "";
+  const Icon = completed ? CheckCircle2 : pastOpen ? AlertTriangle : null;
+  const iconTone = completed ? "text-emerald-600" : pastOpen ? "text-amber-600" : "text-muted-foreground";
 
   return (
-    <div className={`flex items-center justify-between gap-4 rounded-xl border p-4 ${tone}`}>
-      <div className="flex min-w-0 items-start gap-3">
-        {Icon && <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${iconTone}`} aria-hidden="true" />}
-        <div className="min-w-0">
-          <p className="font-medium">{title}</p>
-          <p className="text-sm text-muted-foreground">{text}</p>
+    <SetupCard icon={Flag} title="Status" help={completed ? "Complete: no more receipts" : "Active: receipts can still be added"} end={<HeaderChip tone={completed ? "good" : "plain"}>{completed ? "Complete" : "Active"}</HeaderChip>}>
+      <div className={`flex items-center justify-between gap-4 rounded-xl border p-3 ${box}`}>
+        <div className="flex min-w-0 items-start gap-3">
+          {Icon && <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${iconTone}`} aria-hidden="true" />}
+          <div className="min-w-0">
+            <p className="font-medium">{title}</p>
+            <p className="text-sm text-muted-foreground">{text}</p>
+          </div>
         </div>
+        <Switch checked={completed} onChange={onChange} label="Trip complete" disabled={saving} />
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={completed}
-        aria-label="Trip complete"
-        disabled={saving}
-        onClick={() => onChange(!completed)}
-        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] disabled:opacity-60 ${completed ? "bg-emerald-600" : "bg-muted-foreground/30"}`}
-      >
-        <span className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${completed ? "translate-x-5" : "translate-x-0"}`} />
-      </button>
-    </div>
+    </SetupCard>
   );
 }

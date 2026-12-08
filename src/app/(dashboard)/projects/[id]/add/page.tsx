@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Camera, Loader2, ScanText, ScrollText, Upload, X } from "lucide-react";
+import { Camera, Loader2, Receipt, ScanText, ScrollText, Upload, X } from "lucide-react";
+import { PageTitle } from "@/components/layout/PageTitle";
+import { SetupCard } from "@/components/ui/setup-card";
+import { IconTile } from "@/components/ui/icon-tile";
 import { AiScanMeter } from "@/components/pro/AiScanMeter";
 import { BackLink } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { CategoryButtons } from "@/components/ui/category-buttons";
@@ -114,55 +116,55 @@ export default function AddProjectReceiptPage() {
     }
   };
 
+  const lab = "text-sm font-bold";
   return (
-    <div className={`${PAGE_WIDTH.formColumn} p-4 pb-28 md:p-8`}>
-      <BackLink href={`/projects/${id}`} className="mb-6">Project</BackLink>
-      <Card>
-        <CardHeader>
-          <CardTitle>Add receipt</CardTitle>
-          <CardDescription>{name ? `For ${name}. ` : ""}Take a photo and we read the store, date and total.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={save} className="space-y-5">
-            <div className="space-y-2">
+    <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
+      <BackLink href={`/projects/${id}`}>{name || "Project"}</BackLink>
+      <PageTitle title="Add receipt" sub={`${name ? `For ${name}. ` : ""}Take a photo and we read the store, date and total.`} icon={Receipt} tone="projects" />
+      <form onSubmit={save} className="space-y-4">
+        <SetupCard icon={Camera} title="Receipt photo" help="We read the store, date and total for you">
+          <div className="space-y-2">
               {preview ? (
                 <div className="relative">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={preview} alt="Receipt preview" className="max-h-64 w-full rounded-lg border bg-muted object-contain" />
-                  <button type="button" onClick={clear} aria-label="Remove the photo" className="absolute right-2 top-2 rounded-full bg-black/60 p-1.5 text-white"><X className="h-4 w-4" /></button>
+                  <Button type="button" variant="secondary" size="icon" onClick={clear} aria-label="Remove the photo" className="absolute right-2 top-2 h-9 w-9 rounded-full bg-black/60 text-white hover:bg-black/70 md:h-9 md:w-9"><X className="h-4 w-4" /></Button>
                   {reading && <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/40"><div className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm"><Loader2 className="h-4 w-4 animate-spin" />Reading receipt…</div></div>}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3">
-                  <button type="button" data-testid="project-take-photo" onClick={() => { input.current?.setAttribute("capture", "environment"); input.current?.click(); }} className="flex h-28 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary/40 bg-primary/5"><Camera className="h-7 w-7 text-primary" /><span className="text-sm font-medium text-primary">Take photo</span></button>
-                  <button type="button" onClick={() => { input.current?.removeAttribute("capture"); input.current?.click(); }} className="flex h-28 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed"><Upload className="h-7 w-7 text-muted-foreground" /><span className="text-sm font-medium">Upload</span></button>
+                  <Button type="button" variant="tint" data-testid="project-take-photo" onClick={() => { input.current?.setAttribute("capture", "environment"); input.current?.click(); }} className="h-28 flex-col gap-2 rounded-xl border-2 border-dashed md:h-28"><Camera className="h-7 w-7" /><span className="text-sm font-medium">Take photo</span></Button>
+                  <Button type="button" variant="outline" onClick={() => { input.current?.removeAttribute("capture"); input.current?.click(); }} className="h-28 flex-col gap-2 rounded-xl border-2 border-dashed md:h-28"><Upload className="h-7 w-7 text-muted-foreground" /><span className="text-sm font-medium">Upload</span></Button>
                 </div>
               )}
               {!preview && (
-                <button type="button" onClick={() => setLongOpen(true)} className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-left dark:border-violet-900 dark:bg-violet-950/30">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300"><ScrollText className="h-5 w-5" aria-hidden="true" /></span>
-                  <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold text-violet-900 dark:text-violet-200">Long receipt?</span><span className="block text-[13px] text-violet-800 dark:text-violet-300">Take it in parts. We join them for you.</span></span>
-                </button>
+                <Button type="button" variant="outline" onClick={() => setLongOpen(true)} className="h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-xl px-3 py-2 text-left">
+                  <IconTile tone="projects" className="h-10 w-10"><ScrollText className="h-5 w-5" aria-hidden="true" /></IconTile>
+                  <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">Long receipt?</span><span className="block text-[13px] font-normal text-muted-foreground">Take it in parts. We join them for you.</span></span>
+                </Button>
               )}
               <input ref={input} type="file" accept="image/*" data-testid="project-receipt-input" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setPendingCrop(f); }} />
               <AiScanMeter />
               {note && <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><ScanText className="mt-0.5 h-3.5 w-3.5 shrink-0" />{note}</p>}
-            </div>
+          </div>
+        </SetupCard>
 
-            <div className="space-y-2"><label htmlFor="pr-store" className="text-sm font-medium">Store</label><Input id="pr-store" value={merchant} onChange={(e) => setMerchant(e.target.value)} placeholder="Ace Hardware" /></div>
+        <SetupCard icon={Receipt} title="Details" help="Check them before you save">
+            <div className="space-y-2"><label htmlFor="pr-store" className={lab}>Store</label><Input id="pr-store" value={merchant} onChange={(e) => setMerchant(e.target.value)} placeholder="Ace Hardware" /></div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="min-w-0 space-y-2"><label htmlFor="pr-amount" className="text-sm font-medium">Total *</label><Input id="pr-amount" type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" required className="w-full min-w-0" /></div>
-              <div className="min-w-0 space-y-2"><label htmlFor="pr-cur" className="text-sm font-medium">Currency</label><Select id="pr-cur" value={currency} onChange={(e) => setCurrency(e.target.value)}>{currencies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</Select></div>
+              <div className="min-w-0 space-y-2"><label htmlFor="pr-amount" className={lab}>Total *</label><Input id="pr-amount" type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" required className="w-full min-w-0" /></div>
+              <div className="min-w-0 space-y-2"><label htmlFor="pr-cur" className={lab}>Currency</label><Select id="pr-cur" value={currency} onChange={(e) => setCurrency(e.target.value)}>{currencies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</Select></div>
             </div>
             {currency !== "USD" && <p className="text-xs text-muted-foreground">1 {currency} = {rate || "0"} USD{usd != null && ` · ${formatCurrency(usd, "USD")}`}</p>}
-            <div className="space-y-2"><label htmlFor="pr-date" className="text-sm font-medium">Date *</label><Input id="pr-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="w-full min-w-0" /></div>
-            <div className="space-y-2"><label className="text-sm font-medium">Category</label><CategoryButtons options={categories} value={category} onChange={setCategory} /></div>
-            <div className="space-y-2"><label htmlFor="pr-notes" className="text-sm font-medium">Notes</label><Input id="pr-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" /></div>
+            <div className="space-y-2"><label htmlFor="pr-date" className={lab}>Date *</label><Input id="pr-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="w-full min-w-0" /></div>
+            <div className="space-y-2"><label className={lab}>Category</label><CategoryButtons options={categories} value={category} onChange={setCategory} /></div>
+            <div className="space-y-2"><label htmlFor="pr-notes" className={lab}>Notes</label><Input id="pr-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" /></div>
             {error && <Alert>{error}</Alert>}
-            <Button type="submit" className="w-full" disabled={busy || reading} data-testid="project-receipt-save">{busy ? "Saving…" : "Save receipt"}</Button>
-          </form>
-        </CardContent>
-      </Card>
+        </SetupCard>
+        <div className="flex justify-end border-t pt-4 max-sm:sticky max-sm:bottom-20 max-sm:bg-background max-sm:pb-2">
+          <Button type="submit" size="xl" className="w-full sm:w-auto sm:px-10" disabled={busy || reading} data-testid="project-receipt-save">{busy ? "Saving…" : "Save receipt"}</Button>
+        </div>
+      </form>
       {longOpen && <LongReceiptFlow onCancel={() => setLongOpen(false)} onDone={(f) => { setLongOpen(false); void onCropped(f); }} />}
       {pendingCrop && <ReceiptCropper file={pendingCrop} onDone={onCropped} onCancel={() => setPendingCrop(null)} />}
     </div>

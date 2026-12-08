@@ -1,7 +1,9 @@
 "use client";
 
 import { HowYouPaid } from "@/components/personal/HowYouPaid";
-import { BackLink } from "@/components/ui/page-header";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { TileButton } from "@/components/ui/TileButton";
 import { Money } from "@/components/ui/money";
 import { ShareWith } from "@/components/sharing/ShareWith";
 import { useConfirm } from "@/components/ui/confirm";
@@ -10,8 +12,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Pencil, Trash2, Receipt, CheckCircle2, RotateCcw, CloudOff, FileSpreadsheet, FileText, Lock, Crown } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Plane, BarChart3, Plus, Pencil, Trash2, Receipt, CheckCircle2, RotateCcw, CloudOff, FileSpreadsheet, FileText, Lock, Crown } from "lucide-react";
 import { KIND_META, type PersonalExpense, type PersonalKind } from "@/lib/personal/constants";
 import { useUsdRate } from "@/lib/personal/use-rate";
 import { Bars } from "@/components/personal/Bars";
@@ -118,21 +120,8 @@ export function ProjectDetail({ kind, id }: { kind: PersonalKind; id: string }) 
       <OfflineNotice savedAt={savedAt} writable />
       {error && <p className="text-sm text-red-600">{error}</p>}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            {kind === "home_project" && <TypeTile type={resolveType(project)} size={40} />}
-            <h1 className="text-2xl font-bold md:text-3xl">{project.name}</h1>
-            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${project.status === "active" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground"}`}>
-              {project.status === "active" ? "Active" : "Completed"}
-            </span>
-          </div>
-          {kind === "home_project" && <div className="mt-1"><TypeChip type={resolveType(project)} /></div>}
-          <p className="mt-1 text-sm text-muted-foreground">
-            {[project.destination, project.start_date ? formatDate(project.start_date) + (project.end_date ? ` – ${formatDate(project.end_date)}` : "") : null].filter(Boolean).join(" · ")}
-          </p>
-          {project.description && <p className="mt-2 text-sm">{project.description}</p>}
-        </div>
+      <PageHeader plain icon={kind === "home_project" ? <TypeTile type={resolveType(project)} size={44} /> : <TileButton id="travel" icon={Plane} tone="travel" />} title={project.name} description={<>{[project.destination, project.start_date ? formatDate(project.start_date) + (project.end_date ? ` – ${formatDate(project.end_date)}` : "") : null].filter(Boolean).join(" · ")}{project.description && <span className="mt-1 block text-foreground">{project.description}</span>}</>} actions={<>
+        <StatusChip soft>{project.status === "active" ? "Active" : "Completed"}</StatusChip>
         <div className="flex flex-wrap gap-2">
           <Link href={`${meta.path}/${id}/expense`}><Button className="gap-2"><Plus className="h-4 w-4" /> Add expense</Button></Link>
           <Button variant="outline" className="gap-2" onClick={toggleStatus}>
@@ -141,7 +130,8 @@ export function ProjectDetail({ kind, id }: { kind: PersonalKind; id: string }) 
           <Link href={`${meta.path}/${id}/edit`}><Button variant="outline" size="icon" aria-label="Edit"><Pencil className="h-4 w-4" /></Button></Link>
           <Button variant="outline" size="icon" aria-label="Delete" className="text-red-600" onClick={remove}><Trash2 className="h-4 w-4" /></Button>
         </div>
-      </div>
+      </>} />
+      {kind === "home_project" && <div><TypeChip type={resolveType(project)} /></div>}
 
       {kind === "personal_trip" && <ShareWith kind="personal_trip" itemId={id} />}
       {kind === "personal_trip" && <TripDocuments kind="personal" tripId={id} />}
@@ -176,16 +166,11 @@ export function ProjectDetail({ kind, id }: { kind: PersonalKind; id: string }) 
       {kind === "personal_trip" && <HowYouPaid tripRef={`ptrip:${id}`} expenses={expenses} />}
 
       {byCategory.length > 0 && (
-        <Card>
-          <CardHeader><CardTitle className="text-base">Spending by category</CardTitle></CardHeader>
-          <CardContent><Bars rows={byCategory} currency="USD" /></CardContent>
-        </Card>
+        <SetupCard icon={BarChart3} title="Spending by category" help="Where the money went" bodyClassName="p-4"><Bars rows={byCategory} currency="USD" /></SetupCard>
       )}
 
       {kind === "home_project" && (
-        <Card data-testid="project-export">
-          <CardHeader className="pb-2"><CardTitle className="text-base">Reports</CardTitle><CardDescription>The project name, every expense and the totals.</CardDescription></CardHeader>
-          <CardContent className="space-y-3">
+        <SetupCard icon={FileText} title="Reports" help="The project name, every expense and the totals." bodyClassName="space-y-3 p-4" data-testid="project-export">
             {pro && <ReportLogoSwitch on={withLogo} onChange={setWithLogo} />}
             <div className="flex flex-wrap gap-3">
               {([["excel", "Excel report", FileSpreadsheet], ["pdf", "PDF report", FileText]] as const).map(([f, label, Icon]) => pro ? (
@@ -198,13 +183,10 @@ export function ProjectDetail({ kind, id }: { kind: PersonalKind; id: string }) 
               ))}
             </div>
             {pro === false && <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-[13px] leading-snug text-amber-900 dark:bg-amber-950 dark:text-amber-100"><Crown className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span><b>Reports are a Pro feature.</b> <Link href="/personal/pro" className="font-bold underline" data-testid="get-pro-link">See how to get Pro</Link>.</span></p>}
-          </CardContent>
-        </Card>
+        </SetupCard>
       )}
 
-      <Card>
-        <CardHeader><CardTitle className="text-base">Expenses</CardTitle></CardHeader>
-        <CardContent className="space-y-2">
+      <SetupCard icon={Receipt} title="Expenses" help={`${items.length} in total`} bodyClassName="space-y-2 p-4">
           {items.length === 0 ? (
             <div className="py-10 text-center">
               <Receipt className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
@@ -233,8 +215,7 @@ export function ProjectDetail({ kind, id }: { kind: PersonalKind; id: string }) 
               );
             })
           )}
-        </CardContent>
-      </Card>
+      </SetupCard>
     </div>
   );
 }

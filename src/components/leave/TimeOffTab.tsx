@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { HeartPulse, Palmtree } from "lucide-react";
+import { CalendarClock, HeartPulse, Palmtree } from "lucide-react";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 import { SickPanel } from "@/components/leave/SickPanel";
-import { Chip, Field, Msg, Panel } from "@/components/leave/parts";
+import { Chip, Field, Msg, Panel, RowAction } from "@/components/leave/parts";
 import { useConfirm } from "@/components/ui/confirm";
 import { balanceOf } from "@/lib/leave/allowance";
 import { fmtDays, isIsoDate, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
@@ -16,7 +17,6 @@ import { personName } from "@/lib/leave/person";
 import { can } from "@/lib/leave/permissions";
 import { leaveMessage } from "@/lib/leave/errors";
 import type { OrgState, RequestRow } from "@/lib/leave/use-leave";
-import { cn } from "@/lib/utils";
 
 const WHY: Record<string, string> = { weekend: "weekend", holiday: "holiday", closed: "company closed" };
 export const postRequest = async (body: Record<string, unknown>): Promise<{ ok: true; status?: string } | { ok: false; error: string }> => {
@@ -94,7 +94,7 @@ function VacationPanel({ s }: { s: OrgState }) {
       <Msg error={error} note={okMsg} testId="timeoff" />
       <div className="grid items-start gap-3 lg:grid-cols-2">
       <form onSubmit={send}>
-        <Panel title="Ask for time off" hint={staff ? "Ask for yourself, or save time off for someone else." : "Pick the days. You see what comes off before you send."} testId="leave-request-form">
+        <Panel icon={Palmtree} title="Ask for time off" hint={staff ? "Ask for yourself, or save time off for someone else." : "Pick the days. You see what comes off before you send."} testId="leave-request-form">
           {left != null && <p className="w-fit rounded-md bg-muted px-2 py-1 text-xs font-medium tabular-nums" data-testid="to-available">{fmtDays(bal.available)} days available{pendingDays ? ` · ${fmtDays(pendingDays)} waiting` : ""}</p>}
           {staff && people.length > 1 && (
             <Field id="to-for" label="For"><Select id="to-for" value={forId} onChange={(e) => setForId(e.target.value)} className="h-12" data-testid="to-for">{people.map((m) => <option key={m.id} value={m.id}>{m.id === me.id ? `Me (${personName(m)})` : personName(m)}</option>)}</Select></Field>
@@ -125,8 +125,7 @@ function VacationPanel({ s }: { s: OrgState }) {
           <Button type="submit" className="h-11 w-full" disabled={busy || !ready} data-testid="to-send">{own || !staff ? "Send request" : "Save for them"}</Button>
         </Panel>
       </form>
-      <section className="rounded-2xl border bg-card" data-testid="leave-my-requests">
-        <div className="flex min-h-12 items-center justify-between gap-2 border-b px-4 py-2"><b className="text-[15px]">Your requests</b><span className="text-xs tabular-nums text-muted-foreground">{mine.length} {mine.length === 1 ? "entry" : "entries"}</span></div>
+      <SetupCard icon={CalendarClock} title="Your requests" help="Cancel one while it can still change" end={<HeaderChip>{mine.length} {mine.length === 1 ? "entry" : "entries"}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid="leave-my-requests">
         {mine.length === 0 ? <p className="p-4 text-sm text-muted-foreground" data-testid="to-empty">Nothing yet. Pick the days above to ask for time off.</p> : (
           <ul className="divide-y">
             {mine.map((r) => (
@@ -137,13 +136,13 @@ function VacationPanel({ s }: { s: OrgState }) {
                 </span>
                 <Chip tone={TONE[r.status]}>{STATUS_WORD[r.status]}</Chip>
                 {(r.status === "pending" || (r.status === "approved" && r.from_date >= s.today)) && (
-                  <button type="button" className={cn("min-h-11 px-2 text-sm font-semibold text-primary")} disabled={busy} onClick={() => void cancel(r)} aria-label={`Cancel ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}`} data-testid="to-cancel">Cancel</button>
+                  <RowAction disabled={busy} onClick={() => void cancel(r)} aria-label={`Cancel ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}`} data-testid="to-cancel">Cancel</RowAction>
                 )}
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </SetupCard>
       </div>
     </div>
   );

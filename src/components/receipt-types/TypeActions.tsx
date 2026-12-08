@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
+import { SetupCard } from "@/components/ui/setup-card";
 import { deleteReceiptType } from "@/lib/receipt-types-data";
 import { NewTypeForm } from "@/components/receipt-types/NewTypeForm";
 import type { ReceiptType } from "@/lib/receipt-types";
@@ -23,11 +23,11 @@ export function TypeActions({ type, all, onChanged }: { type: ReceiptType; all: 
     router.push("/personal/types");
   };
   if (editing) {
-    return <Card><CardContent className="p-4"><p className="mb-3 text-base font-bold">Edit {type.name}</p><NewTypeForm existing={all} editing={type} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} /></CardContent></Card>;
+    return <SetupCard icon={Pencil} title={`Edit ${type.name}`} help="Name, icon, colour and dashboard"><NewTypeForm existing={all} editing={type} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} /></SetupCard>;
   }
   return (
     <div className="flex gap-2" data-testid="type-actions">
-      <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold hover:bg-muted"><Pencil className="h-4 w-4" aria-hidden="true" />Edit type</button>
+      <Button type="button" variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" aria-hidden="true" />Edit type</Button>
       <Button type="button" variant="dangerOutline" onClick={remove}><Trash2 className="h-4 w-4" aria-hidden="true" />Delete type</Button>
       {error && <p role="alert" className="self-center text-sm text-destructive">{error}</p>}
     </div>

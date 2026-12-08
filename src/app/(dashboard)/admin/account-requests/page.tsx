@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
+import { UserPlus } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { useAccess } from "@/lib/use-access";
 import { formatDateTime } from "@/lib/utils";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
@@ -39,14 +41,15 @@ export default function AccountRequestsPage() {
   const waiting = rows?.filter((r) => r.status === "new").length ?? 0;
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 md:p-8 pb-24 space-y-4`}>
-      <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader title="Account requests" description={rows ? `${waiting} waiting` : "People who asked for an account on the sign-in screen"} />
+      <BackLink href="/admin/settings">Admin</BackLink>
+      <AdminTitle title="Account requests" sub={rows ? `${waiting} waiting` : "People who asked for an account on the sign-in screen"} icon={UserPlus} tone="invite" chips={rows ? <StatusChip soft>{waiting} waiting</StatusChip> : undefined} />
       {error && <Alert variant="error">{error}</Alert>}
       {rows?.length === 0 && <Alert variant="info">No requests yet. They appear here when someone uses Request one on the sign-in screen.</Alert>}
+      <SetupCard icon={UserPlus} title="People who asked for an account" help="From the sign-in screen, with how to reach them" end={rows ? <HeaderChip>{rows.length} total</HeaderChip> : undefined}>
       <ul className="space-y-3" data-testid="request-list">
         {rows?.map((r) => (
           <li key={r.id}>
-            <Card><CardContent className="space-y-2 p-4">
+            <div className="space-y-2 rounded-xl border p-4">
               <div className="flex items-center justify-between gap-2">
                 <b className="text-base">{r.name}</b>
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${r.status === "new" ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600"}`}>{r.status === "new" ? "New" : r.status === "done" ? "Handled" : "Dismissed"}</span>
@@ -62,10 +65,11 @@ export default function AccountRequestsPage() {
               ) : (
                 <Button variant="ghost" size="sm" disabled={busy === r.id} onClick={() => mark(r.id, "new")}>Move back to New</Button>
               )}
-            </CardContent></Card>
+            </div>
           </li>
         ))}
       </ul>
+      </SetupCard>
     </div>
   );
 }

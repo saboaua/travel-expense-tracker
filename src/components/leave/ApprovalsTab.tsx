@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { useConfirm } from "@/components/ui/confirm";
 import { balanceOf } from "@/lib/leave/allowance";
 import { personName } from "@/lib/leave/person";
 import { Input } from "@/components/ui/input";
-import { Chip, Msg } from "@/components/leave/parts";
+import { Chip, Msg, RowAction } from "@/components/leave/parts";
 import { postRequest } from "@/components/leave/TimeOffTab";
 import { postSick } from "@/components/leave/SickPanel";
 import { can, selfApproves } from "@/lib/leave/permissions";
@@ -15,7 +16,7 @@ import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { fmtDays } from "@/lib/leave/days";
 import { memberName, rangeText, STATUS_WORD } from "@/lib/leave/format";
 import { initialsOf } from "@/lib/leave/card";
-import { BriefcaseMedical, Hourglass } from "lucide-react";
+import { BriefcaseMedical, CheckCheck, Hourglass, ListChecks } from "lucide-react";
 import type { OrgState, RequestRow, SickRow } from "@/lib/leave/use-leave";
 
 const TONE = { pending: "warn", approved: "good", declined: "plain", cancelled: "plain" } as const;
@@ -83,21 +84,14 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
   return (
     <div className="space-y-3" data-testid="leave-approvals">
       <Msg error={error} testId="approvals" />
-      <section className="space-y-3" data-testid="ap-waiting" aria-label="Waiting for an answer">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-card text-primary" aria-hidden="true"><Hourglass className="h-5 w-5" /></span>
-            <div><h3 className="text-lg font-bold leading-tight">Waiting for an answer</h3><p className="text-xs text-muted-foreground">Grouped by team member for faster review.</p></div>
-          </div>
-          {waiting.length > 0 && <span className="rounded-md border bg-card px-2 py-1 text-xs font-medium tabular-nums" data-testid="ap-total">{waiting.length} {waiting.length === 1 ? "request" : "requests"} · {fmtDays(waiting.reduce((n, r) => n + r.days, 0))} days total</span>}
-        </div>
-        {waiting.length === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground" data-testid="ap-empty">Nothing is waiting. New requests show up here.</p> : groups.map((g) => {
+      <SetupCard icon={Hourglass} title="Waiting for an answer" help="Grouped by team member for faster review" end={waiting.length > 0 ? <span data-testid="ap-total"><HeaderChip>{waiting.length} {waiting.length === 1 ? "request" : "requests"} · {fmtDays(waiting.reduce((n, r) => n + r.days, 0))} days total</HeaderChip></span> : undefined} data-testid="ap-waiting">
+        {waiting.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="ap-empty">Nothing is waiting. New requests show up here.</p> : groups.map((g) => {
           const person = s.members.find((m) => m.id === g.id);
           const name = who({ member_id: g.id });
           const total = g.rows.reduce((n, r) => n + r.days, 0);
           const answerable = g.rows.filter(decides);
           return (
-            <div key={g.id} className="overflow-hidden rounded-2xl border bg-card" data-testid="ap-group">
+            <div key={g.id} className="overflow-hidden rounded-xl border" data-testid="ap-group">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary" aria-hidden="true">{initialsOf(name)}</span>
@@ -132,15 +126,9 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
             </div>
           );
         })}
-      </section>
-      <section className="rounded-2xl border bg-card" data-testid="ap-sick">
-        <div className="flex flex-wrap items-center justify-between gap-2 p-4">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground" aria-hidden="true"><BriefcaseMedical className="h-5 w-5" /></span>
-            <div><h3 className="text-base font-bold">Sick reports</h3>{sickWaiting.length === 0 && <p className="text-sm text-muted-foreground" data-testid="ap-sick-empty">No sick reports to confirm.</p>}</div>
-          </div>
-          {sickWaiting.length === 0 && <Chip>All caught up</Chip>}
-        </div>
+      </SetupCard>
+      <SetupCard icon={BriefcaseMedical} title="Sick reports" help="Confirm a report so it counts" end={sickWaiting.length === 0 ? <HeaderChip tone="good">All caught up</HeaderChip> : <HeaderChip>{sickWaiting.length}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid="ap-sick">
+        {sickWaiting.length === 0 && <p className="p-4 text-sm text-muted-foreground" data-testid="ap-sick-empty">No sick reports to confirm.</p>}
         {sickWaiting.length > 0 && (
           <ul className="divide-y border-t">
             {sickWaiting.map((r) => (
@@ -165,24 +153,21 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
             ))}
           </ul>
         )}
-      </section>
+      </SetupCard>
       {confirmedSick.length > 0 && (
-        <section className="rounded-2xl border bg-card px-4" data-testid="ap-sick-confirmed">
-          <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">Confirmed sick leave</b></div>
-          <p className="py-2 text-xs text-muted-foreground">Confirmed by mistake? Reopen it. A bonus day taken back for it comes back.</p>
+        <SetupCard icon={CheckCheck} title="Confirmed sick leave" help="Confirmed by mistake? Reopen it. A bonus day taken back for it comes back." end={<HeaderChip>{confirmedSick.length}</HeaderChip>} bodyClassName="space-y-0 px-4 py-0" data-testid="ap-sick-confirmed">
           <ul className="divide-y">
             {confirmedSick.map((r) => (
               <li key={r.id} className="flex min-h-12 items-center gap-2 py-2 text-sm" data-testid="ap-sick-confirmed-row">
                 <span className="min-w-0 flex-1"><span className="block truncate">{who(r)}</span><span className="block text-xs text-muted-foreground">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}</span></span>
-                <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" disabled={busy === r.id} onClick={() => void reopen(r)} aria-label={`Reopen sick leave for ${who(r)}`} data-testid="ap-sick-reopen">Reopen</button>
+                <RowAction disabled={busy === r.id} onClick={() => void reopen(r)} aria-label={`Reopen sick leave for ${who(r)}`} data-testid="ap-sick-reopen">Reopen</RowAction>
               </li>
             ))}
           </ul>
-        </section>
+        </SetupCard>
       )}
       {done.length > 0 && (
-        <section className="rounded-2xl border bg-card px-4" data-testid="ap-history">
-          <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">Answered</b></div>
+        <SetupCard icon={ListChecks} title="Answered" help="The latest answers to requests" end={<HeaderChip>{done.length}</HeaderChip>} bodyClassName="space-y-0 px-4 py-0" data-testid="ap-history">
           <ul className="divide-y">
             {done.map((r) => (
               <li key={r.id} className="flex min-h-12 items-center gap-2 py-2 text-sm">
@@ -191,7 +176,7 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
               </li>
             ))}
           </ul>
-        </section>
+        </SetupCard>
       )}
     </div>
   );

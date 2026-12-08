@@ -1,14 +1,15 @@
 "use client";
 
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Eye, Pencil, Plus, Trash2, ExternalLink } from "lucide-react";
+import { BookOpen, CircleHelp, Eye, Pencil, Plus, Trash2, ExternalLink } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { HelpBody } from "@/components/help/HelpBody";
 import { HELP_TOPIC_COLS } from "@/lib/columns";
@@ -105,23 +106,21 @@ export default function AdminHelpPage() {
 
   return (
     <div className={`${PAGE_WIDTH.wide} space-y-6 p-4 pb-24 md:p-8`}>
-      <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader
+      <BackLink href="/admin/settings">Admin</BackLink>
+      <AdminTitle
         title="Help topics"
-        description="Write the guides every user sees under Help in the menu."
-        actions={!form ? <Button type="button" className="gap-2" onClick={() => { setNotice(null); setError(null); setPreview(false); setForm({ ...EMPTY }); }}><Plus className="h-4 w-4" /> New topic</Button> : undefined}
+        sub="Write the guides every user sees under Help in the menu."
+        icon={CircleHelp}
+        tone="help"
+        chips={loading ? undefined : <StatusChip soft>{topics.length} topic{topics.length === 1 ? "" : "s"}</StatusChip>}
+        action={!form ? <Button type="button" className="gap-2" onClick={() => { setNotice(null); setError(null); setPreview(false); setForm({ ...EMPTY }); }}><Plus className="h-4 w-4" /> New topic</Button> : undefined}
       />
 
       {error && <Alert>{error}</Alert>}
       {notice && <Alert variant="success">{notice}</Alert>}
 
       {form && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{form.id ? "Edit topic" : "New topic"}</CardTitle>
-            <CardDescription>Users see the title, short description and text. Keep steps short and start each with an action.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+        <SetupCard icon={form.id ? Pencil : Plus} title={form.id ? "Edit topic" : "New topic"} help="Users see the title, short description and text. Keep steps short and start each with an action.">
             <div>
               <label htmlFor="help-title" className={label}>Title</label>
               <Input id="help-title" value={form.title} maxLength={HELP_LIMITS.title} onChange={(e) => set("title", e.target.value)} placeholder="How to add a loyalty card" className="h-11 text-base md:h-10 md:text-sm" />
@@ -144,7 +143,7 @@ export default function AdminHelpPage() {
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <label htmlFor="help-body" className="text-sm font-medium">Text <span className="font-normal text-muted-foreground">({form.body.length}/{HELP_LIMITS.body})</span></label>
-                <button type="button" onClick={() => setPreview((p) => !p)} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-primary hover:underline lg:hidden"><Eye className="h-4 w-4" /> {preview ? "Edit" : "Preview"}</button>
+                <Button type="button" variant="link" onClick={() => setPreview((p) => !p)} className="h-9 gap-1.5 px-2 lg:hidden"><Eye className="h-4 w-4" /> {preview ? "Edit" : "Preview"}</Button>
               </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 <textarea id="help-body" rows={14} value={form.body} maxLength={HELP_LIMITS.body} onChange={(e) => set("body", e.target.value)} className={cn(field, "font-mono leading-relaxed", preview && "hidden lg:flex")} placeholder={"## A heading\n1. First step\n2. Second step\n\n> Tip: a helpful note"} />
@@ -169,37 +168,35 @@ export default function AdminHelpPage() {
               <Button type="button" variant="outline" onClick={() => { setForm(null); setError(null); }} disabled={saving}>Cancel</Button>
               <Button type="button" onClick={save} disabled={saving}>{saving ? "Saving…" : form.id ? "Save changes" : "Add topic"}</Button>
             </div>
-          </CardContent>
-        </Card>
+        </SetupCard>
       )}
 
       {loading ? (
         <div className="h-32 animate-pulse rounded-xl bg-muted" aria-busy="true" />
       ) : topics.length === 0 && !error ? (
-        <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No topics yet. Add the first one.</CardContent></Card>
+        <SetupCard icon={BookOpen} title="Topics" help="Nothing written yet"><p className="py-4 text-center text-sm text-muted-foreground">No topics yet. Add the first one.</p></SetupCard>
       ) : (
         groups.map((g) => (
-          <section key={g.category} aria-label={g.category} className="space-y-2">
-            <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{g.category}</h2>
-            <ul className="overflow-hidden rounded-xl border bg-card">
+          <SetupCard key={g.category} icon={BookOpen} title={g.category} help={`${g.topics.length} topic${g.topics.length === 1 ? "" : "s"}`} bodyClassName="p-0">
+            <ul>
               {g.topics.map((t) => (
                 <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 last:border-b-0">
                   <div className="min-w-0 flex-1 basis-48">
                     <p className="truncate text-sm font-medium">{t.title}</p>
                     <p className="text-xs text-muted-foreground">Order {t.sort_order}</p>
                   </div>
-                  <button type="button" onClick={() => togglePublished(t)} className={cn("min-h-11 rounded-full px-3.5 text-xs font-semibold", t.published ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200")} aria-label={t.published ? `Published. Tap to make “${t.title}” a draft` : `Draft. Tap to publish “${t.title}”`}>
+                  <Button type="button" variant="ghost" onClick={() => togglePublished(t)} className={cn("h-11 rounded-full px-3.5 text-xs font-semibold", t.published ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200")} aria-label={t.published ? `Published. Tap to make “${t.title}” a draft` : `Draft. Tap to publish “${t.title}”`}>
                     {t.published ? "Published" : "Draft"}
-                  </button>
+                  </Button>
                   <div className="flex items-center gap-1">
                     <Link href={`/help/${t.slug}`} aria-label={`View ${t.title}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><ExternalLink className="h-4 w-4" /></Link>
-                    <button type="button" onClick={() => edit(t)} aria-label={`Edit ${t.title}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><Pencil className="h-4 w-4" /></button>
-                    <button type="button" onClick={() => remove(t)} aria-label={`Delete ${t.title}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-destructive hover:bg-accent"><Trash2 className="h-4 w-4" /></button>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => edit(t)} aria-label={`Edit ${t.title}`} className="text-muted-foreground"><Pencil className="h-4 w-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => remove(t)} aria-label={`Delete ${t.title}`} className="text-destructive hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
                   </div>
                 </li>
               ))}
             </ul>
-          </section>
+          </SetupCard>
         ))
       )}
     </div>

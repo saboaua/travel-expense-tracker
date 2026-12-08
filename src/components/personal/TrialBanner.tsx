@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Crown, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -54,7 +55,7 @@ export function TrialBanner({ testId = "trial-banner" }: { testId?: string }) {
     <section aria-label="Free Pro month" className="rounded-2xl border bg-card p-4" data-testid={testId} data-state="ended">
       <div className="flex items-start gap-3"><Crown className="mt-0.5 h-6 w-6 shrink-0 text-amber-700" aria-hidden="true" />
         <div className="min-w-0 flex-1"><p className="text-[15.5px] font-extrabold">Your free Pro month has ended</p><p className="text-[12.5px] text-muted-foreground">You are on Free. Everything you saved is still here.</p></div>
-        <button type="button" onClick={close} aria-label="Close" className="-mr-2 -mt-2 inline-flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent" data-testid="trial-close"><X className="h-5 w-5" aria-hidden="true" /></button></div>
+        <Button variant="ghost" type="button" onClick={close} aria-label="Close" className="justify-start whitespace-normal font-normal p-0 -mr-2 -mt-2 inline-flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent" data-testid="trial-close"><X className="h-5 w-5" aria-hidden="true" /></Button></div>
       <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">Still free: budget, groceries, subscriptions, documents, trips and your last 30 days total. Pro: reports by category and store, Excel and PDF exports, bills by email.</p>
       <Link href="/personal/pro" onClick={close} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90" data-testid="trial-get-pro"><Crown className="h-4 w-4" aria-hidden="true" />Get Pro</Link>
     </section>

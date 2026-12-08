@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { ProSubHeader } from "@/components/admin/ProSubHeader";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Input } from "@/components/ui/input";
 import { Tabs } from "@/components/ui/tabs";
+import { Briefcase, CalendarDays, Crown, Users } from "lucide-react";
 import { DEFAULT_PLAN_RULES, type PlanRules } from "@/lib/limits";
 
 const MODES = [
@@ -65,23 +66,21 @@ export function GrandfatherPart() {
       {loading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
         <>
           <p className="rounded-xl bg-muted px-4 py-3 text-sm font-semibold" data-testid="split-summary">{state}</p>
-          <Card><CardContent className="space-y-1.5 py-4">
+          <SetupCard icon={CalendarDays} title="First day of the split" help="When business features move to Business" bodyClassName="space-y-1.5">
             <label htmlFor="split-from" className="text-sm font-semibold">First day of the split</label>
             <Input id="split-from" type="date" min={today} value={r.split_from ?? ""} onChange={(e) => setR((x) => ({ ...x, split_from: e.target.value || null }))} data-testid="split-from" />
             <p className="text-xs leading-relaxed text-muted-foreground">From this day, trip and project reports, accounting export, more than two projects and the other business features need the Business plan. Leave it empty to keep everything as it is.</p>
-          </CardContent></Card>
-          <Card><CardContent className="space-y-2 py-4">
-            <p className="text-sm font-semibold" id="gf-label">People who have Pro on that day</p>
+          </SetupCard>
+          <SetupCard icon={Users} title="People who have Pro on that day" help="How long they keep the business features" bodyClassName="space-y-2">
             <Tabs label="How long they keep them" semantics="group" fullWidth value={r.grandfather} onChange={(v) => setR((x) => ({ ...x, grandfather: v as PlanRules["grandfather"] }))} options={MODES.map((m) => ({ id: m.id, label: m.short }))} testIdPrefix="gf" />
             <p className="text-xs leading-relaxed text-muted-foreground" data-testid="gf-hint">{MODES.find((m) => m.id === r.grandfather)?.hint}</p>
             {r.grandfather === "fixed_date" && (
               <div className="space-y-1.5 pt-2"><label htmlFor="gf-until" className="text-sm font-semibold">Last day they keep them</label><Input id="gf-until" type="date" value={r.grandfather_until ?? ""} onChange={(e) => setR((x) => ({ ...x, grandfather_until: e.target.value || null }))} data-testid="gf-until" /></div>
             )}
-          </CardContent></Card>
+          </SetupCard>
           <Button onClick={() => send(r.split_from)} disabled={saving} className="min-h-12 w-full" data-testid="split-save">{saving ? "Saving…" : "Save"}</Button>
           {r.split_from && <Button variant="outline" onClick={() => send(null)} disabled={saving} className="min-h-12 w-full" data-testid="split-clear">Clear the split</Button>}
-          <Card><CardContent className="space-y-1 py-4" data-testid="gf-pro-list">
-            <h2 className="text-sm font-extrabold">Pro people now ({pro.length})</h2>
+          <SetupCard icon={Crown} title="Pro people now" help="Who has Pro today" end={<HeaderChip>{pro.length}</HeaderChip>} bodyClassName="space-y-1" data-testid="gf-pro-list">
             {pro.length === 0 ? <p className="text-sm text-muted-foreground">Nobody has Pro right now.</p> : (
               <ul className="divide-y">
                 {pro.map((p) => {
@@ -97,9 +96,8 @@ export function GrandfatherPart() {
                 })}
               </ul>
             )}
-          </CardContent></Card>
-          <Card><CardContent className="space-y-1 py-4" data-testid="gf-business-list">
-            <h2 className="text-sm font-extrabold">Business people ({biz.length})</h2>
+          </SetupCard>
+          <SetupCard icon={Briefcase} title="Business people" help="Who has a Business plan" end={<HeaderChip>{biz.length}</HeaderChip>} bodyClassName="space-y-1" data-testid="gf-business-list">
             {biz.length === 0 ? <p className="text-sm text-muted-foreground">Nobody has a Business plan yet. Give one under People and access.</p> : (
               <ul className="divide-y">
                 {biz.map((b) => (
@@ -110,7 +108,7 @@ export function GrandfatherPart() {
                 ))}
               </ul>
             )}
-          </CardContent></Card>
+          </SetupCard>
           <p className="text-xs leading-relaxed text-muted-foreground">The list of who keeps the features is taken when you save, from the people who have Pro that day. Anyone who gets Pro later starts on the new rules. Business owners and admins are never affected.</p>
         </>
       )}

@@ -8,7 +8,7 @@ import { CreditCard, Loader2, Plane, Share2, UserPlus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AccordionSection } from "@/components/ui/accordion";
+import { AccountCard } from "@/components/profile/AccountCard";
 import { useConfirm } from "@/components/ui/confirm";
 import { Modal } from "@/components/sharing/Modal";
 import { InviteAnswer } from "@/components/sharing/InviteAnswer";
@@ -111,10 +111,10 @@ export function SharingCard() {
 
   return (
     <>
-    <AccordionSection
+    <AccountCard
       id="sharing"
       title="Sharing"
-      icon={<Share2 />} tone="sharing"
+      icon={Share2}
       summary={!o.enabled ? "Off" : `${active.length} of ${SHARING_LIMITS.partners} partners`}
       badge={o.incoming.length > 0 ? { text: o.incoming.length === 1 ? "1 invite waiting" : `${o.incoming.length} invites waiting`, tone: "attention" } : null}
       description="Show a loyalty card or a trip to someone you trust. They can only look: they cannot change or delete anything, and they never see expenses, receipts or notes. Nothing is shared unless you pick it."
@@ -180,7 +180,7 @@ export function SharingCard() {
                                   {s.kind === "loyalty_card" ? <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" /> : <Plane className="h-4 w-4 shrink-0" aria-hidden="true" />}
                                   <span className="truncate">{names[s.item_id] || (s.kind === "loyalty_card" ? "Card" : "Trip")}</span>
                                 </span>
-                                <button type="button" onClick={() => unshare(s)} disabled={busy} className="shrink-0 text-xs font-semibold text-destructive hover:underline" aria-label={`Stop sharing ${names[s.item_id] || "this item"}`}>Stop</button>
+                                <Button type="button" variant="ghost" size="sm" onClick={() => unshare(s)} disabled={busy} className="shrink-0 text-xs font-semibold text-destructive" aria-label={`Stop sharing ${names[s.item_id] || "this item"}`}>Stop</Button>
                               </li>
                             ))}
                           </ul>
@@ -203,7 +203,7 @@ export function SharingCard() {
             </div>
           </>
         )}
-    </AccordionSection>
+    </AccountCard>
 
       {adding === "email" && (
         <Modal title="Add a partner" onClose={closeAdd}>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Archive, ChevronDown, Crown, Download, FileSpreadsheet, Image as ImageIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { featureLocked, gateTier, upgradePath } from "@/lib/limits";
 import { useLimits } from "@/lib/use-limits";
 import { todayISO } from "@/lib/utils";
@@ -28,9 +29,9 @@ export function ExportMenu({ tripId, className }: { tripId: string; className?: 
   const item = "flex min-h-11 items-center gap-2.5 px-3 text-sm hover:bg-accent";
   return (
     <div ref={box} className="relative">
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={className}>
+      <Button type="button" variant="outline" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={className}>
         <Download className="h-4 w-4" aria-hidden="true" /> Export <ChevronDown className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
-      </button>
+      </Button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-56 overflow-hidden rounded-lg border bg-raised py-1 shadow-lg">
           <a role="menuitem" href={`/api/export/trip/${tripId}/zip?images=1`} className={item} onClick={() => setOpen(false)} data-testid="export-images">

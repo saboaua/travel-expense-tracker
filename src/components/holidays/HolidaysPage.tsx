@@ -3,7 +3,9 @@
 import { useMemo, useRef, useState } from "react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { Back, Title } from "@/components/personal/FixedCosts";
+import { CalendarDays, CalendarPlus, FileUp, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HeaderAction, SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { createClient } from "@/lib/supabase/client";
@@ -110,15 +112,14 @@ export function HolidaysPage() {
   return (
     <div className={`${PAGE_WIDTH.wide} space-y-3 p-4 pb-28 md:p-8`}>
       <Back href="/personal" text="Personal" />
-      <Title title="National holidays" sub="Shown on your dashboard. Days that are holidays are not taken off your vacation" />
+      <Title title="National holidays" sub="Shown on your dashboard. Days that are holidays are not taken off your vacation" icon={CalendarDays} tone="reports" chips={h.rows.length > 0 ? <StatusChip soft>{h.rows.length} holidays</StatusChip> : undefined} />
       {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" data-testid="hol-error">{error}</p>}
       {note && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" data-testid="hol-note">{note}</p>}
       {h.setup && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="hol-setup">{SETUP}</p>}
       {h.loading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : !h.setup && (
         <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
           <div className="space-y-3">
-          <section className="space-y-3 rounded-2xl border bg-card p-4" data-testid="hol-import">
-            <b className="block text-[15px]">Import a country</b>
+          <SetupCard icon={Globe} title="Import a country" help="Public holidays for a year" data-testid="hol-import">
             <div className="grid grid-cols-[1fr_96px] gap-2">
               <div><label htmlFor="hol-country" className="mb-1 block text-xs text-muted-foreground">Country</label>
                 <Select id="hol-country" value={h.country} onChange={(e) => void saveCountry(e.target.value)} className="h-12">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</Select></div>
@@ -127,10 +128,9 @@ export function HolidaysPage() {
             </div>
             <Button className="h-11 w-full" disabled={busy} onClick={() => void importYear()} data-testid="hol-import-btn">Import {countryName(h.country)} {year}</Button>
             <p className="text-xs text-muted-foreground">Aruba is worked out in the app for any year. Other countries come from a public holiday list. Days you already have stay as they are. Check the list afterwards: a government can move a date.</p>
-          </section>
+          </SetupCard>
 
-          <section className="space-y-3 rounded-2xl border bg-card p-4" data-testid="hol-file">
-            <b className="block text-[15px]">From a file</b>
+          <SetupCard icon={FileUp} title="From a file" help="A calendar file or a text list" data-testid="hol-file">
             <input ref={picker} type="file" accept=".ics,.csv,.txt,text/calendar,text/plain,text/csv" className="block min-h-11 w-full text-sm" onChange={(e) => void pickFile(e.target.files?.[0])} data-testid="hol-file-input" aria-label="Calendar file" />
             {file && (
               <div className="space-y-2" data-testid="hol-file-preview">
@@ -140,33 +140,32 @@ export function HolidaysPage() {
               </div>
             )}
             <p className="text-xs text-muted-foreground">A calendar file (.ics), or a text file with one holiday per line, like 2027-01-25, Betico Croes Day. Dates like 25/1/2027 are read day first.</p>
-          </section>
+          </SetupCard>
 
-          <form onSubmit={addOne} className="space-y-3 rounded-2xl border bg-card p-4" data-testid="hol-add">
-            <b className="block text-[15px]">Add one day</b>
+          <form onSubmit={addOne} data-testid="hol-add">
+          <SetupCard icon={CalendarPlus} title="Add one day" help="A day that is not on the list">
             <div className="grid grid-cols-[1fr_150px] gap-2">
               <div><label htmlFor="hol-name" className="mb-1 block text-xs text-muted-foreground">Name</label><Input id="hol-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className="h-12" /></div>
               <div><label htmlFor="hol-date" className="mb-1 block text-xs text-muted-foreground">Date</label><Input id="hol-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-12" /></div>
             </div>
             <Button type="submit" variant="outline" className="h-11 w-full" disabled={busy} data-testid="hol-add-btn">Add holiday</Button>
+          </SetupCard>
           </form>
 
           </div>
           <div className="space-y-3">
-          {byYear.length === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground" data-testid="hol-empty">No holidays yet. Import your country above.</p> : byYear.map(([y, rows]) => (
-            <section key={y} className="rounded-2xl border bg-card px-4" data-testid="hol-year-list">
-              <div className="flex min-h-12 items-center justify-between gap-2 border-b py-2"><b className="text-[15px]">{y}</b>
-                {confirmYear === y
-                  ? <span className="flex gap-1"><button type="button" className="min-h-11 px-3 text-sm font-semibold text-red-700 dark:text-red-300" onClick={() => void removeYear(y)} data-testid="hol-clear-yes">Remove {rows.length}</button><button type="button" className="min-h-11 px-3 text-sm" onClick={() => setConfirmYear(null)}>Keep</button></span>
-                  : <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" onClick={() => setConfirmYear(y)} data-testid="hol-clear">Remove all</button>}
-              </div>
+          {byYear.length === 0 ? <SetupCard icon={CalendarDays} title="Your holidays" help="Nothing here yet" data-testid="hol-empty"><p className="text-sm text-muted-foreground">No holidays yet. Import your country above.</p></SetupCard> : byYear.map(([y, rows]) => (
+            <SetupCard key={y} icon={CalendarDays} title={String(y)} help={`${rows.length} holiday${rows.length === 1 ? "" : "s"}`} data-testid="hol-year-list" bodyClassName="space-y-0 px-4 py-0"
+              end={confirmYear === y
+                ? <span className="flex gap-1"><HeaderAction danger onClick={() => void removeYear(y)} data-testid="hol-clear-yes">Remove {rows.length}</HeaderAction><HeaderAction onClick={() => setConfirmYear(null)}>Keep</HeaderAction></span>
+                : <HeaderAction onClick={() => setConfirmYear(y)} data-testid="hol-clear">Remove all</HeaderAction>}>
               <ul className="divide-y">{rows.map((r) => (
                 <li key={r.id} className="flex min-h-12 items-center gap-2 py-1 text-sm" data-testid="hol-row">
                   <span className="min-w-0 flex-1"><span className="block truncate">{r.name}</span><span className="block text-xs text-muted-foreground">{shortDate(r.date)}</span></span>
-                  <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" disabled={busy} onClick={() => void remove(r.id)} aria-label={`Remove ${r.name}`} data-testid="hol-remove">Remove</button>
+                  <Button type="button" variant="ghost" className="px-2 font-semibold text-primary" disabled={busy} onClick={() => void remove(r.id)} aria-label={`Remove ${r.name}`} data-testid="hol-remove">Remove</Button>
                 </li>))}
               </ul>
-            </section>
+            </SetupCard>
           ))}
           </div>
         </div>

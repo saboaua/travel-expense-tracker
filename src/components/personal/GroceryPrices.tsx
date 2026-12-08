@@ -11,7 +11,10 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowDown, ArrowLeft, ArrowUp, Bell, BellRing, ChevronDown, ChevronUp, ExternalLink, Globe, Link2, Minus, Plus, Search, Store, Tag } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { ToggleChip } from "@/components/ui/chip";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { ArrowDown, ArrowUp, Bell, BellRing, ChevronDown, ChevronUp, ExternalLink, Globe, Link2, Minus, Plus, Search, Store, Tag } from "lucide-react";
 import { Sparkline } from "@/components/personal/Sparkline";
 import { PriceChart, STORE_COLORS } from "@/components/personal/PriceChart";
 import type { TrackerRow } from "@/lib/personal/grocery";
@@ -190,26 +193,23 @@ export function GroceryPrices({ embedded = false, query: pageQuery = "" }: { emb
   }
 
   const tile = (id: PriceFilter, n: number, label: string, sub: string, color: string) => (
-    <button type="button" key={id} onClick={() => setFilter(filter === id ? "all" : id)} aria-pressed={filter === id}
-      className={`min-w-0 flex-1 rounded-xl border bg-card p-2.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:p-4 ${filter === id ? "ring-2 ring-primary" : ""}`}>
+    <Button type="button" variant="outline" key={id} onClick={() => setFilter(filter === id ? "all" : id)} aria-pressed={filter === id}
+      className={`h-auto min-w-0 flex-1 flex-col items-stretch justify-start whitespace-normal rounded-xl bg-card p-2.5 text-left font-normal sm:p-4 md:h-auto ${filter === id ? "ring-2 ring-primary" : ""}`}>
       <span className="flex items-baseline gap-2"><span className={`text-2xl font-bold leading-none sm:text-3xl ${color}`}>{n}</span><span className="text-sm font-semibold">{label}</span></span>
       <span className="mt-1.5 hidden text-[13px] leading-snug text-muted-foreground sm:block">{sub}</span>
-    </button>
+    </Button>
   );
   const pill = (id: PriceFilter, label: string, n?: number) => (
-    <button type="button" key={id} onClick={() => setFilter(id)} aria-pressed={filter === id}
-      className={`min-h-10 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${filter === id ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-accent"}`}>
+    <ToggleChip key={id} on={filter === id} onClick={() => setFilter(id)} className="shrink-0 whitespace-nowrap font-semibold">
       {label}{n != null ? ` ${n}` : ""}
-    </button>
+    </ToggleChip>
   );
 
   return (
     <div className={embedded ? "space-y-4" : `${PAGE_WIDTH.wide} space-y-4 p-4 pb-28 md:p-8`}>
       <LevelUpNotice />
       {!embedded && (
-        <div className="flex items-center justify-between gap-3">
-          <Link href="/personal/groceries" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
-        </div>
+        <BackLink href="/personal/groceries">Groceries</BackLink>
       )}
       {embedded ? (
         <div className="flex items-center justify-between gap-3">
@@ -230,17 +230,15 @@ export function GroceryPrices({ embedded = false, query: pageQuery = "" }: { emb
           </div>
         </div>
       ) : (
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          {!embedded && <h1 className="flex items-center gap-3 text-2xl font-bold md:text-3xl"><TileButton id="prices" icon={TrendingUp} tone="groceries" />Price tracker</h1>}
-          <p className="mt-1 text-sm text-muted-foreground">{inCur.length} item{inCur.length === 1 ? "" : "s"} · {summary.stores} store{summary.stores === 1 ? "" : "s"}{onlineData && onlineData.enabled.length > 0 && cur === ONLINE_CURRENCY ? ` · ${onlineData.enabled.length} online` : ""} · {cur}</p>
-          <Link href="/personal/groceries/watches" className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary" data-testid="tracker-watches"><Bell className="h-4 w-4" aria-hidden="true" />Price watches{watches.length > 0 ? ` (${watches.length})` : ""}</Link>
-        </div>
-        <div className="flex gap-2">
-          <Link href="/personal/groceries/price-check"><Button variant="outline" className="h-11 gap-2" data-testid="tracker-price-check"><Plus className="h-4 w-4" /> <span className="sm:hidden">Price</span><span className="hidden sm:inline">Add a price</span></Button></Link>
-        <Link href="/personal/groceries/new"><Button className="h-11 gap-2"><Plus className="h-4 w-4" /> <span className="sm:hidden">Scan</span><span className="hidden sm:inline">Scan receipt</span></Button></Link>
-        </div>
-      </div>
+      <>
+        <PageHeader plain icon={<TileButton id="prices" icon={TrendingUp} tone="groceries" />} title="Price tracker"
+          description={<>{inCur.length} item{inCur.length === 1 ? "" : "s"} · {summary.stores} store{summary.stores === 1 ? "" : "s"}{onlineData && onlineData.enabled.length > 0 && cur === ONLINE_CURRENCY ? ` · ${onlineData.enabled.length} online` : ""} · {cur}</>}
+          actions={<>
+            <Link href="/personal/groceries/watches" data-testid="tracker-watches"><StatusChip soft><Bell className="h-3.5 w-3.5" aria-hidden="true" />Price watches{watches.length > 0 ? ` (${watches.length})` : ""}</StatusChip></Link>
+            <Link href="/personal/groceries/price-check"><Button variant="outline" className="h-11 gap-2" data-testid="tracker-price-check"><Plus className="h-4 w-4" /> <span className="sm:hidden">Price</span><span className="hidden sm:inline">Add a price</span></Button></Link>
+            <Link href="/personal/groceries/new"><Button className="h-11 gap-2"><Plus className="h-4 w-4" /> <span className="sm:hidden">Scan</span><span className="hidden sm:inline">Scan receipt</span></Button></Link>
+          </>} />
+      </>
 
       )}
 
@@ -257,8 +255,7 @@ export function GroceryPrices({ embedded = false, query: pageQuery = "" }: { emb
       )}
 
       {suggestion && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 p-3.5 dark:border-blue-900 dark:bg-blue-950/40" data-testid="price-suggestion">
-          <p className="flex items-center gap-2 text-sm font-bold text-blue-900 dark:text-blue-200"><Link2 className="h-4 w-4" aria-hidden="true" />Same product?</p>
+        <SetupCard icon={Link2} title="Same product?" help="Combine them to compare prices" data-testid="price-suggestion">
           <p className="mt-1.5 text-[15px] leading-relaxed">
             <b>{suggestion.a.name}</b> <span className="text-muted-foreground">({suggestion.a.stores.join(", ")})</span> and <b>{suggestion.b.name}</b> <span className="text-muted-foreground">({suggestion.b.stores.join(", ")})</span> look alike. Combine them to compare prices?
           </p>
@@ -268,7 +265,7 @@ export function GroceryPrices({ embedded = false, query: pageQuery = "" }: { emb
           </div>
           {!online && <p className="mt-2 text-xs text-muted-foreground">Needs a connection to save your answer.</p>}
           {suggestions.length > 1 && <Link href="/personal/groceries/prices/check" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-2 hover:underline" data-testid="price-check-all">Check all {suggestions.length} matches</Link>}
-        </div>
+        </SetupCard>
       )}
 
       <div className={embedded ? "flex flex-wrap gap-2" : "-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"}>
@@ -276,7 +273,7 @@ export function GroceryPrices({ embedded = false, query: pageQuery = "" }: { emb
         {pill("up", "Went up", summary.up)}
         {pill("down", "Went down", summary.down)}
         {embedded && !more && filter !== "stores" ? (
-          <button type="button" onClick={() => setMore(true)} aria-expanded={false} data-testid="chips-more" className="min-h-10 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">More</button>
+          <ToggleChip on={false} onClick={() => setMore(true)} aria-expanded={false} data-testid="chips-more" className="whitespace-nowrap font-semibold text-primary">More</ToggleChip>
         ) : (
           <>
             {pill("stores", "Compare stores", multi)}
@@ -373,7 +370,7 @@ function OnlineRow({ m, best, cur, ask, onAnswer, online, max }: { m: OnlineMatc
         </div>
       )}
       {!m.confirmed && !ask && (
-        <button type="button" disabled={!online} onClick={() => onAnswer(false)} className="mt-1 min-h-11 text-[13px] font-semibold text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Not the same product</button>
+        <Button type="button" variant="link" disabled={!online} onClick={() => onAnswer(false)} className="mt-1 px-0 text-[13px] font-semibold no-underline">Not the same product</Button>
       )}
     </div>
   );
@@ -412,7 +409,7 @@ function ProductCard({ p, fmt, cur, isOpen, onToggle, onSeparate, online, online
   const last = p.history[0];
   return (
     <div className={`overflow-hidden rounded-2xl border bg-card ${isOpen ? "shadow-sm" : ""}`} data-testid="price-product">
-      <button type="button" className="flex min-h-14 w-full items-center gap-3 p-3.5 text-left sm:p-4" onClick={onToggle} aria-expanded={isOpen}>
+      <Button type="button" variant="ghost" className="h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-none p-3.5 text-left font-normal sm:p-4 md:h-auto" onClick={onToggle} aria-expanded={isOpen}>
         <div className="min-w-0 flex-1">
           <p className="text-base font-semibold sm:text-lg">{p.name}{p.size && <span className="ml-1.5 font-medium text-muted-foreground">{p.size}</span>}</p>
           <p className="text-[13px] text-muted-foreground">{p.category} · {multi ? `${p.stores.length} stores · ` : `${p.stores[0].store} · `}bought {p.count}x · last {formatDate(p.lastDate)}</p>
@@ -456,7 +453,7 @@ function ProductCard({ p, fmt, cur, isOpen, onToggle, onSeparate, online, online
           <div className="mt-1">{multi ? <span className="hidden text-xs text-muted-foreground sm:inline">{best.store}</span> : <Change pct={p.changePct} />}</div>
         </div>
         {isOpen ? <ChevronUp className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-      </button>
+      </Button>
 
       {isOpen && (
         <div className="border-t" data-testid="price-detail">
@@ -548,7 +545,7 @@ function ProductCard({ p, fmt, cur, isOpen, onToggle, onSeparate, online, online
                 {p.names.map((n) => (
                   <li key={n.atomKey} className="flex items-center gap-2 text-sm">
                     <span className="min-w-0 flex-1 truncate font-medium">{n.name}</span>
-                    <button type="button" disabled={!online} onClick={() => onSeparate(n.atomKey)} className="min-h-11 shrink-0 px-2 text-[13px] font-semibold text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Not the same product</button>
+                    <Button type="button" variant="link" disabled={!online} onClick={() => onSeparate(n.atomKey)} className="shrink-0 px-2 text-[13px] font-semibold no-underline">Not the same product</Button>
                   </li>
                 ))}
               </ul>

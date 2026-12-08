@@ -4,7 +4,10 @@ import { setupNeeded } from "@/lib/setup-message";
 import { Money } from "@/components/ui/money";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Pause, PiggyBank, Pencil, Play, Plus, SkipForward, Check } from "lucide-react";
+import { CalendarCheck, Pause, PiggyBank, Pencil, Play, Plus, SkipForward, Check } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { IconTile } from "@/components/ui/icon-tile";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -65,7 +68,7 @@ export function SavingsPlanDetail() {
     return (
       <div className={`${PAGE_WIDTH.formColumn} p-4 md:p-8`}>
         <h1 className="sr-only">Savings plan</h1>
-        <Link href="/personal/savings" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Savings</Link>
+        <BackLink href="/personal/savings">Savings</BackLink>
         <Alert className="mt-3">{error ?? "That savings plan was not found."}</Alert>
       </div>
     );
@@ -76,17 +79,15 @@ export function SavingsPlanDetail() {
   const left = remaining(plan, events, today);
   const list = deposits(plan, events, today);
   const next = list.filter((d) => d.status === "coming").sort((a, b) => a.date.localeCompare(b.date))[0];
-  const action = "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-2xl border bg-card px-1 text-[13px] font-semibold hover:bg-accent disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+  const action = "h-auto min-h-14 flex-1 flex-col gap-1 rounded-2xl bg-card px-1 text-[13px] font-semibold md:h-auto";
 
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 pb-28 md:p-8 lg:grid lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] lg:gap-x-8`}>
       <div className="lg:col-span-2">
-      <Link href="/personal/savings" className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Savings</Link>
-      <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: "#ccfbf1", color: TEAL }}><PiggyBank className="h-[22px] w-[22px]" aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1"><h1 className="truncate text-2xl font-bold leading-tight" data-testid="plan-name">{plan.name}</h1><p className="text-[13px] text-muted-foreground">{formatCurrency(plan.amount, plan.currency)} {ruleText(plan).replace("Every month, no end date", "every month, no end date").replace("Every month", "every month")}{isPaused(plan) ? " · paused" : ""}</p></div>
-        <Link href={`/personal/savings/add?id=${plan.id}`} aria-label="Change plan" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"><Pencil className="h-5 w-5" aria-hidden="true" /></Link>
-      </div>
+      <BackLink href="/personal/savings">Savings</BackLink>
+      <PageHeader plain icon={<IconTile tone="savings" className="h-11 w-11"><PiggyBank className="h-[22px] w-[22px]" /></IconTile>} title={<span data-testid="plan-name">{plan.name}</span>}
+        description={`${formatCurrency(plan.amount, plan.currency)} ${ruleText(plan).replace("Every month, no end date", "every month, no end date").replace("Every month", "every month")}${isPaused(plan) ? " · paused" : ""}`}
+        actions={<><StatusChip soft>{isPaused(plan) ? "Paused" : "Active"}</StatusChip><Link href={`/personal/savings/add?id=${plan.id}`} aria-label="Change plan" className="flex h-11 w-11 items-center justify-center rounded-lg border text-muted-foreground hover:bg-accent"><Pencil className="h-5 w-5" aria-hidden="true" /></Link></>} />
       {error && <Alert className="mt-3">{error}</Alert>}
       </div>
       <div className="lg:col-start-1 lg:row-start-2">
@@ -101,9 +102,9 @@ export function SavingsPlanDetail() {
       </div>
 
       <div className="mt-3 flex gap-2">
-        <button type="button" className={action} onClick={() => setExtraOpen(!extraOpen)} data-testid="plan-extra"><Plus className="h-[18px] w-[18px]" aria-hidden="true" />Extra deposit</button>
-        <button type="button" className={action} disabled={busy || !next} onClick={() => next && run((db, uid) => db.from("savings_events").insert({ user_id: uid, plan_id: plan.id, kind: "skip", month: next.month }))} data-testid="plan-skip"><SkipForward className="h-[18px] w-[18px]" aria-hidden="true" />Skip a month</button>
-        <button type="button" className={action} disabled={busy} onClick={() => run(async (db) => { const paused = isPaused(plan); const body = { pauses: paused ? resumedToday(plan, today) : pausedToday(plan, today), paused_on: paused ? null : today }; const r = await db.from("savings_plans").update(body).eq("id", plan.id); if (!isMissingColumn(r.error)) return r; setError(setupNeeded("Pausing and resuming several times", "migration_audit_fixes.sql") + " Pausing works until then."); return db.from("savings_plans").update({ paused_on: body.paused_on }).eq("id", plan.id); })} data-testid="plan-pause">{isPaused(plan) ? <Play className="h-[18px] w-[18px]" aria-hidden="true" /> : <Pause className="h-[18px] w-[18px]" aria-hidden="true" />}{isPaused(plan) ? "Resume plan" : "Pause plan"}</button>
+        <Button type="button" variant="outline" className={action} onClick={() => setExtraOpen(!extraOpen)} data-testid="plan-extra"><Plus className="h-[18px] w-[18px]" aria-hidden="true" />Extra deposit</Button>
+        <Button type="button" variant="outline" className={action} disabled={busy || !next} onClick={() => next && run((db, uid) => db.from("savings_events").insert({ user_id: uid, plan_id: plan.id, kind: "skip", month: next.month }))} data-testid="plan-skip"><SkipForward className="h-[18px] w-[18px]" aria-hidden="true" />Skip a month</Button>
+        <Button type="button" variant="outline" className={action} disabled={busy} onClick={() => run(async (db) => { const paused = isPaused(plan); const body = { pauses: paused ? resumedToday(plan, today) : pausedToday(plan, today), paused_on: paused ? null : today }; const r = await db.from("savings_plans").update(body).eq("id", plan.id); if (!isMissingColumn(r.error)) return r; setError(setupNeeded("Pausing and resuming several times", "migration_audit_fixes.sql") + " Pausing works until then."); return db.from("savings_plans").update({ paused_on: body.paused_on }).eq("id", plan.id); })} data-testid="plan-pause">{isPaused(plan) ? <Play className="h-[18px] w-[18px]" aria-hidden="true" /> : <Pause className="h-[18px] w-[18px]" aria-hidden="true" />}{isPaused(plan) ? "Resume plan" : "Pause plan"}</Button>
       </div>
 
       {extraOpen && (
@@ -121,8 +122,7 @@ export function SavingsPlanDetail() {
 
       </div>
       <div className="lg:col-start-2 lg:row-start-2 lg:min-w-0">
-      <p className="mt-5 lg:mt-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Deposits</p>
-      <div className="mt-2 rounded-2xl border bg-card px-4" data-testid="plan-deposits">
+      <SetupCard icon={CalendarCheck} title="Deposits" help="Month by month" end={<HeaderChip>{list.length} {list.length === 1 ? "deposit" : "deposits"}</HeaderChip>} className="mt-5 lg:mt-3" bodyClassName="space-y-0 px-4 py-0" data-testid="plan-deposits">
         {list.map((d, i) => {
           const b = BADGE[d.status];
           const skipEvent = d.status === "skipped" ? events.find((e) => e.kind === "skip" && e.month === d.month) : d.status === "extra" ? events.find((e) => e.kind === "extra" && e.month === d.month && Number(e.amount) === d.amount) : null;
@@ -131,7 +131,7 @@ export function SavingsPlanDetail() {
               <span className="min-w-0 flex-1"><b className="block text-[15px]">{monthLabel(d.month)}</b><span className="block text-[13px] text-muted-foreground">{d.status === "extra" ? "One-off deposit" : formatDate(d.date)}</span></span>
               <span className="text-right"><b className="block text-[15px] tabular-nums">{d.status === "skipped" ? "—" : formatCurrency(d.amount, plan.currency)}</b>
                 <span className={`mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${b.cls}`}>{d.status === "counted" && <Check className="h-3 w-3" aria-hidden="true" />}{b.text}</span></span>
-              {skipEvent?.id && <button type="button" disabled={busy} onClick={() => run((db) => db.from("savings_events").delete().eq("id", skipEvent.id!))} className="min-h-11 px-1 text-xs font-semibold text-primary" data-testid="plan-unskip">{d.status === "extra" ? "Remove" : "Undo"}</button>}
+              {skipEvent?.id && <Button type="button" variant="ghost" disabled={busy} onClick={() => run((db) => db.from("savings_events").delete().eq("id", skipEvent.id!))} className="px-2 text-xs font-semibold text-primary" data-testid="plan-unskip">{d.status === "extra" ? "Remove" : "Undo"}</Button>}
             </div>
           );
         })}
@@ -139,15 +139,15 @@ export function SavingsPlanDetail() {
           <span className="min-w-0 flex-1"><b className="block text-[15px]">Starting balance</b><span className="block text-[13px] text-muted-foreground">Saved before the plan started</span></span>
           <b className="text-[15px] tabular-nums"><Money amount={plan.opening_balance} currency={plan.currency} /></b>
         </div>
-      </div>
+      </SetupCard>
       <p className="mt-3 text-[13px] leading-snug text-muted-foreground">Each deposit is counted in its month&rsquo;s budget as Savings. Skip a month and it is left out of both the budget and the total. An extra deposit is a one-off that counts in the month you add it.</p>
 
       <div className="mt-4">
         {confirmDelete ? (
           <div className="flex items-center gap-2 rounded-2xl border border-red-200 p-3"><span className="flex-1 text-sm">Delete this plan and its history?</span>
             <Button variant="outline" onClick={() => setConfirmDelete(false)} className="h-11">Keep</Button>
-            <Button onClick={() => run((db) => db.from("savings_plans").delete().eq("id", plan.id)).then((ok) => { if (ok) window.location.href = "/personal/savings"; })} className="h-11 bg-red-600 hover:bg-red-700" data-testid="plan-delete-yes">Delete</Button></div>
-        ) : <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex min-h-11 w-full items-center justify-center text-sm font-semibold text-red-600 hover:text-red-700" data-testid="plan-delete">Delete this plan</button>}
+            <Button variant="destructive" onClick={() => run((db) => db.from("savings_plans").delete().eq("id", plan.id)).then((ok) => { if (ok) window.location.href = "/personal/savings"; })} className="h-11" data-testid="plan-delete-yes">Delete</Button></div>
+        ) : <Button type="button" variant="dangerOutline" block onClick={() => setConfirmDelete(true)} data-testid="plan-delete">Delete this plan</Button>}
       </div>
       </div>
     </div>

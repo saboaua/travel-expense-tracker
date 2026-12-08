@@ -8,12 +8,13 @@ import { useConfirm } from "@/components/ui/confirm";
 import { Alert } from "@/components/ui/alert";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { SetupCard } from "@/components/ui/setup-card";
+import { TileButton } from "@/components/ui/TileButton";
+import { Hammer, Plane, Receipt, Trash2 } from "lucide-react";
 import { CategoryButtons } from "@/components/ui/category-buttons";
 import { ReceiptCapture } from "@/components/personal/ReceiptCapture";
 import { ScanChip } from "@/components/scan/ScanChip";
@@ -198,20 +199,14 @@ export function PersonalExpenseForm({ kind, projectId, expenseId }: { kind: Pers
 
   return (
     <div className="p-4 md:p-8 pb-28 max-w-lg mx-auto">
-      <Link href={back} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-2">
-        <ArrowLeft className="h-4 w-4" /> Back
-      </Link>
+      <BackLink href={back}>{projectName || "Back"}</BackLink>
       {!expenseId && (
         <div className="mb-4 empty:hidden">
           <ScanChip currentKey={scanKey} label={`${projectName || "This project"} \u00b7 ${kind === "home_project" ? "Project" : "Personal travel"}`} />
         </div>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle as="h1">{expenseId ? "Edit expense" : "Add expense"}</CardTitle>
-          <CardDescription>Take a photo of the receipt and we will read merchant, amount and date for you.</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <PageHeader plain icon={kind === "home_project" ? <TileButton id="projects" icon={Hammer} tone="projects" /> : <TileButton id="travel" icon={Plane} tone="travel" />} title={expenseId ? "Edit expense" : "Add expense"} description="Take a photo of the receipt and we will read merchant, amount and date for you." />
+      <SetupCard icon={Receipt} title="The expense" help="Photo, amount and date" className="mt-4" bodyClassName="p-4 md:p-5">
           <OfflineNotice savedAt={savedAt} writable />
           <form onSubmit={submit} className="space-y-5">
             <div className="space-y-2">
@@ -275,8 +270,7 @@ export function PersonalExpenseForm({ kind, projectId, expenseId }: { kind: Pers
               {expenseId && <Button type="button" variant="outline" className="text-red-600" onClick={remove} aria-label="Delete"><Trash2 className="h-4 w-4" /></Button>}
             </div>
           </form>
-        </CardContent>
-      </Card>
+      </SetupCard>
     </div>
   );
 }

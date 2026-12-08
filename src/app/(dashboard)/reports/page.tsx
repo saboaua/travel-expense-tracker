@@ -13,13 +13,16 @@ import { TripReportList, type TripReportRow } from "@/components/reports/TripRep
 import { Bars } from "@/components/personal/Bars";
 import { fetchAll } from "@/lib/personal/fetch-all";
 import { MONTH_LONG, summarize, type ExpenseRow } from "@/lib/reports";
-import { formatCurrency, todayISO } from "@/lib/utils";
+import { cn, formatCurrency, todayISO } from "@/lib/utils";
 import { ProjectReportList, type ProjectReportRow } from "@/components/reports/ProjectReportList";
 import { PROJECT_COLS, projectTotals, type BizProject } from "@/lib/business-projects";
 import { loadLimits, whoIs } from "@/lib/limits-server";
 import { featureLocked, gateTier, upgradeName, upgradePath } from "@/lib/limits";
 import { AccountingExport } from "@/components/accounting/AccountingExport";
-import { AlertTriangle, ArrowDownRight, Crown, ArrowUpRight, CalendarRange, Download, FileSpreadsheet, Plane, Receipt, TrendingUp, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, BarChart3, Calculator, Crown, ArrowUpRight, CalendarRange, Download, FileSpreadsheet, FileText, FolderKanban, PieChart, Plane, Receipt, Store, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
+import { Tabs } from "@/components/ui/tabs";
+import { IconTile } from "@/components/ui/icon-tile";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 
 export const metadata = { title: "Business reports" };
 
@@ -42,26 +45,18 @@ function Delta({ pct, suffix, empty }: { pct: number | null; suffix: string; emp
   );
 }
 
-function Tile({ icon: Icon, label, value, children }: { icon: React.ComponentType<{ className?: string }>; label: string; value: React.ReactNode; children?: React.ReactNode }) {
+function Tile({ icon: Icon, label, value, children }: { icon: LucideIcon; label: string; value: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-      <p className="flex items-center gap-2 text-sm text-muted-foreground"><Icon className="h-4 w-4" />{label}</p>
-      <p className="mt-2 truncate text-2xl font-bold tracking-tight sm:text-3xl">{value}</p>
+    <div className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+      <p className="flex items-center gap-2 text-sm text-muted-foreground"><IconTile tone="reports" className="h-7 w-7 !rounded-lg"><Icon className="h-4 w-4" /></IconTile>{label}</p>
+      <p className="mt-2 truncate font-mono text-2xl font-bold tracking-tight sm:text-3xl">{value}</p>
       <div className="mt-1 min-h-[1.25rem]">{children}</div>
     </div>
   );
 }
 
-function Section({ title, subtitle, children, className = "" }: { title: string; subtitle?: string; children: React.ReactNode; className?: string }) {
-  return (
-    <section className={`rounded-xl border bg-card p-5 shadow-sm ${className}`}>
-      <div className="mb-4">
-        <h2 className="text-base font-semibold">{title}</h2>
-        {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
-      </div>
-      {children}
-    </section>
-  );
+function Section({ title, subtitle, icon, end, children, className = "" }: { title: string; subtitle?: string; icon: LucideIcon; end?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  return <SetupCard icon={icon} title={title} help={subtitle} end={end} className={className}>{children}</SetupCard>;
 }
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
@@ -122,32 +117,21 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   return (
     <PageShell size="wide" className="pb-28 md:pb-8">
-      <BusinessHeader title="Business reports" description="See what your business trips cost and export your reports." />
-      <BusinessTabs
-        title="Reports"
-        description="Business travel spending in USD, using the rate saved with each expense"
-        actions={<>
-          <nav className="flex items-center gap-1 rounded-full border bg-card p-1" aria-label="Report year">
-            {years.map((y) => (
-              <Link
-                key={y}
-                href={y === currentYear ? "/reports" : `/reports?year=${y}`}
-                aria-current={y === year ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium transition-colors ${y === year ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
-              >
-                {y}
-              </Link>
-            ))}
-          </nav>
-          {reportsLocked ? (
-            <Link href={upgradePath(reportsPlan)} className={buttonVariants({ variant: "outline" })} data-testid="year-excel-pro"><Crown className="h-4 w-4 text-amber-600" /> Export {year}</Link>
-          ) : (
-            <a href={`/api/export/year/${year}/excel`} className={buttonVariants()}>
-              <Download className="h-4 w-4" /> Export {year}
-            </a>
-          )}
-        </>}
+      <BusinessHeader
+        title="Business reports"
+        description="See what your business trips cost and export your reports."
+        icon={FileText}
+        tone="reports"
+        actions={reportsLocked ? (
+          <Link href={upgradePath(reportsPlan)} className={cn(buttonVariants({ variant: "outline" }), "w-full sm:w-auto")} data-testid="year-excel-pro"><Crown className="h-4 w-4 text-amber-600" /> Export {year}</Link>
+        ) : (
+          <a href={`/api/export/year/${year}/excel`} className={cn(buttonVariants(), "w-full sm:w-auto")}>
+            <Download className="h-4 w-4" /> Export {year}
+          </a>
+        )}
       />
+      <BusinessTabs title="Reports" description="Business travel spending in USD, using the rate saved with each expense" />
+      <Tabs semantics="nav" label="Report year" value={String(year)} options={years.map((y) => ({ id: String(y), label: String(y), icon: CalendarRange, href: y === currentYear ? "/reports" : `/reports?year=${y}` }))} />
 
       {s.missingUsd > 0 && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100" role="status">
@@ -159,12 +143,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       )}
 
       {empty ? (
-        <div className="rounded-xl border bg-card py-20 text-center shadow-sm">
-          <Receipt className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-          <p className="font-medium">No expenses in {year}</p>
-          <p className="mb-4 mt-1 text-sm text-muted-foreground">Add a trip and scan a receipt to see your reports here.</p>
+        <SetupCard icon={Receipt} title={`No expenses in ${year}`} help="Add a trip and scan a receipt to see your reports here.">
           <Link href="/trips/new" className={buttonVariants()}>New trip</Link>
-        </div>
+        </SetupCard>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
@@ -182,38 +163,37 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             </Tile>
           </div>
 
-          <Section title="Monthly spending" subtitle={`${year}, by expense date. Highlighted: ${MONTH_LONG[s.focusMonthIndex]}`}>
+          <Section icon={BarChart3} title="Monthly spending" subtitle={`${year}, by expense date. Highlighted: ${MONTH_LONG[s.focusMonthIndex]}`}>
             <MonthlyBars values={s.monthly} focusIndex={s.focusMonthIndex} fmt={fmt} futureFrom={isCurrent ? Number(today.slice(5, 7)) : undefined} />
           </Section>
 
           <div className="grid gap-4 lg:grid-cols-5">
-            <Section title="Spending by category" subtitle={`Share of ${year} total`} className="lg:col-span-3">
+            <Section icon={PieChart} title="Spending by category" subtitle={`Share of ${year} total`} className="lg:col-span-3">
               <CategoryDonut slices={s.categories} total={s.total} fmt={fmt} />
             </Section>
-            <Section title="Top merchants" subtitle={`Where the most money went in ${year}`} className="lg:col-span-2">
+            <Section icon={Store} title="Top merchants" subtitle={`Where the most money went in ${year}`} className="lg:col-span-2">
               {s.merchants.length === 0 ? <p className="text-sm text-muted-foreground">No merchant names recorded yet.</p> : <Bars rows={s.merchants.map((m) => ({ label: `${m.name}${m.count > 1 ? ` (${m.count}x)` : ""}`, value: m.total }))} currency="USD" />}
             </Section>
           </div>
         </>
       )}
 
-      <Section title="Export a month" subtitle="One Excel with every expense in that month: same columns as a trip report, plus trip name and destination">
+      <Section icon={FileSpreadsheet} title="Export a month" subtitle="One Excel with every expense in that month: same columns as a trip report, plus trip name and destination">
         <div className="flex items-start gap-4">
-          <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex"><FileSpreadsheet className="h-5 w-5" /></span>
           <MonthlyDownload defaultMonth={today.slice(0, 7)} locked={reportsLocked} upgradeHref={upgradePath(reportsPlan)} planName={upgradeName(reportsPlan)} />
         </div>
       </Section>
 
-      <Section title="Trip reports" subtitle={`Trips in ${year}. Download Excel, or a ZIP with the Excel and receipt images`}>
+      <Section icon={Plane} end={<HeaderChip>{tripRows.length} trip{tripRows.length === 1 ? "" : "s"}</HeaderChip>} title="Trip reports" subtitle={`Trips in ${year}. Download Excel, or a ZIP with the Excel and receipt images`}>
         <TripReportList trips={tripRows} year={year} locked={reportsLocked} upgradeHref={upgradePath(reportsPlan)} />
       </Section>
 
-      <Section title="Accounting" subtitle={`Journal entries of ${year} for Sage, QuickBooks, Xero and more. Part of the Business plan`}>
+      <Section icon={Calculator} title="Accounting" subtitle={`Journal entries of ${year} for Sage, QuickBooks, Xero and more. Part of the Business plan`}>
         <AccountingExport target={{ scope: "year", year: String(year) }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border bg-card text-sm font-bold hover:bg-accent" />
       </Section>
 
       {projRows.length > 0 && (
-        <Section title="Project reports" subtitle={`Each project with its client, receipts and budget. Excel and PDF are part of the ${upgradeName(reportsPlan)} plan`}>
+        <Section icon={FolderKanban} end={<HeaderChip>{projRows.length} project{projRows.length === 1 ? "" : "s"}</HeaderChip>} title="Project reports" subtitle={`Each project with its client, receipts and budget. Excel and PDF are part of the ${upgradeName(reportsPlan)} plan`}>
           <ProjectReportList projects={projRows} locked={reportsLocked} upgradeHref={upgradePath(reportsPlan)} />
         </Section>
       )}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Check, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { checklist, type ChecklistFacts } from "@/lib/welcome";
 import { cn } from "@/lib/utils";
@@ -48,7 +49,7 @@ export function GettingStarted({ userId, homeSet, tracksSet }: { userId: string;
           <div className="text-xs font-bold uppercase tracking-wider text-primary">Getting started</div>
           <div className="mt-0.5 text-[17px] font-bold" data-testid="getting-started-count">{done} of {items.length} done</div>
         </div>
-        <button type="button" onClick={hide} className="flex min-h-11 items-center px-1 text-[13px] font-semibold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="getting-started-hide">Hide</button>
+        <Button type="button" variant="ghost" onClick={hide} className="px-2 text-[13px] font-semibold text-muted-foreground" data-testid="getting-started-hide">Hide</Button>
       </div>
       <div className="mb-1.5 mt-2 h-1.5 rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done} aria-label="Getting started progress"><div className="h-1.5 rounded-full bg-primary" style={{ width: `${(done / items.length) * 100}%` }} /></div>
       <ul>

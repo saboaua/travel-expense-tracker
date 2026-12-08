@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Field, Msg, Panel } from "@/components/leave/parts";
+import { Field, Msg, Panel, RowAction } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { COUNTRIES, countryName } from "@/lib/holidays/countries";
 import { shortDate } from "@/lib/holidays/format";
@@ -93,7 +95,7 @@ function HolidaysPanel({ s, staff, setError, setNote }: Shared) {
   return (
     <>
       {staff && (
-        <Panel title="Import national holidays" hint="They are never taken off anyone's days. You can edit, remove or add days after importing." testId="leave-hol-import">
+        <Panel icon={CalendarDays} title="Import national holidays" hint="They are never taken off anyone's days. You can edit, remove or add days after importing." testId="leave-hol-import">
           <div className="grid grid-cols-[1fr_96px] gap-2">
             <Field id="lh-country" label="Country"><Select id="lh-country" value={country} onChange={(e) => setCountry(e.target.value)} className="h-12">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</Select></Field>
             <Field id="lh-year" label="Year"><Select id="lh-year" value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-12">{[thisYear, thisYear + 1, thisYear + 2].map((y) => <option key={y} value={y}>{y}</option>)}</Select></Field>
@@ -109,9 +111,8 @@ function HolidaysPanel({ s, staff, setError, setNote }: Shared) {
           </form>
         </Panel>
       )}
-      {byYear.length === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground" data-testid="lh-empty">No holidays yet.{staff ? " Import your country above." : ""}</p> : byYear.map(([y, rows]) => (
-        <section key={y} className="rounded-2xl border bg-card px-4" data-testid="lh-year">
-          <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">Holidays {y}</b></div>
+      {byYear.length === 0 ? <SetupCard icon={CalendarDays} title="Holidays" help="Public holidays never come off anyone's days"><p className="text-sm text-muted-foreground" data-testid="lh-empty">No holidays yet.{staff ? " Import your country above." : ""}</p></SetupCard> : byYear.map(([y, rows]) => (
+        <SetupCard key={y} icon={CalendarDays} title={`Holidays ${y}`} help="Public holidays never come off anyone's days" end={<HeaderChip>{rows.length}</HeaderChip>} bodyClassName="space-y-0 px-4 py-0" data-testid="lh-year">
           <ul className="divide-y">
             {rows.map((r) => (
               <li key={r.id} className="flex min-h-12 flex-wrap items-center gap-2 py-1 text-sm" data-testid="lh-row">
@@ -126,15 +127,15 @@ function HolidaysPanel({ s, staff, setError, setNote }: Shared) {
                   <>
                     <span className="min-w-0 flex-1"><span className="block truncate">{r.name}</span><span className="block text-xs text-muted-foreground">{shortDate(r.holiday_date)}</span></span>
                     {staff && <>
-                      <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" onClick={() => setEdit({ id: r.id, name: r.name, date: r.holiday_date })} aria-label={`Edit ${r.name}`} data-testid="lh-edit">Edit</button>
-                      <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" disabled={busy} onClick={() => void remove(r.id)} aria-label={`Remove ${r.name}`} data-testid="lh-remove">Remove</button>
+                      <RowAction onClick={() => setEdit({ id: r.id, name: r.name, date: r.holiday_date })} aria-label={`Edit ${r.name}`} data-testid="lh-edit">Edit</RowAction>
+                      <RowAction disabled={busy} onClick={() => void remove(r.id)} aria-label={`Remove ${r.name}`} data-testid="lh-remove">Remove</RowAction>
                     </>}
                   </>
                 )}
               </li>
             ))}
           </ul>
-        </section>
+        </SetupCard>
       ))}
     </>
   );

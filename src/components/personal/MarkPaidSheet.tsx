@@ -78,7 +78,7 @@ export function MarkPaidSheet({ bill, onClose, onSaved }: { bill: BillRow; onClo
   const label = "mb-1 block text-[13px] font-bold text-foreground/80";
   return (
     <div className="app-frame fixed inset-0 z-[55] flex items-end justify-center md:items-center" data-testid="mark-paid">
-      <button type="button" className="absolute inset-0 bg-black/45" aria-label="Close" tabIndex={-1} onClick={onClose} />
+      <Button variant="ghost" type="button" className="absolute inset-0 h-auto min-h-0 w-full rounded-none bg-black/45 p-0 hover:bg-black/45 md:h-auto" aria-label="Close" tabIndex={-1} onClick={onClose} />
       <form role="dialog" aria-modal="true" aria-labelledby="mp-title" onSubmit={save} className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border bg-card p-4 pb-6 shadow-2xl md:rounded-3xl">
         <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-muted-foreground/30 md:hidden" aria-hidden="true" />
         <div className="flex items-center gap-3">

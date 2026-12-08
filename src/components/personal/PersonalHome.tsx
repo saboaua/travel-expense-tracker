@@ -30,7 +30,9 @@ import { RecapCard } from "@/components/personal/RecapCard";
 import { PricesGlance } from "@/components/personal/PricesGlance";
 import { ActiveTrips, HomeProjects } from "@/components/personal/HomeActive";
 import { IconTile } from "@/components/ui/icon-tile";
-import { EmptyTile, SectionCard } from "@/components/ui/section-card";
+import { EmptyTile } from "@/components/ui/section-card";
+import { SetupCard, HeaderChip } from "@/components/ui/setup-card";
+import { Button } from "@/components/ui/button";
 import { RemindersCard } from "@/components/reminders/RemindersCard";
 import { TrialBanner } from "@/components/personal/TrialBanner";
 
@@ -57,7 +59,7 @@ function KeepHandy({ testId }: { testId: string }) {
   if (items.length === 0) return null;
   return (
     <section aria-label="Keep handy" data-testid={testId} className="space-y-2">
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Keep handy</h2>
+      <h2 className="text-[15px] font-bold">Keep handy</h2>
       <div className="grid grid-flow-col auto-cols-fr gap-2.5 md:grid-flow-row md:grid-cols-4">
         {items.map((i) => (
           <Link key={i.href + i.label} href={i.href} className={tile}>
@@ -83,11 +85,11 @@ function ProviderGroup({ rows, today }: { rows: IptvRow[]; today: string }) {
         const days = daysLeft(r.sub.expire_date, today);
         const pill = days < 0 ? { text: "Ended", cls: "bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-200" } : duePill(days);
         return (
-          <button key={i} type="button" onClick={() => setOpen(r)} data-testid="iptv-row" className="flex min-h-[56px] w-full items-center gap-2.5 rounded-xl bg-primary/5 px-2.5 py-1.5 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <Button key={i} type="button" variant="ghost" onClick={() => setOpen(r)} data-testid="iptv-row" className="h-auto min-h-[56px] w-full justify-start gap-2.5 whitespace-normal rounded-xl bg-primary/5 px-2.5 py-1.5 text-left font-normal hover:bg-primary/10 md:h-auto">
             <IconTile tone="subscriptions" className="h-9 w-9"><Tv className="h-[18px] w-[18px]" /></IconTile>
             <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">IPTV · {r.sub.plan}</span><span className="block text-xs text-muted-foreground">{days < 0 ? "Ended" : "Ends"} {formatDate(r.sub.expire_date)}</span></span>
             <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold", pill.cls)}>{pill.text}</span>
-          </button>
+          </Button>
         );
       })}
       {open && <IptvSheet sub={open.sub} owner={open.owner} contact={open.contact} today={today} onClose={() => setOpen(null)} />}
@@ -106,7 +108,7 @@ function SubscriptionsCard({ subs, iptv, today, testId }: { subs: Sub[] | null; 
   const usd = approxUsd(totals);
   const next = upcoming(own, today, 365).slice(0, 3);
   return (
-    <SectionCard id={`${testId}-h`} testId={testId} title="Subscriptions" href={subs === null ? undefined : "/personal/subscriptions"} className="space-y-3">
+    <SetupCard icon={Repeat} title="Subscriptions" help="What you pay and what is due" data-testid={testId} end={subs === null ? undefined : <Link href="/personal/subscriptions"><HeaderChip>See all</HeaderChip></Link>}>
       {subs !== null && own.length === 0 && iptv.length === 0 ? (
         <EmptyTile href="/personal/subscriptions" title="Add a subscription" text="Track what you pay and when it is due" />
       ) : (
@@ -143,7 +145,7 @@ function SubscriptionsCard({ subs, iptv, today, testId }: { subs: Sub[] | null; 
           <ProviderGroup rows={iptv} today={today} />
         </>
       )}
-    </SectionCard>
+    </SetupCard>
   );
 }
 

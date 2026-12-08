@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { cn } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
 import { useBusinessLogo } from "@/lib/use-business-logo";
 
 /** The switch that adds your logo and company name to a report, with a small preview of the top of the page. */
@@ -10,12 +10,10 @@ export function ReportLogoSwitch({ on, onChange }: { on: boolean; onChange: (v: 
   const has = !!(url || company);
   return (
     <div className="space-y-3" data-testid="logo-switch">
-      <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-11 w-full items-center gap-3 text-left">
-        <span className={cn("relative h-7 w-[46px] shrink-0 rounded-full transition-colors", on ? "bg-primary" : "bg-muted-foreground/40")} aria-hidden="true">
-          <span className={cn("absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all", on ? "left-[22px]" : "left-0.5")} />
-        </span>
+      <div className="flex min-h-11 w-full items-center gap-3">
+        <Switch checked={on} onChange={onChange} label="Add my logo and company name" />
         <span><span className="block text-[14.5px] font-bold">Add my logo and company name</span><span className="block text-[12.5px] text-muted-foreground">From your profile</span></span>
-      </button>
+      </div>
       {on && has && (
         <div className="rounded-xl border bg-card p-3 shadow-sm" data-testid="logo-preview">
           <div className="flex items-center gap-2.5">

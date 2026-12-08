@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronRight, CreditCard } from "lucide-react";
+import { SetupCard, HeaderChip } from "@/components/ui/setup-card";
 import { useCreditCard } from "@/lib/personal/use-credit-card";
 import { nextAutoPayment, type Both, type CardCurrency } from "@/lib/personal/credit-card";
 import { formatCurrency } from "@/lib/utils";
@@ -34,13 +35,9 @@ export function CreditCardCard() {
   const owing = cc.view.balance.awg > 0.005;
   const pct = thisMonth.charged.awg > 0 ? Math.min(100, Math.round((cc.view.paid.awg / Math.max(cc.view.charged.awg, 0.01)) * 100)) : 0;
   return (
-    <section aria-labelledby="cc-card-h" className="rounded-2xl border bg-card p-4 shadow-sm" data-testid="cc-card">
+    <SetupCard icon={CreditCard} title="Credit card" help="This month on your card" data-testid="cc-card" end={<span className="flex items-center gap-1"><HeaderChip tone={owing ? "plain" : "good"}><span data-testid="cc-status">{owing ? "Open" : "Cleared"}</span></HeaderChip><Link href="/personal/fixed/credit-card" aria-label="Open credit card" className="text-primary-foreground"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Link></span>}>
       <Link href="/personal/fixed/credit-card" className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg">
-        <span className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2"><CreditCard className="h-5 w-5 text-blue-600" aria-hidden="true" /><h2 id="cc-card-h" className="text-base font-bold">Credit card</h2></span>
-          <span className="flex items-center gap-1"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${owing ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100" : "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200"}`} data-testid="cc-status">{owing ? "Open" : "Cleared"}</span><ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></span>
-        </span>
-        <span className="mt-2 block text-sm text-muted-foreground">Charged in {monthLabel(thisMonth.month)}</span>
+        <span className="block text-sm text-muted-foreground">Charged in {monthLabel(thisMonth.month)}</span>
         <span className="block text-2xl font-semibold" data-testid="cc-charged">{formatCurrency(pick(thisMonth.charged, lead), lead)}</span>
         <span className="block text-sm text-muted-foreground" data-testid="cc-charged-other">{formatCurrency(pick(thisMonth.charged, other(lead)), other(lead))}</span>
         <span className="mt-2 block h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span className="block h-full bg-indigo-600" style={{ width: `${owing ? pct : 100}%` }} /></span>
@@ -58,6 +55,6 @@ export function CreditCardCard() {
           ))}
         </ul>
       )}
-    </section>
+    </SetupCard>
   );
 }

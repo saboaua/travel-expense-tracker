@@ -3,21 +3,21 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Check, Crown } from "lucide-react";
+import { Building2, Check, Crown, FolderKanban, Info, Lock } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { SetupCard } from "@/components/ui/setup-card";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { PROJECT_COLS, parseProject, type BizProject } from "@/lib/business-projects";
 import { projectsStatus } from "@/lib/limits";
 import { useLimits } from "@/lib/use-limits";
-import { todayISO } from "@/lib/utils";
+import { cn, todayISO } from "@/lib/utils";
 
 const MISSING = "Business projects are not set up yet. Run supabase/migration_projects.sql.";
 
 function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
-  return <div className="space-y-1.5"><label htmlFor={id} className="text-sm font-semibold">{label}</label>{children}</div>;
+  return <div className="space-y-1.5"><label htmlFor={id} className="text-sm font-bold">{label}</label>{children}</div>;
 }
 
 /** The one form for a new project and for editing one: the project, then the client. */
@@ -79,36 +79,35 @@ export function ProjectForm({ id }: { id?: string }) {
   if (!loaded) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (cap?.full) {
     return (
-      <Card><CardContent className="space-y-3 py-5" data-testid="project-limit">
-        <p className="text-base font-bold">You have {cap.count} active projects</p>
-        <p className="text-sm text-muted-foreground">Your {lim?.who.pro ? "Pro" : "Free"} plan includes {cap.limit}. Finish one to start another, or get the Business plan for more. Your projects stay open and editable.</p>
-        {!lim?.who.business && <Link href="/plans" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[15px] font-bold text-primary-foreground" data-testid="project-get-pro"><Crown className="h-5 w-5" aria-hidden="true" />See the Business plan</Link>}
-      </CardContent></Card>
+      <SetupCard icon={Lock} title={`You have ${cap.count} active projects`} help={`Your ${lim?.who.pro ? "Pro" : "Free"} plan includes ${cap.limit}.`} data-testid="project-limit">
+        <p className="text-sm text-muted-foreground">Finish one to start another, or get the Business plan for more. Your projects stay open and editable.</p>
+        {!lim?.who.business && <Link href="/plans" className={cn(buttonVariants({ size: "xl" }), "w-full gap-2 font-bold")} data-testid="project-get-pro"><Crown className="h-5 w-5" aria-hidden="true" />See the Business plan</Link>}
+      </SetupCard>
     );
   }
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {error && <Alert>{error}</Alert>}
-      <p className="px-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">Project</p>
-      <Card><CardContent className="space-y-4 py-4">
+      <SetupCard icon={FolderKanban} title="Project" help="A name, a budget if you have one, and the dates">
         <Field id="pj-name" label="Project name"><Input id="pj-name" value={v.name} maxLength={120} onChange={set("name")} placeholder="Harbour rebrand" data-testid="project-name" /></Field>
         <Field id="pj-budget" label="Budget (optional, in USD)"><Input id="pj-budget" inputMode="decimal" value={v.budget} onChange={set("budget")} placeholder="4000" data-testid="project-budget" /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field id="pj-start" label="Start"><Input id="pj-start" type="date" value={v.start_date} onChange={set("start_date")} className="min-w-0" /></Field>
           <Field id="pj-end" label="End (optional)"><Input id="pj-end" type="date" value={v.end_date} onChange={set("end_date")} className="min-w-0" /></Field>
         </div>
-      </CardContent></Card>
-      <p className="px-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">Client</p>
-      <Card><CardContent className="space-y-4 py-4">
+      </SetupCard>
+      <SetupCard icon={Building2} title="Client" help="Shown at the top of the project report">
         <Field id="pj-client" label="Client or company"><Input id="pj-client" value={v.client_name} maxLength={120} onChange={set("client_name")} placeholder="Blue Wave Co." data-testid="project-client" /></Field>
         <Field id="pj-contact" label="Contact name"><Input id="pj-contact" value={v.contact_name} maxLength={120} onChange={set("contact_name")} /></Field>
         <Field id="pj-email" label="Email"><Input id="pj-email" type="email" value={v.contact_email} maxLength={160} onChange={set("contact_email")} /></Field>
         <Field id="pj-phone" label="Phone or address (optional)"><Input id="pj-phone" value={v.contact_phone} maxLength={160} onChange={set("contact_phone")} /></Field>
         <Field id="pj-ref" label="Your reference or PO number (optional)"><Input id="pj-ref" value={v.reference} maxLength={80} onChange={set("reference")} /></Field>
         <Field id="pj-notes" label="Notes (optional)"><textarea id="pj-notes" value={v.notes} maxLength={1000} rows={2} onChange={set("notes")} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-[15px]" /></Field>
-      </CardContent></Card>
-      <p className="text-xs leading-relaxed text-muted-foreground">Client details appear at the top of the project report. Only you see them, unless you send the report to someone.</p>
-      <Button onClick={save} disabled={busy} className="min-h-12 w-full gap-2 text-[15px]" data-testid="project-save"><Check className="h-5 w-5" aria-hidden="true" />{busy ? "Saving…" : id ? "Save changes" : "Create project"}</Button>
+        <p className="flex items-start gap-2 rounded-xl bg-muted px-3 py-2.5 text-[13px] leading-snug text-muted-foreground"><Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />Only you see the client details, unless you send the report to someone.</p>
+      </SetupCard>
+      <div className="flex justify-end border-t pt-4 max-sm:sticky max-sm:bottom-20 max-sm:bg-background max-sm:pb-2">
+        <Button onClick={save} disabled={busy} size="xl" className="w-full gap-2 sm:w-auto sm:px-10" data-testid="project-save"><Check className="h-5 w-5" aria-hidden="true" />{busy ? "Saving…" : id ? "Save changes" : "Create project"}</Button>
+      </div>
     </div>
   );
 }

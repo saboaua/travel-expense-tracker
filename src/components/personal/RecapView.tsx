@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, PiggyBank, TrendingDown, TrendingUp, X } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { CalendarDays, ChevronRight, PiggyBank, TrendingDown, TrendingUp, X } from "lucide-react";
+import { HeaderAction, SetupCard } from "@/components/ui/setup-card";
 import { Money } from "@/components/ui/money";
 import { monthName, previousMonth, type Recap } from "@/lib/personal/recap";
 import { formatCurrency } from "@/lib/utils";
@@ -17,16 +17,7 @@ export function RecapView({ recap, full = false, onDismiss }: { recap: Recap; fu
   const { currency } = recap;
   const total = recap.areas.reduce((t, [, v]) => t + v, 0) || 1;
   return (
-    <Card className="rounded-2xl p-4 md:p-5" data-testid="recap-card" data-state={recap.state}>
-      <div className="flex items-center gap-2">
-        <h2 className="flex-1 text-base font-semibold">Your {recap.label}</h2>
-        {onDismiss && (
-          <button type="button" onClick={onDismiss} aria-label="Hide this recap" data-testid="recap-dismiss" className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent">
-            <X className="h-[18px] w-[18px]" aria-hidden="true" />
-          </button>
-        )}
-      </div>
-
+    <SetupCard icon={CalendarDays} title={`Your ${recap.label}`} help="How the month went" bodyClassName="p-4 md:p-5" data-testid="recap-card" data-state={recap.state} end={onDismiss ? <HeaderAction onClick={onDismiss} aria-label="Hide this recap" data-testid="recap-dismiss"><X className="h-4 w-4" aria-hidden="true" /></HeaderAction> : undefined}>
       <div className="mt-1">
         <div className="flex items-baseline justify-between gap-3 text-[13px] text-muted-foreground">
           <span>Spent</span>
@@ -88,6 +79,6 @@ export function RecapView({ recap, full = false, onDismiss }: { recap: Recap; fu
         )}
         <Link href="/personal/reports" data-testid="recap-where" className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border px-3 text-sm font-semibold hover:bg-accent">Where it went</Link>
       </div>
-    </Card>
+    </SetupCard>
   );
 }

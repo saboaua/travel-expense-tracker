@@ -1,11 +1,15 @@
 "use client";
 
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { IconTile } from "@/components/ui/icon-tile";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
+import { Switch } from "@/components/ui/switch";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { getFix, lastFix } from "@/lib/geo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { TagCamera } from "@/components/personal/TagCamera";
-import { ArrowLeft, Bookmark, Camera, Check, ChevronRight, Crosshair, Loader2, MapPin, Receipt, Repeat, Search, Square, SquareCheck, Users } from "lucide-react";
+import { ArrowLeft, Tag, Bookmark, Camera, Check, ChevronRight, Crosshair, Loader2, MapPin, Receipt, Repeat, Search, Square, SquareCheck, Users } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -248,9 +252,8 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
   if (mine) return <PriceCheckForm />;
   const head = (
     <>
-      <Link href="/personal/groceries" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
-      <h1 className="text-2xl font-bold">Add a price</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{shop && sharing ? `${shop.name}` : "Share a price you see in the shop"}</p>
+      <BackLink href="/personal/groceries">Groceries</BackLink>
+      <PageHeader plain icon={<IconTile tone="groceries" className="h-11 w-11"><Tag className="h-[22px] w-[22px]" /></IconTile>} title="Add a price" description={shop && sharing ? `${shop.name}` : "Share a price you see in the shop"} />
     </>
   );
   const box = `${PAGE_WIDTH.formColumn} p-4 pb-28 md:p-8`;
@@ -262,8 +265,7 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
     return (
       <div className={box} data-testid="shelf-gate">
         {head}
-        <div className="mt-4 space-y-3 rounded-2xl border bg-card p-4">
-          <div className="flex items-center gap-2"><Users className="h-5 w-5 shrink-0 text-teal-700" aria-hidden="true" /><h2 className="text-lg font-bold leading-tight">Turn on community sharing to add prices</h2></div>
+        <SetupCard icon={Users} title="Turn on community sharing" help="Prices you add are shared with other shoppers" className="mt-4">
           <p className="text-sm leading-relaxed text-muted-foreground">Prices you add are shared with other shoppers, so sharing has to be on first. You can turn it off any time and delete what you shared.</p>
           <div className="space-y-1.5 text-sm">
             <p className="text-[13px] font-bold text-muted-foreground">What is shared</p>
@@ -275,8 +277,8 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
           {err && <Alert>{err}</Alert>}
           {setupMissing && <Alert>Community prices are not set up yet. Ask the admin to run migration_shared_prices.sql.</Alert>}
           <Button type="button" onClick={turnOn} disabled={busy || setupMissing} className="h-12 w-full text-base" data-testid="shelf-turn-on">{busy ? "Turning on..." : "Turn on and continue"}</Button>
-          <button type="button" onClick={() => setMine(true)} className="flex min-h-11 w-full items-center justify-center text-sm font-semibold text-muted-foreground" data-testid="shelf-not-now">Not now</button>
-        </div>
+          <Button variant="ghost" type="button" onClick={() => setMine(true)} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 flex min-h-11 w-full items-center justify-center text-sm font-semibold text-muted-foreground" data-testid="shelf-not-now">Not now</Button>
+        </SetupCard>
         <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">After you turn it on, you go straight to the nearest shop. The same switch is in Profile, Community prices. &quot;Not now&quot; saves a price just for you.</p>
       </div>
     );
@@ -291,7 +293,7 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
           <div className="mt-4 rounded-2xl border-2 border-emerald-600 bg-card p-4" data-testid="shelf-here">
             <div className="flex items-center gap-3"><MapPin className="h-6 w-6 shrink-0 text-emerald-600" aria-hidden="true" /><div className="min-w-0 flex-1"><p className="text-[12.5px] text-muted-foreground">You are at</p><p className="truncate text-lg font-extrabold">{here.name}</p><p className="text-[12.5px] text-muted-foreground">{distanceLabel(here.km)} from you</p></div></div>
             <Button type="button" onClick={() => pick(here)} className="mt-3 h-12 w-full text-base" data-testid="shelf-here-yes">Yes, add prices here</Button>
-            <button type="button" onClick={() => setChoosing(true)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border text-[15px] font-semibold hover:bg-muted" data-testid="shelf-not-here"><Repeat className="h-4 w-4" aria-hidden="true" />Choose another shop</button>
+            <Button variant="ghost" type="button" onClick={() => setChoosing(true)} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border text-[15px] font-semibold hover:bg-muted" data-testid="shelf-not-here"><Repeat className="h-4 w-4" aria-hidden="true" />Choose another shop</Button>
           </div>
         )}
         {(choosing || !here) && (
@@ -306,9 +308,9 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
               <div className="rounded-2xl border bg-card px-4 py-1" data-testid="shelf-near">
                 <p className="pt-3 text-[13px] font-bold text-muted-foreground">The {near.length} closest to you</p>
                 {near.map((s) => (
-                  <button key={s.id} type="button" onClick={() => pick(s)} className="flex min-h-14 w-full items-center gap-3 border-t text-left first:border-t-0">
+                  <Button variant="ghost" key={s.id} type="button" onClick={() => pick(s)} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 flex min-h-14 w-full items-center gap-3 border-t text-left first:border-t-0">
                     <span className="min-w-0 flex-1 truncate text-[15px] font-bold">{s.name}</span><span className="text-[13px] text-muted-foreground">{distanceLabel(s.km)}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -316,7 +318,7 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
             <div className="flex items-center gap-2 rounded-2xl border bg-card px-3.5"><Search className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" /><Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search another shop" aria-label="Search another shop" className="h-12 border-0 px-0 shadow-none focus-visible:ring-0" data-testid="shelf-find" /></div>
             {found.length > 0 && (
               <div className="rounded-2xl border bg-card px-4 py-1" data-testid="shelf-found">
-                {found.map((s) => <button key={s.id} type="button" onClick={() => pick(s)} className="flex min-h-12 w-full items-center border-t text-left text-[15px] font-semibold first:border-t-0">{s.name}</button>)}
+                {found.map((s) => <Button variant="ghost" key={s.id} type="button" onClick={() => pick(s)} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 flex min-h-12 w-full items-center border-t text-left text-[15px] font-semibold first:border-t-0">{s.name}</Button>)}
               </div>
             )}
             <p className="text-[13px] text-muted-foreground">The full list of shops only opens when you search.</p>
@@ -324,11 +326,11 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
         )}
         {!online && <p className="mt-4 text-[13px] text-muted-foreground">You are offline: a price can only be shared when you are online.</p>}
         <div className="mt-2 space-y-2.5">
-          <button type="button" onClick={() => setMine(true)} className="flex min-h-16 w-full items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left hover:bg-muted" data-testid="shelf-mine">
+          <Button variant="ghost" type="button" onClick={() => setMine(true)} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto flex min-h-16 w-full items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left hover:bg-muted" data-testid="shelf-mine">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-muted"><Bookmark className="h-5 w-5" aria-hidden="true" /></span>
             <span className="min-w-0 flex-1"><b className="block text-[15px] font-semibold leading-tight">Save just for me</b><span className="block text-[13px] text-muted-foreground">Keep a price private</span></span>
             <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </button>
+          </Button>
           <Link href="/personal/groceries/contribute" className="flex min-h-16 w-full items-center gap-3 rounded-xl border bg-card px-3.5 py-3 hover:bg-muted" data-testid="shelf-contribute-link">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><Receipt className="h-5 w-5" aria-hidden="true" /></span>
             <span className="min-w-0 flex-1"><b className="block text-[15px] font-semibold leading-tight">Upload many receipts</b><span className="block text-[13px] text-muted-foreground">Read overnight, shared after review</span></span>
@@ -343,9 +345,8 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
   const label = "mb-1.5 block text-[13px] font-bold text-foreground/80";
   return (
     <div className={box} data-testid="shelf-form">
-      <button type="button" onClick={() => { setShop(null); setSaved(false); setAdded([]); setCheck(false); setErr(null); }} className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Change shop</button>
-      <h1 className="text-2xl font-bold">Add a price</h1>
-      <p className="mt-1 text-sm text-muted-foreground" data-testid="shelf-shop-name">{shop.name}</p>
+      <Button variant="ghost" type="button" onClick={() => { setShop(null); setSaved(false); setAdded([]); setCheck(false); setErr(null); }} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Change shop</Button>
+      <PageHeader plain icon={<IconTile tone="groceries" className="h-11 w-11"><Tag className="h-[22px] w-[22px]" /></IconTile>} title="Add a price" description={<span data-testid="shelf-shop-name">{shop.name}</span>} />
 
       {saved && (
         <div className="mt-4 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200" data-testid="shelf-saved"><Check className="h-5 w-5 shrink-0" aria-hidden="true" />{savedCount > 1 ? `${savedCount} prices saved. Thank you, other shoppers will see them.` : "Price saved. Thank you, other shoppers will see it."}</div>
@@ -353,7 +354,7 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
 
       {!photo && (
         <>
-          <button type="button" onClick={() => openCamera()} className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-400 bg-card text-[15px] font-bold text-primary" data-testid="shelf-scan"><Camera className="h-5 w-5" aria-hidden="true" />Scan the shelf labels</button>
+          <Button variant="ghost" type="button" onClick={() => openCamera()} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-400 bg-card text-[15px] font-bold text-primary" data-testid="shelf-scan"><Camera className="h-5 w-5" aria-hidden="true" />Scan the shelf labels</Button>
           <p className="mt-1.5 text-center text-[12.5px] text-muted-foreground">Up to 12 labels in one photo. 3 or 4 reads best.</p>
           {rows.length === 0 && <p className="text-center text-[12.5px] text-muted-foreground">or fill in the boxes below by hand</p>}
         </>
@@ -363,7 +364,7 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
           <div className="relative h-28 overflow-hidden rounded-2xl bg-muted">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photo} alt="Your photo of the shelf label" className="h-full w-full object-cover" />
-            {!scanning && <button type="button" onClick={() => openCamera()} className="absolute right-2.5 top-2.5 min-h-9 rounded-full bg-slate-900/80 px-3 text-xs font-semibold text-white" data-testid="shelf-retake">Retake</button>}
+            {!scanning && <Button variant="ghost" type="button" onClick={() => openCamera()} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto absolute right-2.5 top-2.5 min-h-9 rounded-full bg-slate-900/80 px-3 text-xs font-semibold text-white" data-testid="shelf-retake">Retake</Button>}
           </div>
           {scanning && <div className="flex items-center gap-2.5 rounded-2xl border border-blue-200 bg-blue-50 px-3.5 py-3 text-sm font-semibold text-blue-900 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200" role="status" data-testid="shelf-reading"><Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />Reading the label…</div>}
           {scanning && <p className="text-center text-[12.5px] text-muted-foreground">Your photo is only read. It is not saved or shared.</p>}
@@ -387,7 +388,7 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
           <div className="mt-4 space-y-3" data-testid="shelf-rows">
             <div className="flex items-center gap-3 rounded-2xl bg-muted px-3.5 py-2.5">
               <div className="min-w-0 flex-1"><p className="text-sm font-bold" data-testid="shelf-rows-count">{rows.length} label{rows.length === 1 ? "" : "s"} read</p><p className="text-[12.5px] text-muted-foreground">{complete} complete{rows.length - complete > 0 ? `, ${rows.length - complete} need a look` : ""}</p></div>
-              <button type="button" onClick={() => { setRows([]); setCloser(false); setErr(null); dropPhoto(); }} className="min-h-9 rounded-full px-3 text-xs font-semibold text-muted-foreground" data-testid="shelf-rows-clear">Clear</button>
+              <Button variant="ghost" type="button" onClick={() => { setRows([]); setCloser(false); setErr(null); dropPhoto(); }} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto min-h-9 rounded-full px-3 text-xs font-semibold text-muted-foreground" data-testid="shelf-rows-clear">Clear</Button>
             </div>
             {closer && <Alert data-testid="shelf-closer">Several labels were hard to read. Move closer so 3 or 4 labels fill the photo.</Alert>}
             <p className="text-[12.5px] leading-snug text-muted-foreground">Read from your photo. Tick the prices that match the tag. A price with something missing needs a look first.</p>
@@ -399,13 +400,13 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
                 return (
                   <li key={r.id} className={`border-t first:border-t-0 ${gaps.length ? "bg-amber-50 dark:bg-amber-500/10" : ""}`} data-testid="shelf-row">
                     <div className="flex items-start gap-2.5 px-3 py-2.5">
-                      <button type="button" onClick={() => tick(r)} aria-label={r.on ? "Untick this price" : "Tick this price"} aria-pressed={r.on} className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center" data-testid="shelf-row-tick">
+                      <Button variant="ghost" type="button" onClick={() => tick(r)} aria-label={r.on ? "Untick this price" : "Tick this price"} aria-pressed={r.on} className="justify-start whitespace-normal font-normal p-0 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center" data-testid="shelf-row-tick">
                         {r.on ? <SquareCheck className="h-[22px] w-[22px] text-primary" aria-hidden="true" /> : <Square className="h-[22px] w-[22px] text-muted-foreground" aria-hidden="true" />}
-                      </button>
-                      <button type="button" onClick={() => patchRow(r.id, { open: !r.open })} className="min-h-11 min-w-0 flex-1 text-left" data-testid="shelf-row-open">
+                      </Button>
+                      <Button variant="ghost" type="button" onClick={() => patchRow(r.id, { open: !r.open })} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 min-h-11 min-w-0 flex-1 text-left" data-testid="shelf-row-open">
                         <span className="block truncate text-sm font-bold">{r.product.trim() || "Unnamed label"}</span>
                         <span className={`block text-[12.5px] ${lead && !ready ? "font-semibold text-amber-800 dark:text-amber-200" : "text-muted-foreground"}`}>{r.check ? "Far from what others reported. Look at the tag." : lead ? GAP_TEXT[lead] : r.size}{r.sale ? " · Sale" : ""}</span>
-                      </button>
+                      </Button>
                       <b className={`shrink-0 pt-1 text-[15px] tabular-nums ${gaps.includes("price") ? "text-amber-800 dark:text-amber-200" : ""}`} data-testid="shelf-row-price">{gaps.includes("price") ? "--" : parseAmount(r.price)?.toFixed(2)}</b>
                     </div>
                     {r.open && (
@@ -417,7 +418,7 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
                         </div>
                         <div className="flex min-h-11 items-center gap-3">
                           <span className="min-w-0 flex-1 text-sm font-semibold">Sale price</span>
-                          <button type="button" role="switch" aria-checked={r.sale} onClick={() => patchRow(r.id, { sale: !r.sale })} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${r.sale ? "bg-primary" : "bg-slate-300 dark:bg-slate-600"}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${r.sale ? "left-6" : "left-1"}`} /><span className="sr-only">{r.sale ? "On" : "Off"}</span></button>
+                          <Switch checked={r.sale} label="Sale price" onChange={() => patchRow(r.id, { sale: !r.sale })} />
                         </div>
                         <div className="flex gap-2">
                           <Button type="button" variant="outline" onClick={() => patchRow(r.id, { open: false, cutOff: false, on: ready || r.on })} className="h-11 flex-1" data-testid="shelf-row-done">Done</Button>
@@ -436,7 +437,8 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
         );
       })()}
 
-      {rows.length === 0 && <form onSubmit={(e) => { e.preventDefault(); save(false); }} className="mt-4 space-y-4 rounded-2xl border bg-card p-4">
+      {rows.length === 0 && <form onSubmit={(e) => { e.preventDefault(); save(false); }} className="mt-4">
+      <SetupCard icon={Tag} title="The price" help="Product, price and size">
         <div>
           <label htmlFor="sp-product" className={label}>Product</label>
           <Input id="sp-product" value={product} onChange={(e) => { setProduct(e.target.value); setCheck(false); }} placeholder="Smartfood popcorn white cheddar" maxLength={160} className="h-12 text-base" data-testid="shelf-product" />
@@ -453,9 +455,7 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
         </div>
         <div className="flex min-h-12 items-center gap-3">
           <span className="min-w-0 flex-1 text-[15px] font-semibold">This is a sale price<span className="block text-[12.5px] font-normal text-muted-foreground">Sale prices are kept apart from the normal price</span></span>
-          <button type="button" role="switch" aria-checked={sale} onClick={() => setSale(!sale)} data-testid="shelf-sale" className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${sale ? "bg-primary" : "bg-slate-300 dark:bg-slate-600"}`}>
-            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${sale ? "left-6" : "left-1"}`} /><span className="sr-only">{sale ? "On" : "Off"}</span>
-          </button>
+          <Switch checked={sale} label="This is a sale price" testId="shelf-sale" onChange={() => setSale(!sale)} />
         </div>
         {check && (
           <Alert data-testid="shelf-check">
@@ -466,12 +466,12 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
         )}
         {err && <Alert>{err}</Alert>}
         <Button type="submit" disabled={busy || check} className="h-12 w-full text-base" data-testid="shelf-save">{busy ? "Saving..." : "Save price"}</Button>
+      </SetupCard>
       </form>}
 
       {added.length > 0 && (
-        <div className="mt-4 rounded-2xl border bg-card p-4" data-testid="shelf-added">
-          <p className="text-[15px] font-extrabold">Added here today · {added.length}</p>
-          <ul className="mt-1 divide-y">
+        <SetupCard icon={Check} title="Added here today" help="Nobody is named" end={<HeaderChip>{added.length}</HeaderChip>} className="mt-4" data-testid="shelf-added">
+          <ul className="divide-y">
             {added.map((a) => (
               <li key={a.product_key} className="flex min-h-12 items-center gap-2 py-1.5 text-sm" data-testid="shelf-added-row">
                 <span className="min-w-0 flex-1"><b className="block truncate font-semibold">{a.product_name}{a.size_label ? ` ${a.size_label}` : ""}</b><span className="text-[12.5px] text-muted-foreground">{seenBy(a.reporters)}</span></span>
@@ -479,9 +479,9 @@ function AddShelfPriceBody({ openCamera, onFile }: { openCamera: () => void; onF
               </li>
             ))}
           </ul>
-          {lastKey.current && <button type="button" onClick={undo} disabled={busy} className="mt-1 flex min-h-11 w-full items-center justify-center text-sm font-semibold text-muted-foreground" data-testid="shelf-undo">Undo the last price</button>}
+          {lastKey.current && <Button variant="ghost" type="button" onClick={undo} disabled={busy} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 mt-1 flex min-h-11 w-full items-center justify-center text-sm font-semibold text-muted-foreground" data-testid="shelf-undo">Undo the last price</Button>}
           <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">A price counts as Confirmed once 3 shoppers saw about the same price. Nobody is named.</p>
-        </div>
+        </SetupCard>
       )}
     </div>
   );

@@ -6,7 +6,9 @@ import dynamic from "next/dynamic";
 import { Car, Check, Crosshair, Crown, Lock, MapPin, Minus, Navigation, Plus, Search, Settings, ShoppingCart, X } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { BackLink } from "@/components/ui/page-header";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
+import { Tabs } from "@/components/ui/tabs";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -43,12 +45,8 @@ function Header({ pro, onSettings }: { pro: boolean; onSettings?: () => void }) 
   return (
     <div className="space-y-3">
       <BackLink href="/personal/groceries">Groceries</BackLink>
-      <div className="flex items-center gap-3">
-        <IconTile tone="groceries" color="#16a34a" className="h-11 w-11"><ShoppingCart className="h-6 w-6" /></IconTile>
-        <div className="min-w-0 flex-1"><h1 className="text-2xl font-bold leading-tight md:text-3xl">Smart Cart</h1><p className="text-sm text-muted-foreground">Built from what you buy most</p></div>
-        {pro && <ProBadge />}
-        {onSettings && <button type="button" onClick={onSettings} aria-label="Smart Cart settings" data-testid="sc-settings-open" className="flex h-11 w-11 items-center justify-center rounded-xl border bg-card text-muted-foreground hover:bg-muted"><Settings className="h-5 w-5" aria-hidden="true" /></button>}
-      </div>
+      <PageHeader plain icon={<IconTile tone="groceries" color="#16a34a" className="h-11 w-11"><ShoppingCart className="h-[22px] w-[22px]" /></IconTile>} title="Smart Cart" description="Built from what you buy most"
+        actions={<>{pro && <ProBadge />}{onSettings && <Button type="button" variant="outline" size="icon" onClick={onSettings} aria-label="Smart Cart settings" data-testid="sc-settings-open" className="text-muted-foreground"><Settings className="h-5 w-5" aria-hidden="true" /></Button>}</>} />
     </div>
   );
 }
@@ -223,10 +221,10 @@ function SplitRuns({ split, currency, everyOf, onOpen }: { split: NonNullable<Sc
         </div>
         {r.plan && r.plan.stops.length > 0 ? r.plan.stops.map((s) => (
           <div key={s.store} className="space-y-2" data-testid="sc-run-stop">
-            <button type="button" onClick={() => onOpen({ store: s.store, at: s.at, km: s.km, lines: s.lines, total: s.total, saving: s.saving })} className="flex w-full items-center gap-3 text-left" aria-label={`${s.store}, show on the map`}>
+            <Button variant="ghost" type="button" onClick={() => onOpen({ store: s.store, at: s.at, km: s.km, lines: s.lines, total: s.total, saving: s.saving })} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 flex w-full items-center gap-3 text-left" aria-label={`${s.store}, show on the map`}>
               <IconTile tone="groceries" color="#16a34a" className="h-10 w-10"><ShoppingCart className="h-5 w-5" /></IconTile>
               <span className="min-w-0 flex-1"><span className="block font-extrabold text-primary">{s.store}</span><span className="block text-xs text-muted-foreground">{s.km.toFixed(1)} km, {Math.max(1, Math.round((s.km / 35) * 60))} min</span></span>
-            </button>
+            </Button>
             <Lines lines={s.lines.slice(0, 3)} currency={currency} />
           </div>
         )) : <p className="text-sm text-muted-foreground">Nothing beats your usual store{split.usual ? ` (${split.usual})` : ""} for these after driving.</p>}
@@ -350,15 +348,14 @@ export function SmartCart() {
         {/* the cart */}
         <div className="space-y-4 lg:order-1">
           <div className="rounded-2xl border border-emerald-200 bg-gradient-to-b from-emerald-100 to-emerald-50 p-4 dark:border-emerald-500/30 dark:from-emerald-500/20 dark:to-emerald-500/5 lg:hidden" data-testid="sc-hero">{hero}</div>
-          <Card><CardContent className="p-4" data-testid="sc-cart">
-            <div className="flex items-baseline justify-between"><h2 className="text-base font-bold">{sc.extra.length > 0 ? "Your cart" : "Your usual cart"}</h2><span className="text-xs text-muted-foreground">{sc.extra.length > 0 ? `${sc.habits.length - sc.off.filter((k) => sc.habits.some((h) => h.key === k)).length} usual + ${sc.extra.length} added` : `${sc.items.length} of ${sc.habits.length} in`}</span></div>
-            <ul className="mt-1 divide-y">
+          <SetupCard icon={ShoppingCart} title={sc.extra.length > 0 ? "Your cart" : "Your usual cart"} help="Tick what you need this time" end={<HeaderChip>{sc.extra.length > 0 ? `${sc.habits.length - sc.off.filter((k) => sc.habits.some((h) => h.key === k)).length} usual + ${sc.extra.length} added` : `${sc.items.length} of ${sc.habits.length} in`}</HeaderChip>} data-testid="sc-cart">
+            <ul className="divide-y">
               {sc.habits.map((h) => {
                 const on = !sc.off.includes(h.key);
                 const q = sc.qty[h.key] ?? h.qty;
                 return (
                   <li key={h.key} className="flex items-center gap-3 py-2" data-testid="sc-cart-row">
-                    <button type="button" role="checkbox" aria-checked={on} aria-label={`${on ? "Leave out" : "Add"} ${h.name}`} onClick={() => sc.toggle(h.key)} className="flex h-11 w-9 shrink-0 items-center justify-center"><span className={`flex h-6 w-6 items-center justify-center rounded-md ${on ? "bg-primary text-primary-foreground" : "border-2 border-border bg-background"}`}>{on && <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />}</span></button>
+                    <Button variant="ghost" type="button" role="checkbox" aria-checked={on} aria-label={`${on ? "Leave out" : "Add"} ${h.name}`} onClick={() => sc.toggle(h.key)} className="justify-start whitespace-normal font-normal p-0 flex h-11 w-9 shrink-0 items-center justify-center"><span className={`flex h-6 w-6 items-center justify-center rounded-md ${on ? "bg-primary text-primary-foreground" : "border-2 border-border bg-background"}`}>{on && <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />}</span></Button>
                     <span className="min-w-0 flex-1"><span className={`block truncate text-sm font-semibold ${on ? "" : "text-muted-foreground"}`}>{h.name}</span><span className="block text-xs text-muted-foreground">{everyText(h.everyDays)} · {h.count} times</span></span>
                     <span className="flex shrink-0 items-center gap-1">
                       <Button type="button" variant="outline" size="icon" className="h-11 w-11" aria-label={`Less ${h.name}`} disabled={!on || q <= 1} onClick={() => sc.setQty(h.key, q - 1)}><Minus className="h-3 w-3" /></Button>
@@ -382,14 +379,14 @@ export function SmartCart() {
                       <Button type="button" variant="outline" size="icon" className="h-11 w-11" aria-label={`Less ${a.name}`} disabled={a.qty <= 1} onClick={() => sc.setQty(a.key, a.qty - 1)}><Minus className="h-3 w-3" /></Button>
                       <span className="w-6 text-center text-sm font-bold tabular-nums">{a.qty}</span>
                       <Button type="button" variant="outline" size="icon" className="h-11 w-11" aria-label={`More ${a.name}`} onClick={() => sc.setQty(a.key, a.qty + 1)}><Plus className="h-3 w-3" /></Button>
-                      <button type="button" onClick={() => sc.removeAdded(a.key)} aria-label={`Remove ${a.name}`} data-testid="sc-added-remove" className="flex h-11 w-9 items-center justify-center text-muted-foreground hover:text-foreground"><X className="h-5 w-5" aria-hidden="true" /></button>
+                      <Button variant="ghost" type="button" onClick={() => sc.removeAdded(a.key)} aria-label={`Remove ${a.name}`} data-testid="sc-added-remove" className="justify-start whitespace-normal font-normal p-0 flex h-11 w-9 items-center justify-center text-muted-foreground hover:text-foreground"><X className="h-5 w-5" aria-hidden="true" /></Button>
                     </span>
                   </li>
                 );
               })}
             </ul>
-            <button type="button" onClick={() => setAddOpen(true)} data-testid="sc-add-open" className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/40 font-bold text-primary hover:bg-primary/5"><Plus className="h-5 w-5" strokeWidth={3} aria-hidden="true" />Add an item</button>
-          </CardContent></Card>
+            <Button variant="ghost" type="button" onClick={() => setAddOpen(true)} data-testid="sc-add-open" className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/40 font-bold text-primary hover:bg-primary/5"><Plus className="h-5 w-5" strokeWidth={3} aria-hidden="true" />Add an item</Button>
+          </SetupCard>
         </div>
 
         {/* where to buy it */}
@@ -428,10 +425,7 @@ export function SmartCart() {
             </div>
           ) : null; })()}
           {driving && sc.split && (
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" role="group" aria-label="How to shop" data-testid="sc-view">
-              <button type="button" aria-pressed={view === "one"} onClick={() => setView("one")} className={`min-h-11 rounded-lg px-3 text-sm font-bold ${view === "one" ? "bg-card shadow-sm" : "text-muted-foreground"}`}>One trip</button>
-              <button type="button" aria-pressed={view === "split"} onClick={() => setView("split")} className={`min-h-11 rounded-lg px-3 text-sm font-bold ${view === "split" ? "bg-card shadow-sm" : "text-muted-foreground"}`}>Weekly + stock-up</button>
-            </div>
+            <div data-testid="sc-view"><Tabs semantics="group" fullWidth label="How to shop" value={view} onChange={(v) => setView(v as typeof view)} options={[{ id: "one", label: "One trip", icon: ShoppingCart }, { id: "split", label: "Weekly + stock-up", icon: Car }]} /></div>
           )}
           {driving && sc.split && view === "split" ? (
             <SplitRuns split={sc.split} currency={currency} everyOf={(r) => (r.kind === "weekly" ? `Every week or two · ${r.items.length} items you buy often` : `About once a month · ${r.items.length} items that keep`)} onOpen={openStore} />
@@ -439,11 +433,11 @@ export function SmartCart() {
             <div className="space-y-3" data-testid="sc-plans">
               <h2 className="text-base font-bold">Where to buy it</h2>
               {plan.plans.map((p, i) => (
-                <button key={i} type="button" onClick={() => setPick(i)} aria-pressed={i === shown} data-testid="sc-plan" className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left ${i === shown ? "border-2 border-primary bg-primary/5" : "bg-card"}`}>
+                <Button variant="ghost" key={i} type="button" onClick={() => setPick(i)} aria-pressed={i === shown} data-testid="sc-plan" className={`h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto flex w-full items-center gap-3 rounded-2xl border p-3 text-left ${i === shown ? "border-2 border-primary bg-primary/5" : "bg-card"}`}>
                   <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-1.5"><span className="text-[15px] font-extrabold">{planTitle(p, i)}</span>{i === plan.best && <span className={`${pill} bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200`}>Best</span>}</span>
                     <span className="block text-xs text-muted-foreground">{p.stops.length === 1 ? `${p.stops[0].km.toFixed(1)} km` : p.stops.map((s) => s.store).join(" + ")}</span></span>
                   <span className="shrink-0 text-right">{p.net > 0.005 ? <span className={`block text-base font-extrabold ${GREEN}`}>Save <Money amount={p.net} currency={currency} className="text-base" /></span> : <span className="block text-sm font-bold text-muted-foreground">No saving</span>}<span className="block text-xs text-muted-foreground">{monthly(p.net) != null ? `about ${monthly(p.net)!.toFixed(0)} a month` : i === 0 ? `${p.km.toFixed(1)} km round trip` : "after driving"}</span>{p.adds != null && <span className="block text-xs text-muted-foreground" data-testid="sc-adds">adds <Money amount={Math.max(0, p.adds)} currency={currency} className="text-xs" />{plan.best >= 0 && i > plan.best ? ", not suggested" : ""}</span>}</span>
-                </button>
+                </Button>
               ))}
               {current && (
                 <div className="space-y-3" data-testid="sc-plan-detail">
@@ -454,11 +448,11 @@ export function SmartCart() {
                   </div>
                   {current.stops.map((s) => (
                     <Card key={s.store} data-testid="sc-stop"><CardContent className="p-4">
-                      <button type="button" onClick={() => openStore({ store: s.store, at: s.at, km: s.km, lines: s.lines, total: s.total, saving: s.saving })} className="flex w-full items-center gap-3 text-left" aria-label={`${s.store}, show on the map`} data-testid="sc-stop-open">
+                      <Button variant="ghost" type="button" onClick={() => openStore({ store: s.store, at: s.at, km: s.km, lines: s.lines, total: s.total, saving: s.saving })} className="h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0 flex w-full items-center gap-3 text-left" aria-label={`${s.store}, show on the map`} data-testid="sc-stop-open">
                         <IconTile tone="groceries" color="#16a34a" className="h-10 w-10"><ShoppingCart className="h-5 w-5" /></IconTile>
                         <span className="min-w-0 flex-1"><span className="block font-extrabold text-primary">{s.store}</span><span className="block text-xs text-muted-foreground">{s.km.toFixed(1)} km{s.comparedOn > 0 ? ` · cheaper on ${s.cheaperOn} of ${s.comparedOn} items${s.pct > 0 ? `, ${s.pct}% less` : ""}` : ""}</span></span>
                         <Money amount={s.total} currency={currency} className="text-base" />
-                      </button>
+                      </Button>
                       <div className="mt-2"><Lines lines={s.lines} currency={currency} /></div>
                     </CardContent></Card>
                   ))}
@@ -472,7 +466,7 @@ export function SmartCart() {
               <h2 className="text-base font-bold">Your cart at each supermarket</h2>
               <p className="text-xs text-muted-foreground">{settings.includeDriving ? "No store places are saved yet, so trips cannot be planned. Open Best Prices near a store to save it." : "The store that prices most of your cart comes first, then the lowest price. Tap a store for its items, the map and directions."}</p>
               {rows.map((r: StoreRow) => (
-                <button key={r.store} type="button" onClick={() => openStore({ store: r.store, at: r.at, km: r.km, lines: r.lines, total: r.total, saving: r.vsUsual != null ? -r.vsUsual : null })} data-testid="sc-store-row" className={`flex w-full items-center gap-3 rounded-2xl border bg-card p-3 text-left ${r.cheapest ? "border-2 border-emerald-600" : ""}`}>
+                <Button variant="ghost" key={r.store} type="button" onClick={() => openStore({ store: r.store, at: r.at, km: r.km, lines: r.lines, total: r.total, saving: r.vsUsual != null ? -r.vsUsual : null })} data-testid="sc-store-row" className={`h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto flex w-full items-center gap-3 rounded-2xl border bg-card p-3 text-left ${r.cheapest ? "border-2 border-emerald-600" : ""}`}>
                   <IconTile tone="groceries" color="#16a34a" className="h-10 w-10"><ShoppingCart className="h-5 w-5" /></IconTile>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5"><span className="font-extrabold text-primary">{r.store}</span>{r.cheapest && <span className={`${pill} bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200`} data-testid="sc-cheapest">Cheapest</span>}</span>
@@ -482,7 +476,7 @@ export function SmartCart() {
                   </span>
                   <span className="shrink-0 text-right"><Money amount={r.total} currency={currency} className="text-base" />
                     <span className={`block text-xs font-bold ${r.usual ? "text-muted-foreground" : r.vsUsual != null && r.vsUsual < 0 ? GREEN : r.vsUsual != null && r.vsUsual > 0 ? "text-red-700 dark:text-red-300" : "text-muted-foreground"}`}>{r.usual ? "Usual store" : r.vsUsual == null ? "" : r.vsUsual < 0 ? <><Money amount={-r.vsUsual} currency={currency} className="text-xs" /> less</> : r.vsUsual > 0 ? <><Money amount={r.vsUsual} currency={currency} className="text-xs" /> more</> : "Same"}</span></span>
-                </button>
+                </Button>
               ))}
               {rows.length === 0 && <Alert>No store has a price for your cart yet. Prices come from your receipts, community prices and online lists.</Alert>}
               <p className="text-xs text-muted-foreground">Distance is shown but not charged. Turn on Include driving cost to see savings after fuel.</p>

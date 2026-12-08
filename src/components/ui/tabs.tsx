@@ -72,7 +72,7 @@ export function Tabs({ options, value, onChange, label, size = "md", fullWidth =
       <nav ref={ref as React.RefObject<HTMLElement>} aria-label={label} className={track}>
         {options.map((o) => {
           const on = o.id === value;
-          return <Link key={o.id} href={o.href ?? "#"} aria-current={on ? "page" : undefined} className={cn(item, tone(on))}>{inner(o, on)}</Link>;
+          return <Link key={o.id} href={o.href ?? "#"} aria-current={on ? "page" : undefined} data-testid={testIdPrefix ? `${testIdPrefix}-${o.id}` : undefined} className={cn(item, tone(on))}>{inner(o, on)}</Link>;
         })}
       </nav>
     );

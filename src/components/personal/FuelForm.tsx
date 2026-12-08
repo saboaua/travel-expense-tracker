@@ -2,7 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CalendarDays, Fuel } from "lucide-react";
 import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { IconTile } from "@/components/ui/icon-tile";
+import { SetupCard } from "@/components/ui/setup-card";
+import { Tabs } from "@/components/ui/tabs";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +23,6 @@ type Field = "t" | "p" | "q";
 const UNIT_KEY = "fuel-unit";
 const readUnit = (): FuelUnit => { try { return localStorage.getItem(UNIT_KEY) === "gal" ? "gal" : "L"; } catch { return "L"; } };
 
-const seg = (on: boolean) => `flex min-h-[42px] flex-1 items-center justify-center rounded-[11px] text-sm font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? "bg-background text-foreground shadow" : "text-muted-foreground"}`;
 const show = (n: number, d: number) => String(Math.round(n * 10 ** d) / 10 ** d);
 
 /** Add or change one fill-up. Total paid, price per unit and amount: fill in any two and the third is worked out. Only the total is fine too. */
@@ -128,25 +131,20 @@ export function FuelForm({ id }: { id?: string }) {
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
       <BackLink href="/personal/fuel">Fuel</BackLink>
-      <PageHeader title={id ? "Change fill-up" : "Add fill-up"} />
+      <PageHeader plain icon={<IconTile tone="projects" className="h-11 w-11"><Fuel className="h-[22px] w-[22px]" /></IconTile>} title={id ? "Change fill-up" : "Add fill-up"} description="What you paid at the pump" />
       {setup && <Alert>Run supabase/migration_fuel.sql in Supabase first.</Alert>}
       {error && <Alert>{error}</Alert>}
       {loading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
         <form onSubmit={submit} className="space-y-4" data-testid="fuel-form">
-          <div className="flex rounded-[13px] bg-muted p-[3px]" role="group" aria-label="Unit">
-            <button type="button" className={seg(unit === "L")} aria-pressed={unit === "L"} onClick={() => chooseUnit("L")} data-testid="fuel-unit-l">Litres</button>
-            <button type="button" className={seg(unit === "gal")} aria-pressed={unit === "gal"} onClick={() => chooseUnit("gal")} data-testid="fuel-unit-gal">Gallons</button>
-          </div>
-          <div className="space-y-3 rounded-2xl border bg-card p-4">
-            <div className="flex rounded-[13px] bg-muted p-[3px]" role="group" aria-label="Currency">
-              {(["AWG", "USD"] as const).map((c) => <button key={c} type="button" className={seg(currency === c)} aria-pressed={currency === c} onClick={() => setCurrency(c)} data-testid={`fuel-cur-${c}`}>{c}</button>)}
-            </div>
+          <Tabs semantics="group" fullWidth label="Unit" value={unit} onChange={(u) => chooseUnit(u as FuelUnit)} testIdPrefix="fuel-unit" options={[{ id: "L", label: "Litres" }, { id: "gal", label: "Gallons" }]} />
+          <SetupCard icon={Fuel} title="Fill-up" help="Fill in any two, the third is worked out">
+            <Tabs semantics="group" fullWidth label="Currency" value={currency} onChange={(c) => setCurrency(c as "AWG" | "USD")} testIdPrefix="fuel-cur" options={[{ id: "AWG", label: "AWG" }, { id: "USD", label: "USD" }]} />
             {box("t", "Total paid", currency, "total", "0.00")}
             {box("p", `Price per ${unitName(unit)}`, currency, "price", "Optional")}
             {box("q", unit === "gal" ? "Gallons" : "Litres", u, "qty", "Optional")}
             <p className="text-[12.5px] leading-snug text-muted-foreground">Fill in any two. The third is worked out. You can also enter only the total.</p>
-          </div>
-          <div className="space-y-3 rounded-2xl border bg-card p-4">
+          </SetupCard>
+          <SetupCard icon={CalendarDays} title="Date and station" help="When and where">
             <div>
               <label htmlFor="fuel-date" className={lab}>Date</label>
               <Input id="fuel-date" data-testid="fuel-date" type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} className="h-[52px] text-[17px]" />
@@ -155,9 +153,9 @@ export function FuelForm({ id }: { id?: string }) {
               <label htmlFor="fuel-station" className={lab}>Station (optional)</label>
               <Input id="fuel-station" data-testid="fuel-station" value={station} maxLength={120} onChange={(e) => setStation(e.target.value)} className="h-[52px] text-[17px]" />
             </div>
-          </div>
+          </SetupCard>
           <Button type="submit" className="h-[52px] w-full text-[15px] font-bold" disabled={saving} data-testid="fuel-save">{saving ? "Saving…" : "Save fill-up"}</Button>
-          {id && <Button type="button" variant="outline" className="h-12 w-full text-red-700" onClick={remove} data-testid="fuel-delete">Delete this fill-up</Button>}
+          {id && <Button type="button" variant="dangerOutline" className="h-12 w-full" onClick={remove} data-testid="fuel-delete">Delete this fill-up</Button>}
         </form>
       )}
     </div>

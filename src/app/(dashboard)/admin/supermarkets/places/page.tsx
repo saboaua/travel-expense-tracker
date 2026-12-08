@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download } from "lucide-react";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BookOpen, Download, Globe, ListChecks, MapPin, Upload, Users } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { AccordionGroup, AccordionSection } from "@/components/ui/accordion";
 import { useCommunityCounts } from "@/components/admin/use-community-counts";
 import { CountryField } from "@/components/admin/CountryField";
 import { PlacesFix } from "@/components/admin/PlacesFix";
@@ -69,28 +69,29 @@ export default function AdminSupermarketsPage() {
   return (
     <div className={`${PAGE_WIDTH.form} p-4 md:p-8 pb-24 space-y-6`}>
       <BackLink href="/admin/supermarkets">Directory</BackLink>
-      <PageHeader title="Directory places" description={<>Stores by category, with their GPS point. Supermarkets show on the Best store map for everyone. A receipt shows at the shop with the same name.</>} />
+      <AdminTitle title="Directory places" sub="Stores by category, with their GPS point. Supermarkets show on the Best store map for everyone. A receipt shows at the shop with the same name." icon={MapPin} tone="place" chips={status ? <StatusChip soft>{status.rows.toLocaleString()} places</StatusChip> : undefined} />
       {error && <Alert>{error}</Alert>}
       {done && <Alert variant="success">{done}</Alert>}
 
-      <Card><CardContent className="p-4"><CountryField value={country} onChange={(c) => { setCountry(c); reset(); }} disabled={busy} /></CardContent></Card>
+      <SetupCard icon={Globe} title="Country" help="Everything below is for this country">
+        <CountryField value={country} onChange={(c) => { setCountry(c); reset(); }} disabled={busy} />
+      </SetupCard>
 
-      <AccordionGroup>
-        <AccordionSection id="community" title="Community products" summary={!counts ? "Loading…" : here ? `${here.products.toLocaleString()} products · ${here.stores.toLocaleString()} stores · by category` : "No community prices for this country yet"}>
+        <SetupCard icon={Users} title="Community products" help={!counts ? "Loading…" : here ? `${here.products.toLocaleString()} products · ${here.stores.toLocaleString()} stores · by category` : "No community prices for this country yet"}>
           <CommunityByStore country={country} all={counts} onMoved={() => setVer((v) => v + 1)} />
-        </AccordionSection>
+        </SetupCard>
 
-        <AccordionSection id="fix" title="Check and fix places" summary={!status ? "Loading…" : `${status.rows.toLocaleString()} places · add one, move a pin or remove one`}>
+        <SetupCard icon={MapPin} title="Check and fix places" help={!status ? "Loading…" : `${status.rows.toLocaleString()} places · add one, move a pin or remove one`}>
           <PlacesFix onChanged={load} country={country} />
-        </AccordionSection>
+        </SetupCard>
 
-        <AccordionSection id="saved" title="Saved list" summary={!status ? "Loading…" : status.rows === 0 ? "Nothing imported yet" : `${status.rows.toLocaleString()} places · imported ${formatDate(status.importedAt!.slice(0, 10))}`}>
+        <SetupCard icon={ListChecks} title="Saved list" help={!status ? "Loading…" : status.rows === 0 ? "Nothing imported yet" : `${status.rows.toLocaleString()} places · imported ${formatDate(status.importedAt!.slice(0, 10))}`}>
           <p className="text-sm" data-testid="places-status">
             {!status ? "Loading…" : status.rows === 0 ? "Nothing imported yet." : <>{status.rows.toLocaleString()} places · imported {formatDate(status.importedAt!.slice(0, 10))}</>}
           </p>
-        </AccordionSection>
+        </SetupCard>
 
-        <AccordionSection id="how" title="How to import places" summary="Example file and the steps">
+        <SetupCard icon={BookOpen} title="How to import places" help="Example file and the steps">
           <div className="space-y-3 text-sm">
             <ol className="list-decimal space-y-1.5 pl-5">
               <li>Download the example file and open it in Excel.</li>
@@ -102,9 +103,9 @@ export default function AdminSupermarketsPage() {
             <p className="text-xs text-muted-foreground">Do not copy coordinates from Google Maps: its terms do not allow keeping them. Importing replaces the saved list of imported places, so keep every shop in the file. Places you add by hand or fix by hand are kept.</p>
             <a href="/api/admin/supermarket-import?template=1" download className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-sm font-semibold hover:bg-muted" data-testid="places-template"><Download className="h-4 w-4" aria-hidden="true" />Download the example file</a>
           </div>
-        </AccordionSection>
+        </SetupCard>
 
-        <AccordionSection id="import" title="Import a file" summary="Replaces the imported places">
+        <SetupCard icon={Upload} title="Import a file" help="Replaces the imported places">
           <div className="space-y-4">
           <input ref={input} type="file" accept=".xlsx,.csv" aria-label="Supermarket places file" data-testid="places-file" disabled={busy} onChange={(e) => choose(e.target.files?.[0] ?? null)} className="block w-full text-sm file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border file:bg-background file:px-4 file:text-sm file:font-semibold" />
           {busy && !preview && <p className="text-sm text-muted-foreground">Reading the file…</p>}
@@ -123,8 +124,7 @@ export default function AdminSupermarketsPage() {
             </div>
           )}
           </div>
-        </AccordionSection>
-      </AccordionGroup>
+        </SetupCard>
     </div>
   );
 }

@@ -8,8 +8,10 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { SetupCard } from "@/components/ui/setup-card";
+import { TileButton } from "@/components/ui/TileButton";
+import { Hammer, Plane } from "lucide-react";
 import { KIND_META, type PersonalKind } from "@/lib/personal/constants";
 import { useCurrencies } from "@/lib/use-currencies";
 import { fetchProjectBundle, projectKey, type ProjectBundle } from "@/lib/offline-personal";
@@ -126,14 +128,9 @@ export function ProjectForm({ kind, projectId }: { kind: PersonalKind; projectId
 
   return (
     <div className={`${PAGE_WIDTH.formColumn} p-4 md:p-8 pb-28`}>
-      <Link href={projectId ? `${meta.path}/${projectId}` : meta.path} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-2">
-        <ArrowLeft className="h-4 w-4" /> Back
-      </Link>
-      <Card>
-        <CardHeader>
-          <CardTitle as="h1">{projectId ? `Edit ${meta.noun}` : `New ${meta.noun}`}</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <BackLink href={projectId ? `${meta.path}/${projectId}` : meta.path}>{projectId ? "Back" : meta.plural}</BackLink>
+      <PageHeader plain icon={kind === "home_project" ? <TileButton id="projects" icon={Hammer} tone="projects" /> : <TileButton id="travel" icon={Plane} tone="travel" />} title={projectId ? `Edit ${meta.noun}` : `New ${meta.noun}`} />
+      <SetupCard icon={kind === "home_project" ? Hammer : Plane} title={projectId ? "Details" : `The ${meta.noun}`} help="Name, dates and budget" className="mt-4" bodyClassName="p-4 md:p-5">
           <OfflineNotice savedAt={savedAt} writable />
           {tripCap?.full ? (
             <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-50" data-testid="trip-limit">
@@ -195,8 +192,7 @@ export function ProjectForm({ kind, projectId }: { kind: PersonalKind; projectId
             <Button type="submit" disabled={saving} className="w-full">{saving ? "Saving..." : projectId ? "Save changes" : `Create ${meta.noun}`}</Button>
           </form>
           )}
-        </CardContent>
-      </Card>
+      </SetupCard>
     </div>
   );
 }

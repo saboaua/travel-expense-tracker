@@ -1,5 +1,7 @@
 "use client";
 
+import { Switch } from "@/components/ui/switch";
+import { Tabs } from "@/components/ui/tabs";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Crown, Users } from "lucide-react";
@@ -64,18 +66,10 @@ export function ShareSheet({ reminderId, pro, onClose, onChanged }: { reminderId
                   <div className="flex items-center gap-3">
                     <PersonAvatar name={name} size={36} />
                     <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{name}</span>{p.email && <span className="block truncate text-xs text-muted-foreground">{p.email}</span>}</span>
-                    <button type="button" role="switch" aria-checked={enabled} aria-label={`Share this reminder with ${name}`} disabled={busy === p.id} onClick={() => set(p.id, !enabled, true)}
-                      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${enabled ? "bg-primary" : "bg-muted-foreground/40"}`}>
-                      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${enabled ? "left-[22px]" : "left-0.5"}`} />
-                    </button>
+                    <Switch checked={enabled} label={`Share this reminder with ${name}`} disabled={busy === p.id} onChange={(v) => set(p.id, v, true)} />
                   </div>
                   {enabled && (
-                    <div className="mt-2 flex gap-2" role="radiogroup" aria-label={`What ${name} can do`}>
-                      {[{ v: true, t: "Can mark done" }, { v: false, t: "View only" }].map((o) => (
-                        <button key={o.t} type="button" role="radio" aria-checked={may === o.v} disabled={busy === p.id} onClick={() => may !== o.v && set(p.id, true, o.v)}
-                          className={`min-h-10 flex-1 rounded-full border text-sm font-medium ${may === o.v ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{o.t}</button>
-                      ))}
-                    </div>
+                    <Tabs className="mt-2" semantics="group" fullWidth size="sm" label={`What ${name} can do`} value={may ? "done" : "view"} onChange={(id) => { const v = id === "done"; if (may !== v && busy !== p.id) set(p.id, true, v); }} options={[{ id: "done", label: "Can mark done" }, { id: "view", label: "View only" }]} />
                   )}
                 </li>
               );

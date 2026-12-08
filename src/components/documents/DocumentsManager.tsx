@@ -5,7 +5,8 @@ import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/confirm";
 import { Alert } from "@/components/ui/alert";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CloudOff, Crop, FileText, Loader2, Lock, Plus, Sparkles, X } from "lucide-react";
+import { Briefcase, Camera, CloudOff, Crop, FileText, Layers, Loader2, Lock, Plus, Sparkles, User, X } from "lucide-react";
+import { Tabs } from "@/components/ui/tabs";
 import { IconTile } from "@/components/ui/icon-tile";
 import { EmptyState } from "@/components/ui/empty-state";
 import { createClient } from "@/lib/supabase/client";
@@ -340,6 +341,7 @@ export function DocumentsManager({ tripId = null, defaultKind = "other", onChang
     <div className={tripId ? "space-y-3" : "space-y-6"}>
       {!tripId && (
         <PageHeader
+          plain
           icon={<IconTile tone="documents" className="h-11 w-11"><FileText className="h-[22px] w-[22px]" /></IconTile>}
           title="Documents"
           description={docLimit && docLimit.limit != null ? `${docLimit.count} of ${docLimit.limit} on the ${lim?.who.pro ? "Pro" : "Free"} plan` : "Your passport, ID, driver's license and travel papers, close at hand. We keep track of what is still valid."}
@@ -383,15 +385,10 @@ export function DocumentsManager({ tripId = null, defaultKind = "other", onChang
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3">
           {error && <Alert>{error}</Alert>}
           <div className="rounded-xl border border-dashed border-primary/40 bg-primary/5 p-3">
-            <button
-              type="button"
-              disabled={scanning}
-              onClick={() => camera.current?.click()}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-70 sm:w-auto sm:px-5"
-            >
+            <Button type="button" disabled={scanning} onClick={() => camera.current?.click()} className="w-full gap-2 font-semibold sm:w-auto sm:px-5">
               {scanning ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
               {scanning ? "Reading…" : "Scan with camera"}
-            </button>
+            </Button>
             <p className="mt-2 text-xs text-muted-foreground">Take a photo of your passport page (or any travel document) and we fill in the details for you.</p>
             <AiScanMeter className="mt-2" />
             {scanNote && (
@@ -443,16 +440,16 @@ export function DocumentsManager({ tripId = null, defaultKind = "other", onChang
               }}
             />
             {file && file.type.startsWith("image/") && !scanning && (
-              <button type="button" onClick={() => scan(file)} className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+              <Button type="button" variant="link" onClick={() => scan(file)} className="mt-1.5 h-auto gap-1 p-0 text-xs font-medium md:h-auto">
                 <Sparkles className="h-3.5 w-3.5" /> Fill the fields from this photo
-              </button>
+              </Button>
             )}
             {file && <p className="mt-1 truncate text-xs text-muted-foreground">Attached: {file.name}{sizes ? ` \u00b7 ${formatBytes(sizes.before)} \u2192 ${formatBytes(sizes.after)}` : ` \u00b7 ${formatBytes(file.size)}`}</p>}
             {original && cropped && (
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => setCropping({ file: original, thenScan: false })} className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium hover:bg-accent">
+                <Button type="button" variant="outline" onClick={() => setCropping({ file: original, thenScan: false })} className="h-8 gap-1.5 px-2.5 text-xs md:h-8">
                   <Crop className="h-3.5 w-3.5" /> Crop again
-                </button>
+                </Button>
                 <label className="sr-only" htmlFor="doc-quality">Photo quality</label>
                 <Select id="doc-quality" className="w-auto min-w-fit h-8 px-2 text-xs py-0" value={quality} onChange={(e) => changeQuality(e.target.value as DocQuality)} title={DOC_QUALITY[quality].hint}>
                   {(Object.keys(DOC_QUALITY) as DocQuality[]).map((q) => <option key={q} value={q}>{DOC_QUALITY[q].label}</option>)}
@@ -463,14 +460,7 @@ export function DocumentsManager({ tripId = null, defaultKind = "other", onChang
           {!tripId && (
             <div role="group" aria-labelledby="doc-show-on" data-testid="doc-show-on">
               <span id="doc-show-on" className="text-xs text-muted-foreground">Show on</span>
-              <div className="mt-1 flex gap-1 rounded-2xl bg-muted p-1">
-                {DOC_SCOPES.map((o) => (
-                  <button key={o.value} type="button" aria-pressed={showOn === o.value} onClick={() => setShowOn(o.value)}
-                    className={`min-h-11 flex-1 rounded-xl px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${showOn === o.value ? "bg-raised font-semibold text-foreground shadow-sm" : "font-medium text-muted-foreground hover:text-foreground"}`}>
-                    {o.label}
-                  </button>
-                ))}
-              </div>
+              <Tabs label="Show on" semantics="group" fullWidth className="mt-1" value={showOn} onChange={(v) => setShowOn(v as DocScope)} options={DOC_SCOPES.map((o) => ({ id: o.value, label: o.label, icon: o.value === "personal" ? User : o.value === "business" ? Briefcase : Layers }))} />
               <p className="mt-1.5 text-xs text-muted-foreground">
                 {showOn === "both" ? "Listed on the Personal and the Business dashboard." : showOn === "personal" ? "Listed on the Personal dashboard only." : "Listed on the Business dashboard only."} It is never copied, so edits show everywhere it is listed.
               </p>

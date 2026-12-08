@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Building2, CalendarDays, ListChecks, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -52,13 +53,13 @@ export function SettingsTab({ s }: { s: OrgState }) {
     {owner && <LogoPanel s={s} />}
     <form onSubmit={save} className="space-y-3" data-testid="leave-settings">
       <Msg error={error} note={note} testId="settings" />
-      <Panel title="Business">
+      <Panel icon={Building2} title="Business" hint="The name your people see">
         <Field id="ls-name" label="Name"><Input id="ls-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="h-12" data-testid="ls-name" /></Field>
       </Panel>
-      <Panel title="How requests are approved" hint="Day counts and balance checks apply in every mode.">
+      <Panel icon={ListChecks} title="How requests are approved" hint="Day counts and balance checks apply in every mode.">
         <Field id="ls-mode" label="Approval"><Select id="ls-mode" value={mode} onChange={(e) => setMode(e.target.value)} className="h-12" data-testid="ls-mode">{MODES.map((m) => <option key={m.id} value={m.id} disabled={m.paid && !s.features.self_approve && org.approval_mode !== m.id}>{m.label}{m.paid && !s.features.self_approve ? " (business plan)" : ""}</option>)}</Select></Field>
       </Panel>
-      <Panel title="Days" hint="Used for new people. Each person's own days can be changed under Staff.">
+      <Panel icon={CalendarDays} title="Days" hint="Used for new people. Each person's own days can be changed under Staff.">
         <div className="grid grid-cols-2 gap-2">
           <Field id="ls-days" label="Days a year"><Input id="ls-days" inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} className="h-12" data-testid="ls-days" /></Field>
           <Field id="ls-limit" label="Carry-forward limit"><Input id="ls-limit" inputMode="decimal" value={limit} placeholder="No limit" onChange={(e) => setLimit(e.target.value)} className="h-12" data-testid="ls-limit" /></Field>
@@ -66,7 +67,7 @@ export function SettingsTab({ s }: { s: OrgState }) {
         <p className="text-xs text-muted-foreground">Unused days carry into the new year on 1 January. Leave the limit empty to carry them all.</p>
       </Panel>
       {owner && (
-        <Panel title="What HR can open" hint="You always have every part. Switch a part off and HR no longer sees it under Manage, and the database refuses what it would change." testId="ls-hr">
+        <Panel icon={ShieldCheck} title="What HR can open" hint="You always have every part. Switch a part off and HR no longer sees it under Manage, and the database refuses what it would change." testId="ls-hr">
           <ul className="divide-y">
             {SECTIONS.map((p) => (
               <li key={p.id} className="flex items-center gap-3 py-1">
@@ -77,7 +78,7 @@ export function SettingsTab({ s }: { s: OrgState }) {
           </ul>
         </Panel>
       )}
-      <Button type="submit" className="h-11 w-full" disabled={busy} data-testid="ls-save">Save settings</Button>
+      <div className="flex justify-end"><Button type="submit" className="h-12 w-full sm:w-auto sm:px-8" disabled={busy} data-testid="ls-save">Save settings</Button></div>
     </form>
     </div>
   );

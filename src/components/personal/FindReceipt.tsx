@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Search } from "lucide-react";
+import { CalendarDays, ListChecks, Search } from "lucide-react";
+import { SetupCard } from "@/components/ui/setup-card";
 import { PageShell } from "@/components/layout/PageShell";
-import { PageHeader } from "@/components/ui/page-header";
+import { BackLink } from "@/components/ui/page-header";
+import { PageTitle } from "@/components/layout/PageTitle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
@@ -103,20 +105,19 @@ export function FindReceipt() {
 
   return (
     <PageShell size="form" className="space-y-4">
-      <Link href="/personal" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Personal</Link>
-      <PageHeader title="All receipts" description="See what you added on any day, move it to the right place, or search by store or item. Covers personal receipts, business trip expenses and documents." />
+      <BackLink href="/personal" className="-mb-2">Personal</BackLink>
+      <PageTitle title="All receipts" sub="See what you added on any day, move it to the right place, or search by store or item. Covers personal receipts, business trip expenses and documents." icon={Search} tone="documents" />
+      <SetupCard icon={Search} title="Search" help="By store or item" bodyClassName="p-4">
       <form onSubmit={search} className="flex gap-2" role="search">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pool, Wendy's, pharmacy…" aria-label="Store or item" autoComplete="off" className="h-12" data-testid="find-input" />
         <Button type="submit" className="h-12 px-5" disabled={busy} data-testid="find-go"><Search className="mr-2 h-4 w-4" aria-hidden="true" />{busy ? "Searching…" : "Search"}</Button>
       </form>
-      <section className="space-y-2" data-testid="find-day">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">Added on</h2>
-          <Input type="date" value={day} max={todayISO()} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Day" className="h-11 w-44" data-testid="find-day-input" />
-        </div>
-        {added && added.length === 0 && <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground" data-testid="find-day-empty">Nothing was added on this day.</p>}
+      </SetupCard>
+      <SetupCard icon={CalendarDays} title="Added on" help="What you added on one day" bodyClassName="space-y-2 p-4" data-testid="find-day" end={
+          <Input type="date" value={day} max={todayISO()} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Day" className="h-11 w-44" data-testid="find-day-input" />}>
+        {added && added.length === 0 && <p className="text-sm text-muted-foreground" data-testid="find-day-empty">Nothing was added on this day.</p>}
         {added && added.length > 0 && (
-          <ul className="divide-y rounded-2xl border bg-card" data-testid="find-day-list">
+          <ul className="divide-y" data-testid="find-day-list">
             {added.map((h) => (
               <li key={h.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2" data-testid="find-day-row">
                 <Link href={h.href} className="min-w-0 flex-1 py-1"><b className="block truncate text-sm">{h.title}</b><span className="block truncate text-xs text-muted-foreground">{h.date} · {h.where}</span></Link>
@@ -133,11 +134,12 @@ export function FindReceipt() {
             ))}
           </ul>
         )}
-      </section>
+      </SetupCard>
       {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">{error}</p>}
-      {hits && hits.length === 0 && <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground" data-testid="find-empty">Nothing found for &ldquo;{cleanTerm(q)}&rdquo;. Try the store name or one word from the receipt. A receipt that was never saved, or saved while offline and not yet synced, will not show here.</p>}
+      {hits && hits.length === 0 && <SetupCard icon={ListChecks} title="Results" bodyClassName="p-4"><p className="text-sm text-muted-foreground" data-testid="find-empty">Nothing found for &ldquo;{cleanTerm(q)}&rdquo;. Try the store name or one word from the receipt. A receipt that was never saved, or saved while offline and not yet synced, will not show here.</p></SetupCard>}
       {hits && hits.length > 0 && (
-        <ul className="divide-y rounded-2xl border bg-card" data-testid="find-results">
+        <SetupCard icon={ListChecks} title="Results" help={`${hits.length} found`} bodyClassName="px-0 py-0">
+        <ul className="divide-y" data-testid="find-results">
           {hits.map((h) => (
             <li key={h.key}>
               <Link href={h.href} className="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-muted" data-testid="find-row">
@@ -147,6 +149,7 @@ export function FindReceipt() {
             </li>
           ))}
         </ul>
+        </SetupCard>
       )}
     </PageShell>
   );

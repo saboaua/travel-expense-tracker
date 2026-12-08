@@ -46,15 +46,15 @@ export function TypePicker({ value, onChange, custom }: { value: ProjectTypeInfo
           const Icon = typeIcon(t.icon);
           const on = typeId({ project_type: t.key, type_label: t.label }) === chosen;
           return (
-            <button key={`${t.key}:${t.label}`} type="button" role="radio" aria-checked={on} onClick={() => { setMaking(false); onChange(t); }}
-              className={cn(pill, on ? "border-primary bg-primary text-primary-foreground" : "bg-card")} data-testid={`type-${t.key === "custom" ? "custom" : t.key}`}>
+            <Button variant="ghost" key={`${t.key}:${t.label}`} type="button" role="radio" aria-checked={on} onClick={() => { setMaking(false); onChange(t); }}
+              className={cn("h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0", pill, on ? "border-primary bg-primary text-primary-foreground" : "bg-card")} data-testid={`type-${t.key === "custom" ? "custom" : t.key}`}>
               <Icon className="h-4 w-4" style={on ? undefined : { color: t.color }} aria-hidden="true" />{t.label}
-            </button>
+            </Button>
           );
         })}
-        <button type="button" onClick={() => setMaking((m) => !m)} aria-expanded={making} className={cn(pill, "border-dashed text-primary")} data-testid="type-own">
+        <Button variant="ghost" type="button" onClick={() => setMaking((m) => !m)} aria-expanded={making} className={cn("h-auto min-h-0 justify-start whitespace-normal font-normal md:h-auto p-0", pill, "border-dashed text-primary")} data-testid="type-own">
           <Plus className="h-4 w-4" aria-hidden="true" />Your own
-        </button>
+        </Button>
       </div>
       {making && (
         <div className="mt-3 space-y-3 rounded-2xl border bg-muted/30 p-3" data-testid="type-own-form">
@@ -66,7 +66,7 @@ export function TypePicker({ value, onChange, custom }: { value: ProjectTypeInfo
             <p className="mb-1.5 text-[13px] font-semibold text-muted-foreground">Icon</p>
             <div className="flex flex-wrap gap-2">
               {TYPE_ICON_CHOICES.map((n) => { const I = typeIcon(n); return (
-                <button key={n} type="button" onClick={() => setIcon(n)} aria-label={n} aria-pressed={icon === n} className={cn("flex h-11 w-11 items-center justify-center rounded-xl border", icon === n ? "border-primary bg-primary text-primary-foreground" : "bg-card")}><I className="h-5 w-5" aria-hidden="true" /></button>
+                <Button variant="ghost" key={n} type="button" onClick={() => setIcon(n)} aria-label={n} aria-pressed={icon === n} className={cn("justify-start whitespace-normal font-normal p-0", "flex h-11 w-11 items-center justify-center rounded-xl border", icon === n ? "border-primary bg-primary text-primary-foreground" : "bg-card")}><I className="h-5 w-5" aria-hidden="true" /></Button>
               ); })}
             </div>
           </div>
@@ -74,7 +74,7 @@ export function TypePicker({ value, onChange, custom }: { value: ProjectTypeInfo
             <p className="mb-1.5 text-[13px] font-semibold text-muted-foreground">Color</p>
             <div className="flex flex-wrap gap-2.5">
               {TYPE_COLOR_CHOICES.map((c) => (
-                <button key={c} type="button" onClick={() => setColor(c)} aria-label={`Color ${c}`} aria-pressed={color === c} className={cn("h-8 w-8 rounded-full", color === c && "outline outline-[3px] outline-offset-2 outline-foreground")} style={{ background: c }} />
+                <Button variant="ghost" key={c} type="button" onClick={() => setColor(c)} aria-label={`Color ${c}`} aria-pressed={color === c} className={cn("h-8 min-h-0 w-8 rounded-full p-0 hover:opacity-90 md:h-8", color === c && "outline outline-[3px] outline-offset-2 outline-foreground")} style={{ background: c }} />
               ))}
             </div>
           </div>

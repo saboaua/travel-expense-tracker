@@ -6,7 +6,10 @@ import { setupNeeded } from "@/lib/setup-message";
 import { Money } from "@/components/ui/money";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, PiggyBank, Plus } from "lucide-react";
+import { PiggyBank, Plus } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { fetchSavings } from "@/lib/personal/savings-data";
@@ -26,7 +29,7 @@ export function PlanCard({ plan, events, today }: { plan: SavingsPlan; events: S
   return (
     <Link href={`/personal/savings/plan?id=${plan.id}`} className="block rounded-2xl border bg-card p-4 transition-shadow hover:shadow-md" data-testid="savings-plan">
       <div className="flex items-center gap-2.5">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: "#ccfbf1", color: TEAL }}><PiggyBank className="h-5 w-5" aria-hidden="true" /></span>
+        <IconTile tone="savings" className="h-10 w-10"><PiggyBank className="h-5 w-5" /></IconTile>
         <span className="min-w-0 flex-1"><b className="block truncate text-base">{plan.name}</b><span className="block text-[13px] text-muted-foreground">{isPaused(plan) ? "Paused" : ruleText(plan)}</span></span>
         <span className="text-right"><b className="block text-base tabular-nums"><Money amount={plan.amount} currency={plan.currency} /></b><span className="text-xs text-muted-foreground">a month</span></span>
       </div>
@@ -70,20 +73,19 @@ export function SavingsOverview() {
   const btn = "inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-base font-semibold text-primary-foreground hover:bg-primary/90";
   return (
     <div className={`${PAGE_WIDTH.wide} p-4 pb-28 md:p-8`}>
-      <Link href="/personal" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Personal</Link>
-      <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight md:text-3xl"><TileButton id="savings" icon={PiggyBank} tone="savings" />Savings</h1>
-      <p className="mt-0.5 text-[13px] text-muted-foreground">What you set aside each month, and what you have saved so far.</p>
+      <BackLink href="/personal">Personal</BackLink>
+      <PageHeader plain icon={<TileButton id="savings" icon={PiggyBank} tone="savings" />} title="Savings" description="What you set aside each month, and what you have saved so far." actions={view && data && data.plans.length > 0 ? <StatusChip soft>{data.plans.length} {data.plans.length === 1 ? "plan" : "plans"}</StatusChip> : undefined} />
       {error && <Alert className="mt-3">{error}</Alert>}
 
       {data && data.plans.length === 0 && !error ? (
         <div className="mt-4 space-y-3" data-testid="savings-empty">
-          <div className="rounded-2xl border bg-card p-4 text-center">
+          <SetupCard icon={PiggyBank} title="Savings" help="Nothing set aside yet" bodyClassName="text-center">
             <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl" style={{ background: "#ccfbf1", color: TEAL }}><PiggyBank className="h-7 w-7" aria-hidden="true" /></span>
             <p className="mt-2.5 text-lg font-bold">Put money aside every month</p>
             <p className="mt-1.5 text-sm leading-snug text-muted-foreground">Set an amount once. {appName} counts it every month and keeps your total, so you can see how much you have saved.</p>
             <Link href="/personal/savings/add" className={`${btn} mt-4`} data-testid="savings-add"><Plus className="h-4 w-4" aria-hidden="true" /> Add a savings plan</Link>
-          </div>
-          <div className="rounded-2xl border bg-card p-4"><b className="block text-[15px]">Already saving somewhere?</b><p className="mt-1.5 text-sm leading-snug text-muted-foreground">When you add a plan, turn on <b className="text-foreground">I already have savings</b> and type what you have so far. The monthly amount starts from the date you choose.</p></div>
+          </SetupCard>
+          <SetupCard icon={PiggyBank} title="Already saving somewhere?" help="Start from what you have"><p className="text-sm leading-snug text-muted-foreground">When you add a plan, turn on <b className="text-foreground">I already have savings</b> and type what you have so far. The monthly amount starts from the date you choose.</p></SetupCard>
         </div>
       ) : data && view ? (
         <div className="mt-4 space-y-3 lg:grid lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] lg:items-start lg:gap-x-8 lg:space-y-0">
@@ -102,8 +104,7 @@ export function SavingsOverview() {
             </div>
             <p className="mt-1.5 text-xs text-muted-foreground">Total saved at the end of each month.</p>
           </div>
-          <p className="pt-1 text-xs font-bold uppercase tracking-wider text-muted-foreground lg:col-start-2 lg:pt-0">Your plans</p>
-          <div className="space-y-3 lg:col-start-2">{data.plans.map((p) => <PlanCard key={p.id} plan={p} events={data.events} today={today} />)}</div>
+          <SetupCard icon={PiggyBank} title="Your plans" help="Tap a plan to see its deposits" end={<HeaderChip>{data.plans.length} {data.plans.length === 1 ? "plan" : "plans"}</HeaderChip>} className="lg:col-start-2"><div className="space-y-3">{data.plans.map((p) => <PlanCard key={p.id} plan={p} events={data.events} today={today} />)}</div></SetupCard>
           <Link href="/personal/savings/add" className={`${btn} lg:col-start-2`} data-testid="savings-add"><Plus className="h-4 w-4" aria-hidden="true" /> Add a savings plan</Link>
           <p className="text-[13px] leading-snug text-muted-foreground lg:col-start-2">Each plan puts its amount aside every month by itself. It counts as spending in your monthly budget, in its own Savings line, because that money is already set aside.</p>
         </div>

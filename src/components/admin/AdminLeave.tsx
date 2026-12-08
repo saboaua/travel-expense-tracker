@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { Briefcase, CalendarDays, ToggleRight, Users } from "lucide-react";
+import { BackLink } from "@/components/ui/page-header";
+import { StatusChip } from "@/components/ui/setup-card";
+import { AdminTitle } from "@/components/admin/AdminTitle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -109,7 +112,7 @@ export function AdminLeave() {
   );
   const panels: Record<LeaveToolId, React.ReactNode> = {
     plans: (
-      <Panel title="Business plans" hint="A business starts free. Give it more places, or a paid plan with an end date. Admin grants are marked as such." testId="al-plans">
+      <Panel icon={Briefcase} title="Business plans" hint="A business starts free. Give it more places, or a paid plan with an end date. Admin grants are marked as such." testId="al-plans">
         {orgs.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="al-empty">No business has started yet.</p> : (
           <>
             <ul className="divide-y rounded-xl border text-sm" data-testid="al-list">
@@ -132,7 +135,7 @@ export function AdminLeave() {
       </Panel>
     ),
     features: (
-      <Panel title="Feature switches" hint="Follow the plan, or force a feature on or off for this business only. A person can use export only when the business has it and they have the Can export extra." testId="al-features">
+      <Panel icon={ToggleRight} title="Feature switches" hint="Follow the plan, or force a feature on or off for this business only. A person can use export only when the business has it and they have the Can export extra." testId="al-features">
         {org ? (
           <>
             {orgs.length > 1 && picker}
@@ -151,7 +154,7 @@ export function AdminLeave() {
       </Panel>
     ),
     free: (
-      <Panel title="Free plan limits" hint="Applies to every business on the free plan. A single business can be raised under Business plans." testId="al-free">
+      <Panel icon={Users} title="Free plan limits" hint="Applies to every business on the free plan. A single business can be raised under Business plans." testId="al-free">
         <Field id="al-free" label="People on the schedule"><Input id="al-free" inputMode="numeric" value={freePlaces} onChange={(e) => setFreePlaces(e.target.value)} className="h-12" data-testid="al-free-input" /></Field>
         <p className="text-xs text-muted-foreground">View only people, and an owner who is not on the schedule, do not use a place.</p>
         <Button className="h-11 w-full" disabled={busy} onClick={() => void saveFree()} data-testid="al-save-free">Save</Button>
@@ -161,8 +164,8 @@ export function AdminLeave() {
 
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-3 p-4 pb-28 md:p-8`}>
-      <BackLink href="/admin/settings">Global Settings</BackLink>
-      <PageHeader title="Vacation & sick leave" description="Plans, places and feature switches for each business." />
+      <BackLink href="/admin/settings">Admin</BackLink>
+      <AdminTitle title="Vacation & sick leave" sub="Plans, places and feature switches for each business." icon={CalendarDays} tone="people" chips={loading || setup ? undefined : <StatusChip soft>{orgs.length} business{orgs.length === 1 ? "" : "es"}</StatusChip>} />
       <Msg error={error} note={note} testId="al" />
       {setup && <Msg error={leaveMessage("setup")} testId="al-setup" />}
       {loading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : !setup && LEAVE_TOOLS.map((t) => <div key={t.id} data-testid={`leave-tool-${t.id}`}>{panels[t.id]}</div>)}

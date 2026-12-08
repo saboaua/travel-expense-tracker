@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, Loader2, Lock, Plus, Shield, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { FEATURES, unreviewedFeatures, type FeatureGroup } from "@/lib/access";
 
 export type RoleSummary = {
@@ -181,8 +182,8 @@ export function RolesManager({ onChanged }: { onChanged?: () => void }) {
         </div>
       )}
 
-      <form onSubmit={create} className="space-y-3 rounded-xl border p-4">
-        <p className="font-semibold">Create a role</p>
+      <SetupCard icon={Plus} title="Create a role" help="Name it, then choose what it can use">
+      <form onSubmit={create} className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="text-xs text-muted-foreground">Name</label>
@@ -204,7 +205,9 @@ export function RolesManager({ onChanged }: { onChanged?: () => void }) {
           {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Create role
         </Button>
       </form>
+      </SetupCard>
 
+      <SetupCard icon={Shield} title="Roles" help="Open a role to choose what it can use" end={<HeaderChip>{roles.length} role{roles.length !== 1 ? "s" : ""}</HeaderChip>}>
       <ul className="space-y-3">
         {roles.map((r) => {
           const isAdmin = r.key === "admin";
@@ -213,11 +216,12 @@ export function RolesManager({ onChanged }: { onChanged?: () => void }) {
           const count = draft[r.key]?.size ?? 0;
           return (
             <li key={r.key} className="rounded-xl border">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 onClick={() => setOpen(isOpen ? null : r.key)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center gap-3 p-4 text-left"
+                className="h-auto w-full justify-start gap-3 whitespace-normal rounded-xl p-4 text-left font-normal"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                   {isAdmin ? <Shield className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
@@ -234,7 +238,7 @@ export function RolesManager({ onChanged }: { onChanged?: () => void }) {
                   </span>
                 </span>
                 <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
-              </button>
+              </Button>
 
               {isOpen && (
                 <div className="space-y-4 border-t p-4">
@@ -246,9 +250,9 @@ export function RolesManager({ onChanged }: { onChanged?: () => void }) {
                         <fieldset key={g} className="space-y-2">
                           <div className="flex items-center justify-between gap-2">
                             <legend className="text-sm font-semibold">{g}</legend>
-                            <span className="flex gap-3 text-xs">
-                              <button type="button" className="text-primary hover:underline" onClick={() => setGroup(r.key, g, true)}>All</button>
-                              <button type="button" className="text-primary hover:underline" onClick={() => setGroup(r.key, g, false)}>None</button>
+                            <span className="flex text-xs">
+                              <Button type="button" variant="link" className="h-9 px-2 text-xs" onClick={() => setGroup(r.key, g, true)}>All</Button>
+                              <Button type="button" variant="link" className="h-9 px-2 text-xs" onClick={() => setGroup(r.key, g, false)}>None</Button>
                             </span>
                           </div>
                           <p className="text-xs text-muted-foreground">{GROUP_HELP[g]}</p>
@@ -286,6 +290,7 @@ export function RolesManager({ onChanged }: { onChanged?: () => void }) {
           );
         })}
       </ul>
+      </SetupCard>
     </div>
   );
 }

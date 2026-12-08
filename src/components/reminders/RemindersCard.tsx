@@ -1,9 +1,10 @@
 "use client";
 
-import { SectionCard } from "@/components/ui/section-card";
+import { SetupCard, HeaderChip } from "@/components/ui/setup-card";
+import { Button } from "@/components/ui/button";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Plus } from "lucide-react";
+import { BellRing, Check, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { dueText, filterReminders, normalizeReminder, repeatLabel, statusOf, type Reminder } from "@/lib/reminders";
 import { ReminderBadge } from "./reminder-icons";
@@ -46,8 +47,9 @@ export function RemindersCard() {
   const shown = open.slice(0, SHOW);
   const more = open.length - shown.length;
   return (
-    <SectionCard id="reminders-card-h" testId="reminders-card" title="Reminders" href="/personal/reminders" seeAll={more > 0 ? `See all (${open.length})` : "See all"} seeAllTestId="reminders-card-more">
-      <ul className="mt-1 divide-y">
+    <SetupCard icon={BellRing} title="Reminders" help="Next things to remember" data-testid="reminders-card" bodyClassName="space-y-0 px-4 py-2"
+      end={<Link href="/personal/reminders" data-testid="reminders-card-more"><HeaderChip>{more > 0 ? `See all (${open.length})` : "See all"}</HeaderChip></Link>}>
+      <ul className="divide-y">
         {shown.map((r) => {
           const over = statusOf(r, now) === "overdue";
           const shared = me && r.user_id !== me;
@@ -55,10 +57,10 @@ export function RemindersCard() {
           const people = sharedWith.get(r.id) ?? [];
           return (
             <li key={r.id} className="flex items-center gap-3 py-2" data-testid="reminders-card-row">
-              <button type="button" onClick={() => tick(r)} aria-label={`Mark ${r.title} done`} data-testid="reminders-card-tick"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
+              <Button type="button" variant="ghost" size="icon" onClick={() => tick(r)} aria-label={`Mark ${r.title} done`} data-testid="reminders-card-tick"
+                className="shrink-0 rounded-full md:h-11 md:w-11">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-muted-foreground/40 text-transparent hover:border-green-600 hover:text-green-600"><Check className="h-4 w-4" aria-hidden="true" /></span>
-              </button>
+              </Button>
               <Link href={`/personal/reminders/${r.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                 <ReminderBadge icon={r.icon} color={r.color} />
                 <span className="min-w-0 flex-1">
@@ -77,6 +79,6 @@ export function RemindersCard() {
       <div className="mt-1 flex items-center text-sm font-semibold text-primary">
         <Link href="/personal/reminders/new" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg pr-2" data-testid="reminders-card-add"><Plus className="h-4 w-4" aria-hidden="true" />Add</Link>
       </div>
-    </SectionCard>
+    </SetupCard>
   );
 }

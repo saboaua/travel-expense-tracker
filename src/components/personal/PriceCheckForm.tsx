@@ -8,7 +8,12 @@ import { useCountry } from "@/components/personal/use-country";
 import { normCountry } from "@/lib/country";
 import { isMissingColumn } from "@/lib/columns";
 import Link from "next/link";
-import { ArrowLeft, Check, Trash2 } from "lucide-react";
+import { Check, Tag, Trash2 } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { IconTile } from "@/components/ui/icon-tile";
+import { ToggleChip } from "@/components/ui/chip";
+import { SetupCard } from "@/components/ui/setup-card";
+import { Tabs } from "@/components/ui/tabs";
 import { useConfirm } from "@/components/ui/confirm";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
@@ -25,9 +30,6 @@ import { browserOutbox } from "@/lib/outbox";
 import { browserBlobs } from "@/lib/offline-store";
 import { applyRows, deleteRow, makeRowApi, saveRow } from "@/lib/row-outbox";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
-
-const chip = (on: boolean) =>
-  `inline-flex min-h-10 items-center rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900" : "bg-card hover:bg-accent"}`;
 
 /** Save a price you saw in a shop. It never counts as spending; the Price tracker compares it with your receipts. */
 export function PriceCheckForm() {
@@ -138,18 +140,18 @@ export function PriceCheckForm() {
   const label = "mb-1.5 block text-[13px] font-bold text-foreground/80";
   return (
     <div className={`${PAGE_WIDTH.form} p-4 pb-28 md:p-8`}>
-      <Link href="/personal/groceries" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Groceries</Link>
-      <h1 className="text-xl font-bold">Add a price</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Saw a price in a shop? Save it here to compare later. It never counts as spending.</p>
+      <BackLink href="/personal/groceries">Groceries</BackLink>
+      <PageHeader plain icon={<IconTile tone="groceries" className="h-11 w-11"><Tag className="h-[22px] w-[22px]" /></IconTile>} title="Add a price" description="Saw a price in a shop? Save it here to compare later. It never counts as spending." />
 
-      <form onSubmit={(e) => { e.preventDefault(); save(false); }} className="mt-4 space-y-4 rounded-2xl border bg-card p-4 lg:grid lg:grid-cols-2 lg:gap-x-6 lg:space-y-0 lg:gap-y-4 lg:p-6" data-testid="price-check-form">
+      <form onSubmit={(e) => { e.preventDefault(); save(false); }} className="mt-4" data-testid="price-check-form">
+      <SetupCard icon={Tag} title="The price" help="Product, store and price" bodyClassName="lg:grid lg:grid-cols-2 lg:gap-x-6 lg:space-y-0 lg:gap-y-4 lg:p-6">
         <div>
           <label htmlFor="pc-product" className={label}>Product</label>
           <Input id="pc-product" value={product} onChange={(e) => setProduct(e.target.value)} placeholder="C4 Energy" maxLength={160} className="h-12 text-base" />
           {products.length > 0 && (
             <div className="mt-2" data-testid="check-products">
               <div className="flex flex-wrap gap-2">
-                {products.map((n) => <button key={n} type="button" onClick={() => setProduct(n)} className="inline-flex min-h-11 items-center rounded-full bg-blue-50 px-3 text-sm font-semibold text-blue-800 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-blue-950 dark:text-blue-200">{n}</button>)}
+                {products.map((n) => <ToggleChip key={n} on={false} onClick={() => setProduct(n)} className="border-primary/30 bg-primary/5 font-semibold text-primary">{n}</ToggleChip>)}
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground">Products you checked before.</p>
             </div>
@@ -161,7 +163,7 @@ export function PriceCheckForm() {
           <Input id="pc-store" value={store} onChange={(e) => setStore(e.target.value)} placeholder="Which store?" maxLength={120} className="h-12 text-base" />
           {stores.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-2" data-testid="check-stores">
-              {stores.map((n) => <button key={n} type="button" aria-pressed={store.trim().toLowerCase() === n.toLowerCase()} onClick={() => setStore(n)} className={chip(store.trim().toLowerCase() === n.toLowerCase())}>{n}</button>)}
+              {stores.map((n) => <ToggleChip key={n} on={store.trim().toLowerCase() === n.toLowerCase()} onClick={() => setStore(n)}>{n}</ToggleChip>)}
             </div>
           )}
         </div>
@@ -171,9 +173,7 @@ export function PriceCheckForm() {
           <div className="flex items-center gap-2 rounded-xl border bg-background px-3">
             <input id="pc-price" inputMode="decimal" autoComplete="off" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" className="h-14 min-w-0 flex-1 bg-transparent text-2xl font-bold tabular-nums outline-none" />
             {choices.length > 0 ? (
-              <div className="flex overflow-hidden rounded-lg border" role="group" aria-label="Currency">
-                {choices.map((c) => <button key={c} type="button" aria-pressed={currency === c} onClick={() => setCurrency(c)} className={`min-h-10 px-3 text-sm font-semibold ${currency === c ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : ""}`}>{c}</button>)}
-              </div>
+              <Tabs semantics="group" size="sm" label="Currency" value={currency} onChange={setCurrency} options={choices.map((c) => ({ id: c, label: c }))} />
             ) : null}
           </div>
           {(others.length > 0 || choices.length === 0) && (
@@ -193,9 +193,9 @@ export function PriceCheckForm() {
         <div>
           <span className={label} id="pc-date">Date</span>
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="pc-date">
-            <button type="button" aria-pressed={!pickDate && date === todayISO()} onClick={() => { setPickDate(false); setDate(todayISO()); }} className={chip(!pickDate && date === todayISO())}>Today</button>
-            <button type="button" aria-pressed={!pickDate && date === yesterday} onClick={() => { setPickDate(false); setDate(yesterday); }} className={chip(!pickDate && date === yesterday)}>Yesterday</button>
-            <button type="button" aria-pressed={pickDate} onClick={() => setPickDate(true)} className={chip(pickDate)}>Pick a date</button>
+            <ToggleChip on={!pickDate && date === todayISO()} onClick={() => { setPickDate(false); setDate(todayISO()); }}>Today</ToggleChip>
+            <ToggleChip on={!pickDate && date === yesterday} onClick={() => { setPickDate(false); setDate(yesterday); }}>Yesterday</ToggleChip>
+            <ToggleChip on={pickDate} onClick={() => setPickDate(true)}>Pick a date</ToggleChip>
           </div>
           {pickDate && <Input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} className="mt-2 h-12" aria-label="Date" />}
         </div>
@@ -213,11 +213,11 @@ export function PriceCheckForm() {
         {error && <Alert className="lg:col-span-2">{error}</Alert>}
         <Button type="submit" disabled={saving} className="h-12 w-full text-base lg:col-span-2 lg:w-64" data-testid="price-check-save">{saving ? "Saving..." : "Save price"}</Button>
         <Button type="button" variant="outline" disabled={saving} onClick={() => save(true)} className="h-12 w-full text-base lg:col-span-2 lg:w-64" data-testid="price-check-another">Save and add another store</Button>
+      </SetupCard>
       </form>
 
       {savedMsg && (
-        <div className="mt-4 rounded-2xl border bg-card p-4" data-testid="price-check-done">
-          <p className="flex items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-300"><Check className="h-4 w-4" aria-hidden="true" />{savedMsg}</p>
+        <SetupCard icon={Check} title="Saved" help={savedMsg} className="mt-4" data-testid="price-check-done">
           {soFar.length > 0 && (
             <>
               <p className="mt-2 text-[13px] text-muted-foreground">Seen so far, cheapest first:</p>
@@ -234,14 +234,14 @@ export function PriceCheckForm() {
                   <li key={r.id} className="flex min-h-12 items-center gap-2 text-sm" data-testid="added-price">
                     <span className="min-w-0 flex-1"><b className="block truncate">{r.store}</b><span className="text-[13px] text-muted-foreground">{formatDate(r.seen_on)}{r.waiting ? " · waiting to send" : ""}</span></span>
                     <b className="tabular-nums"><Money amount={Number(r.price)} currency={r.currency} /></b>
-                    <button type="button" onClick={() => removePrice(r)} aria-label={`Delete ${r.store} price`} className="flex h-11 w-11 items-center justify-center rounded-lg text-red-600 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-red-950" data-testid="added-price-delete"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => removePrice(r)} aria-label={`Delete ${r.store} price`} className="text-red-600 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950" data-testid="added-price-delete"><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
                   </li>
                 ))}
               </ul>
             </>
           )}
           <Link href="/personal/groceries/prices" className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary">Compare in the Price tracker</Link>
-        </div>
+        </SetupCard>
       )}
     </div>
   );

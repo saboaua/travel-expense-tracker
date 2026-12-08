@@ -7,6 +7,7 @@ import { LedgerHistory } from "@/components/leave/LedgerHistory";
 import { CalendarDays, CalendarOff, Hourglass, type LucideIcon } from "lucide-react";
 import { Chip, RoleBadge } from "@/components/leave/parts";
 import { balanceOf } from "@/lib/leave/allowance";
+import { longDate } from "@/lib/holidays/format";
 import { fmtDays } from "@/lib/leave/days";
 import { rangeText } from "@/lib/leave/format";
 import { balanceShares } from "@/lib/leave/overview";
@@ -16,16 +17,14 @@ import { TeamCalendar } from "@/components/leave/TeamCalendar";
 import { useTeam } from "@/lib/leave/use-team";
 import type { OrgState } from "@/lib/leave/use-leave";
 import { Button } from "@/components/ui/button";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 
 /** One line in a list card: the name on the left, the number on the right. */
 const Row = ({ label, value, id }: { label: string; value: string; id: string }) => (
   <div className="flex items-center justify-between gap-3 py-2.5"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="text-base font-semibold tabular-nums" data-testid={id}>{value}</dd></div>
 );
-const Card = ({ title, icon: Icon, children, testId }: { title: string; icon?: LucideIcon; children: React.ReactNode; testId?: string }) => (
-  <section className="rounded-2xl border bg-card p-4 md:p-5" data-testid={testId}>
-    <div className="flex items-center justify-between gap-2"><h3 className="text-[15px] font-bold">{title}</h3>{Icon && <Icon className="h-[18px] w-[18px] text-muted-foreground" aria-hidden="true" />}</div>
-    {children}
-  </section>
+const Card = ({ title, icon, help, children, testId }: { title: string; icon?: LucideIcon; help?: string; children: React.ReactNode; testId?: string }) => (
+  <SetupCard icon={icon} title={title} help={help} bodyClassName="space-y-0 px-4 py-1" data-testid={testId}>{children}</SetupCard>
 );
 
 /** Your days this year, your next time off, who is away today, and where your requests go. */
@@ -72,7 +71,7 @@ export function OverviewTab({ s }: { s: OrgState; go?: (tab: string) => void }) 
               </div>
             </div>
             <div className="space-y-2">
-              <div className="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${fmtDays(b.taken)} taken, ${fmtDays(pending)} waiting, ${fmtDays(b.closed)} company closed, of ${fmtDays(share.pool)} days`} data-testid="ov-bar">
+              <div className="flex h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${fmtDays(b.taken)} taken, ${fmtDays(pending)} waiting, ${fmtDays(b.closed)} company closed, of ${fmtDays(share.pool)} days`} data-testid="ov-bar">
                 <div className="h-full bg-primary" style={{ width: `${share.taken}%` }} />
                 <div className="h-full bg-sky-400" style={{ width: `${share.pending}%` }} />
                 <div className="h-full bg-slate-400" style={{ width: `${share.closed}%` }} />
@@ -96,16 +95,16 @@ export function OverviewTab({ s }: { s: OrgState; go?: (tab: string) => void }) 
       </section>
       {onSchedule && (
         <div className="space-y-3 lg:col-span-5">
-          <Card title="Allowance" icon={CalendarDays} testId="ov-allowance">
-            <dl className="mt-1 divide-y">
+          <Card title="Allowance" icon={CalendarDays} help="Where your days this year come from" testId="ov-allowance">
+            <dl className="divide-y">
               <Row label="Days this year" value={fmtDays(b.given)} id="ov-given" />
               <Row label="Carried in" value={fmtDays(b.carried)} id="ov-carried" />
               <Row label="Bonus days" value={fmtDays(b.bonus)} id="ov-bonus" />
               {b.extra > 0 && <Row label="Years of service" value={fmtDays(b.extra)} id="ov-extra" />}
             </dl>
           </Card>
-          <Card title="Used & other leave" icon={CalendarOff} testId="ov-used">
-            <dl className="mt-1 divide-y">
+          <Card title="Used & other leave" icon={CalendarOff} help="Days taken, closed days and sick days" testId="ov-used">
+            <dl className="divide-y">
               <Row label="Taken" value={fmtDays(b.taken)} id="ov-taken" />
               <Row label="Company closed" value={fmtDays(b.closed)} id="ov-closed" />
               <Row label="Sick days confirmed" value={fmtDays(sickDays)} id="ov-sick" />
@@ -113,18 +112,11 @@ export function OverviewTab({ s }: { s: OrgState; go?: (tab: string) => void }) 
           </Card>
         </div>
       )}
-      <section className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-4 md:p-5 lg:col-span-12" aria-label="Away today" data-testid="ov-away">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground" aria-hidden="true"><CalendarOff className="h-5 w-5" /></span>
-          <div className="min-w-0">
-            <h3 className="text-[15px] font-bold">Away today</h3>
-            {today.loading ? <p className="text-sm text-muted-foreground">Loading…</p> : away.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="ov-away-none">No one is away today.</p> : (
-              <ul className="text-sm">{away.map((r) => <li key={r.request_id} data-testid="ov-away-row">{r.who}{r.from_part !== "full" && r.from_date === r.to_date ? ` (${r.from_part === "am" ? "morning" : "afternoon"})` : ""}</li>)}</ul>
-            )}
-          </div>
-        </div>
-        {!today.loading && away.length === 0 && <Chip>Full team available</Chip>}
-      </section>
+      <SetupCard icon={CalendarOff} title="Away today" help={longDate(s.today)} end={!today.loading ? (away.length === 0 ? <HeaderChip tone="good">Full team available</HeaderChip> : <HeaderChip>{away.length}</HeaderChip>) : undefined} className="lg:col-span-12" data-testid="ov-away">
+        {today.loading ? <p className="text-sm text-muted-foreground">Loading…</p> : away.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="ov-away-none">No one is away today.</p> : (
+          <ul className="space-y-1 text-sm">{away.map((r) => <li key={r.request_id} data-testid="ov-away-row">{r.who}{r.from_part !== "full" && r.from_date === r.to_date ? ` (${r.from_part === "am" ? "morning" : "afternoon"})` : ""}</li>)}</ul>
+        )}
+      </SetupCard>
       <div className="lg:col-span-12"><TeamCalendar s={s} /></div>
       {history && (
         <BottomSheet title="Your days" onClose={() => setHistory(false)} testId="ov-history" tall>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { Camera, ChevronRight, Hammer, MapPin, Plane } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
-import { SectionCard } from "@/components/ui/section-card";
+import { SetupCard, HeaderChip } from "@/components/ui/setup-card";
 import { TripWeather } from "@/components/TripWeather";
 import { AdvisoryTile } from "@/components/AdvisoryTile";
 import { BASE_CURRENCY, type DashboardProject, type DashboardRow } from "@/lib/personal/dashboard";
@@ -12,7 +12,6 @@ import { cn, daysBetween, formatCurrency } from "@/lib/utils";
 
 const money = (n: number) => formatCurrency(n, BASE_CURRENCY);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const heading = "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
 const seeAll = "inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
 const longDate = (d: string, withYear = true) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
@@ -46,7 +45,7 @@ export function ActiveTrips({ rows, projects, today }: { rows: DashboardRow[]; p
     <>
       <section aria-labelledby="home-trips-h" data-testid="home-trips" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 id="home-trips-h" className={heading}>Active trips</h2>
+          <h2 id="home-trips-h" className="flex items-center gap-2 text-[15px] font-bold"><IconTile tone="travel" className="h-8 w-8 !rounded-[10px]"><Plane className="h-[17px] w-[17px]" /></IconTile>Active trips</h2>
           <Link href="/personal/travel" className={seeAll}>See all</Link>
         </div>
         {trips.map((t) => {
@@ -90,7 +89,8 @@ export function HomeProjects({ rows, projects }: { rows: DashboardRow[]; project
   const list = projects.filter((p) => (p.status || "active") === "active" && p.kind === "home_project");
   if (list.length === 0) return null;
   return (
-    <SectionCard id="home-projects-h" testId="home-projects" title="Projects" href="/personal/projects">
+    <SetupCard icon={Hammer} title="Projects" help="What each one has cost so far" data-testid="home-projects" bodyClassName="space-y-0 px-4 py-1"
+      end={<Link href="/personal/projects" aria-label="See all projects"><HeaderChip>See all</HeaderChip></Link>}>
       <ul className="divide-y">
         {list.map((p) => {
           const spent = spentOn(rows, p.id);
@@ -109,6 +109,6 @@ export function HomeProjects({ rows, projects }: { rows: DashboardRow[]; project
           );
         })}
       </ul>
-    </SectionCard>
+    </SetupCard>
   );
 }

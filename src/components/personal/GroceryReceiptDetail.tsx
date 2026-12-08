@@ -8,9 +8,11 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { BackLink } from "@/components/ui/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CloudOff, MapPin, Pencil, Trash2 } from "lucide-react";
+import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { Card } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
+import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
+import { CloudOff, Image as ImageIcon, ListChecks, MapPin, Pencil, PieChart, Receipt, Trash2 } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { fetchReceiptBundle, itemsWithWaiting, receiptKey, type ReceiptBundle } from "@/lib/offline-grocery";
 import { effectiveUnit } from "@/lib/personal/grocery";
@@ -89,10 +91,11 @@ export function GroceryReceiptDetail({ id }: { id: string }) {
       <BackLink href={base}>{base.endsWith("shopping") ? "Shopping" : "Groceries"}</BackLink>
       <OfflineNotice savedAt={savedAt} writable />
       {waiting && <p className="flex items-center gap-1 text-xs font-medium text-amber-600"><CloudOff className="h-3.5 w-3.5" aria-hidden="true" /> Waiting to sync</p>}
-      <div className="flex items-start justify-between gap-3">
+      <PageHeader plain icon={<IconTile tone={receipt.area === "shopping" ? "shopping" : "groceries"} className="h-11 w-11"><Receipt className="h-[22px] w-[22px]" /></IconTile>} title={receipt.store} description={formatDate(receipt.purchase_date)}
+        actions={<><Link href={`${base}/${id}/edit`} aria-label="Edit" className={buttonVariants({ variant: "outline", size: "icon" })}><Pencil className="h-4 w-4" aria-hidden="true" /></Link>
+          <Button variant="outline" size="icon" className="text-red-600" onClick={remove} aria-label="Delete"><Trash2 className="h-4 w-4" /></Button></>} />
+      <Card className="rounded-2xl p-4">
         <div>
-          <h1 className="text-2xl font-bold">{receipt.store}</h1>
-          <p className="text-sm text-muted-foreground">{formatDate(receipt.purchase_date)}</p>
           {receipt.needs_check && <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900" data-testid="needs-check">Read from an order email. Check the items and the total, then press Save in Edit.</p>}
           {asSite(receipt.online_site) && <p className="mt-1 text-xs text-muted-foreground" data-testid="online-detail">Bought online · {siteLabel(receipt.online_site)}{receipt.arrives_on ? ` · arrives ${formatDate(receipt.arrives_on)}${daysUntil(receipt.arrives_on, new Date().toLocaleDateString("en-CA")) >= 0 ? ` (${arrivesText(daysUntil(receipt.arrives_on, new Date().toLocaleDateString("en-CA"))).toLowerCase()})` : ""}` : ""}</p>}
           {normCountry(receipt.country) && <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground" data-testid="bought-in-detail"><MapPin className="h-3 w-3" aria-hidden="true" />Bought in {countryName(normCountry(receipt.country)!) ?? receipt.country}</p>}
@@ -109,11 +112,7 @@ export function GroceryReceiptDetail({ id }: { id: string }) {
             <p className="text-xs text-muted-foreground">Items add up to {fmt(itemsSum)}; the difference is tax, discounts or items not listed.</p>
           )}
         </div>
-        <div className="flex gap-2">
-          <Link href={`${base}/${id}/edit`} aria-label="Edit" className={buttonVariants({ variant: "outline", size: "icon" })}><Pencil className="h-4 w-4" aria-hidden="true" /></Link>
-          <Button variant="outline" size="icon" className="text-red-600" onClick={remove} aria-label="Delete"><Trash2 className="h-4 w-4" /></Button>
-        </div>
-      </div>
+      </Card>
 
       {!receipt.prices_only && <HouseholdMark receiptId={id} />}
 
@@ -122,9 +121,8 @@ export function GroceryReceiptDetail({ id }: { id: string }) {
         // a receipt that is all groceries needs no split
         if (sp.shopping === 0 && sp.needs === 0 && sp.own.length === 0) return null;
         return (
-          <Card data-testid="receipt-split">
-            <CardContent className="space-y-1.5 pt-6 text-sm">
-              <b className="block text-[13px] tracking-wide text-muted-foreground">Where this receipt goes</b>
+          <SetupCard icon={PieChart} title="Where this receipt goes" help="Groceries, shopping and your own types" data-testid="receipt-split" bodyClassName="space-y-1.5 text-sm">
+            <>
               <div className="flex justify-between"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-green-600" />Groceries</span><b><Money amount={sp.groceries} currency={receipt.currency} /></b></div>
               {sp.own.map(([name, v]) => <div key={name} className="flex justify-between" data-testid="split-own"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: types.find((t) => t.name === name)?.color ?? "#475569" }} />{name}</span><b><Money amount={v} currency={receipt.currency} /></b></div>)}
               {sp.shopping > 0 && <div className="flex justify-between"><span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-fuchsia-600" />Shopping</span><b><Money amount={sp.shopping} currency={receipt.currency} /></b></div>}
@@ -135,14 +133,12 @@ export function GroceryReceiptDetail({ id }: { id: string }) {
                   <Link href={`${base}/${id}/edit`} className="font-semibold underline" data-testid="sort-lines">Sort the lines</Link>
                 </p>
               )}
-            </CardContent>
-          </Card>
+            </>
+          </SetupCard>
         );
       })()}
 
-      <Card>
-        <CardHeader><CardTitle className="text-base">Items ({items.length})</CardTitle></CardHeader>
-        <CardContent className="space-y-2">
+      <SetupCard icon={ListChecks} title="Items" help="What you bought" end={<HeaderChip>{items.length}</HeaderChip>} bodyClassName="space-y-2">
           {items.length === 0 ? <p className="text-sm text-muted-foreground">No items saved for this receipt.</p> : items.map((it) => (
             <div key={it.id} className="flex items-center justify-between gap-3 border-b py-2 last:border-0">
               <div className="min-w-0">
@@ -152,15 +148,14 @@ export function GroceryReceiptDetail({ id }: { id: string }) {
               <p className="text-sm font-semibold tabular-nums"><Money amount={it.line_total} currency={receipt.currency} /></p>
             </div>
           ))}
-        </CardContent>
-      </Card>
+      </SetupCard>
 
       {receipt.notes && <p className="text-sm text-muted-foreground">{receipt.notes}</p>}
       {image && (
-        <Card><CardHeader><CardTitle className="text-base">Receipt photo</CardTitle></CardHeader><CardContent>
+        <SetupCard icon={ImageIcon} title="Receipt photo" help="As you scanned it">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={image} alt="Receipt" decoding="async" className="w-full rounded-lg border" />
-        </CardContent></Card>
+        </SetupCard>
       )}
     </div>
   );

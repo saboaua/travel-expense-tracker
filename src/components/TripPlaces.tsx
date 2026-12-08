@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, ChevronUp, MapPin } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { SetupCard } from "@/components/ui/setup-card";
 import { Tabs } from "@/components/ui/tabs";
 import { cityOf, distanceText, mapsUrl, placesTrips, type Place, type PlacesTrip } from "@/lib/trip-places";
 import { formatDateRange } from "@/lib/utils";
@@ -43,8 +44,8 @@ export function TripPlaces({ trips, today }: { trips: PlacesTrip[]; today: strin
   const sub = `${cityOf(dest)}, ${range}`;
 
   return (
-    <Card className="space-y-3 p-4" data-testid="trip-places" aria-busy={state.status === "loading"}>
-      <div className="flex items-center gap-2"><MapPin className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /><h2 className="text-[17px] font-extrabold leading-tight">Around your trip</h2></div>
+    <SetupCard icon={MapPin} title="Around your trip" help="Things to do and places to eat" data-testid="trip-places" bodyClassName="space-y-3">
+      <div className="space-y-3" aria-busy={state.status === "loading"}>
       {list.length > 1 ? (
         <label className="block text-[12.5px] font-semibold text-primary">
           <span className="sr-only">Show places for</span>
@@ -72,13 +73,14 @@ export function TripPlaces({ trips, today }: { trips: PlacesTrip[]; today: strin
             ))}
           </ul>
           {full.length > FIRST && (
-            <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="flex min-h-11 w-full items-center justify-center gap-1 border-t text-sm font-bold text-primary" data-testid="trip-places-more">
+            <Button type="button" variant="ghost" onClick={() => setAll(!all)} aria-expanded={all} className="w-full gap-1 rounded-none border-t font-bold text-primary hover:text-primary" data-testid="trip-places-more">
               {all ? "Show fewer" : `Show all ${full.length}`}{all ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
-            </button>
+            </Button>
           )}
         </>
       )}
       {state.status === "ready" && <p className="text-[11.5px] text-muted-foreground">Tap a place to open it in Maps. {state.data.attribution ?? "© OpenStreetMap contributors"}</p>}
-    </Card>
+      </div>
+    </SetupCard>
   );
 }
