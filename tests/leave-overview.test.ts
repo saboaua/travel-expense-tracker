@@ -1,0 +1,12 @@
+import { balanceShares } from "../src/lib/leave/overview";
+let fails = 0;
+const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fails++; console.error("FAIL", m, JSON.stringify(a), JSON.stringify(b)); } };
+const r = (n: number) => Math.round(n * 10) / 10;
+const a = balanceShares({ left: 18, taken: 14.5, closed: 1, pending: 1 });
+eq([a.pool, r(a.taken), r(a.closed), r(a.pending)], [33.5, 43.3, 3, 3], "pool is what is left plus what was used; shares of it");
+const none = balanceShares({ left: 0, taken: 0, closed: 0, pending: 0 });
+eq([none.pool, none.taken, none.pending, none.closed], [0, 0, 0, 0], "no days: an empty bar, no divide by zero");
+const over = balanceShares({ left: 0, taken: 10, closed: 0, pending: 5 });
+eq(r(over.taken + over.pending), 100, "never more than the whole bar");
+if (fails) process.exit(1);
+console.log("leave-overview ok");

@@ -7,7 +7,7 @@ import { Field, Msg, Panel } from "@/components/leave/parts";
 import { leaveMessage } from "@/lib/leave/errors";
 import type { OrgState } from "@/lib/leave/use-leave";
 
-/** Download one year as Excel or PDF. Shown to the owner, HR and people with Can export; it works only when the business has export. */
+/** Download one year as Excel or PDF. Found under Manage, for the owner, HR and people with Can export; it works only when the business has export. */
 export function ExportPanel({ s }: { s: OrgState }) {
   const thisYear = Number(s.today.slice(0, 4));
   const [year, setYear] = useState(thisYear);

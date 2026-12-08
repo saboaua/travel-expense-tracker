@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { OrgLogo } from "@/components/leave/OrgLogo";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { Back, Title } from "@/components/personal/FixedCosts";
+import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { ApprovalsTab } from "@/components/leave/ApprovalsTab";
 import { ManageTab } from "@/components/leave/ManageTab";
@@ -24,7 +25,7 @@ export function LeaveOrgPage({ id, tab: startTab, from }: { id: string; /** Whic
   const locked = plan.plan.locked.includes(id);
   const [tab, setTab] = useState(startTab ?? "overview");
   const staff = !!s.me && can(s.me, "manage_people");
-  const manages = !!s.me && sectionsFor(s.me.role, s.org?.hr_sections).length > 0;
+  const manages = !!s.me && (sectionsFor(s.me.role, s.org?.hr_sections).length > 0 || can(s.me, "export")); // Manage also holds Export, for anyone who can export
   const asks = !!s.me && can(s.me, "request") && s.me.on_schedule;
   const answers = !!s.me && (can(s.me, "approve") || can(s.me, "confirm_sick"));
   const options = useMemo(() => [
@@ -46,7 +47,9 @@ export function LeaveOrgPage({ id, tab: startTab, from }: { id: string; /** Whic
           <div className="flex items-center gap-3">
             <OrgLogo logo={s.org.logo} size="md" />
             <div className="min-w-0 flex-1"><Title title={s.org.name} sub={`${ROLE_LABEL[s.me.role]}${staff ? ` · ${s.used} of ${s.limit} places used` : ""}`} /></div>
+            {asks && !locked && active !== "timeoff" && <Button className="hidden h-11 shrink-0 sm:inline-flex" onClick={() => setTab("timeoff")} data-testid="ov-ask">Ask for time off</Button>}
           </div>
+          {asks && !locked && active !== "timeoff" && <Button block className="h-12 sm:hidden" onClick={() => setTab("timeoff")} data-testid="ov-ask-mobile">Ask for time off</Button>}
           {locked && (
             <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-50" data-testid="leave-locked">
               <p className="font-semibold">This business is read only</p>
@@ -55,7 +58,7 @@ export function LeaveOrgPage({ id, tab: startTab, from }: { id: string; /** Whic
             </div>
           )}
           <Tabs options={options} value={active} onChange={setTab} label="Business sections" fullWidth />
-          <div role="tabpanel" className={active === "calendar" ? "md:!max-w-none" : undefined} data-testid="leave-panel" aria-label={options.find((o) => o.id === active)?.label as string}>
+          <div role="tabpanel" className={active === "calendar" || active === "overview" ? "md:!max-w-none" : undefined} data-testid="leave-panel" aria-label={options.find((o) => o.id === active)?.label as string}>
             {active === "overview" && <OverviewTab s={s} go={setTab} />}
             {active === "timeoff" && asks && <TimeOffTab s={s} />}
             {active === "approvals" && answers && <ApprovalsTab s={s} />}
