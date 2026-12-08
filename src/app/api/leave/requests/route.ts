@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       const r = await supabase.rpc("leave_submit_request", { p_org: b.orgId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null, p_member: isUuid(b.memberId) ? b.memberId : null, p_approve_now: b.approveNow === true });
       if (r.error) return dbError(r.error.message);
       const req = await fetchReq(String(r.data));
-      if (req) await notifyLeave(req.status === "pending" ? "requested" : "approved", req.org_id, req.member_id, actor, origin);
+      if (req) await notifyLeave(req.status === "pending" ? "requested" : "approved", req.org_id, req.member_id, actor, origin, req.id);
       return ok({ id: r.data, status: req?.status ?? "pending" });
     }
     if (b.action === "decide") {
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
       const r = await supabase.rpc("leave_decide_request", { p_request: b.requestId, p_approve: b.approve, p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null });
       if (r.error) return dbError(r.error.message);
       const req = await fetchReq(b.requestId);
-      if (req) await notifyLeave(b.approve ? "approved" : "declined", req.org_id, req.member_id, actor, origin);
+      if (req) await notifyLeave(b.approve ? "approved" : "declined", req.org_id, req.member_id, actor, origin, req.id);
       return ok();
     }
     if (b.action === "cancel") {

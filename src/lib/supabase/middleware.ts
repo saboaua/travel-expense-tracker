@@ -38,6 +38,9 @@ const PUBLIC_PREFIXES = [
   "/api/icon",
   "/api/version",
   "/s/",
+  // Private time-off links for people without an account: the link and a code are their sign-in
+  "/l/",
+  "/api/leave/l/",
 ];
 
 function isPublic(pathname: string) {

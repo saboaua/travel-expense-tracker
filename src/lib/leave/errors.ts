@@ -29,6 +29,7 @@ const MESSAGES: Record<string, string> = {
   bad_year: "Pick a year from 2000 up to this year. Extra days can start in any year.",
   bad_date: "Pick the date the person joined, not later than today.",
   bad_rows: "A sheet can have up to 500 rows.",
+  link_key: "The saved link cannot be read. Use Replace link to make a new one.",
   not_signed_in: "Sign in again to continue.",
   no_email: "Your account has no email address.",
   setup: "Vacation and sick leave is not set up yet. Run the latest supabase/migration_leave SQL files in the Supabase SQL Editor, then reload this page.",
