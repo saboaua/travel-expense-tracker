@@ -36,7 +36,7 @@ export const verifySetup = (token: string, code: string) => call<{ backupCodes: 
 export const submitCode = (token: string, x: { code: string } | { backup: string }) => call<{ ok?: boolean; backupLeft?: number }>("POST", `${base(token)}/code`, x);
 
 export type LinkBalance = { given: number; carried: number; taken: number; closed: number; pending: number; left: number; available: number; /** days the year started with; assumed, else given + carried */ total?: number };
-export type LinkRequest = { id: string; from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; days: number; status: "pending" | "approved" | "declined" | "cancelled"; note: string | null; decision_note: string | null; /** assumed: who answered, and when */ decided_by_name?: string | null; decided_at?: string | null; created_at: string };
+export type LinkRequest = { id: string; from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; mid_part?: DayPart; days: number; status: "pending" | "approved" | "declined" | "cancelled"; note: string | null; decision_note: string | null; /** assumed: who answered, and when */ decided_by_name?: string | null; decided_at?: string | null; created_at: string };
 export type LinkSick = { id: string; from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; days: number; status: "reported" | "confirmed" | "dismissed" | "cancelled"; note: string | null; decision_note?: string | null; decided_by_name?: string | null; created_at: string };
 export type LinkHelpTopic = { id: string; slug?: string; title: string; body: string };
 /** GET /data: the contract lists the contents (own balance, own requests with status and approver note, own sick reports, holidays and closures, help topics); the field names are assumed. */
@@ -66,7 +66,7 @@ export async function getData(token: string): Promise<Result<LinkData>> {
   return { ...r, data: { today: d.today, year: d.year, person: { name, approverName: null }, balance: d.balance, requests: d.requests, sick: d.sick, holidays: d.holidays, closed: d.closures, help: d.help.map((h) => ({ id: h.slug, slug: h.slug, title: h.title, body: h.body })) } };
 }
 
-export type RangeBody = { from: string; to: string; fromPart: DayPart; toPart: DayPart; note?: string };
+export type RangeBody = { from: string; to: string; fromPart: DayPart; toPart: DayPart; /** the days in between (vacation only) */ midPart?: DayPart; note?: string };
 export const submitRequest = (token: string, b: RangeBody) => call<{ ok?: boolean; status?: string }>("POST", `${base(token)}/requests`, { action: "submit", ...b });
 export const editRequest = (token: string, requestId: string, b: RangeBody) => call<{ ok?: boolean }>("POST", `${base(token)}/requests`, { action: "edit", requestId, ...b });
 export const cancelRequest = (token: string, requestId: string) => call<{ ok?: boolean }>("POST", `${base(token)}/requests`, { action: "cancel", requestId });

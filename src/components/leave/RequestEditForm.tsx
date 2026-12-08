@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Field } from "@/components/leave/parts";
-import { fmtDays, isIsoDate, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
+import { Field, MidPartField } from "@/components/leave/parts";
+import { fmtDays, isIsoDate, hasMiddle, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
 import { rangeText } from "@/lib/leave/format";
 
-export type EditValues = { from: string; to: string; fromPart: DayPart; toPart: DayPart; note: string };
-type Initial = { from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; note: string | null };
+export type EditValues = { from: string; to: string; fromPart: DayPart; toPart: DayPart; midPart: DayPart; note: string };
+type Initial = { from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; mid_part?: DayPart; note: string | null };
 const WHY: Record<string, string> = { weekend: "weekend", holiday: "holiday", closed: "company closed" };
 
 /**
@@ -26,14 +26,17 @@ export function RequestEditForm({ initial, holidays, closed, left, minDate, onSa
   const [to, setTo] = useState(oneDay ? "" : initial.to_date);
   const [fromPart, setFromPart] = useState<DayPart>(oneDay ? (initial.from_part === "full" ? initial.to_part : initial.from_part) : initial.from_part);
   const [toPart, setToPart] = useState<DayPart>(oneDay ? "full" : initial.to_part);
+  const [midPart, setMidPart] = useState<DayPart>(initial.mid_part ?? "full");
   const [note, setNote] = useState(initial.note ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const single = !!from && (!to || to === from);
   const end = to || from;
   const lastPart = single ? fromPart : toPart;
+  const middle = hasMiddle(from, end);
+  const mid: DayPart = middle ? midPart : "full";
   const ready = isIsoDate(from) && isIsoDate(end) && validParts(from, fromPart, end, lastPart);
-  const lines = useMemo(() => (ready ? requestLines(from, fromPart, end, lastPart, holidays, closed) : []), [ready, from, end, fromPart, lastPart, holidays, closed]);
+  const lines = useMemo(() => (ready ? requestLines(from, fromPart, end, lastPart, holidays, closed, mid) : []), [ready, from, end, fromPart, lastPart, holidays, closed, mid]);
   const days = totalHalves(lines) / 2;
   const id = (n: string) => `${idPrefix}-${n}`;
 
@@ -41,7 +44,7 @@ export function RequestEditForm({ initial, holidays, closed, left, minDate, onSa
     e.preventDefault();
     if (!ready) return setError("Pick the first and last day.");
     setBusy(true); setError(null);
-    const err = await onSave({ from, to: end, fromPart, toPart: lastPart, note: note.trim() });
+    const err = await onSave({ from, to: end, fromPart, toPart: lastPart, midPart: mid, note: note.trim() });
     setBusy(false);
     if (err) setError(err);
   }
@@ -61,6 +64,7 @@ export function RequestEditForm({ initial, holidays, closed, left, minDate, onSa
           <Field id={id("tpart")} label="Last day"><Select id={id("tpart")} value={toPart} onChange={(e) => setToPart(e.target.value as DayPart)} className="h-12" data-testid="ed-tpart"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
         </div>
       )}
+      {middle && <MidPartField id={id("mpart")} value={midPart} onChange={setMidPart} testId="ed-mpart" />}
       <Field id={id("note")} label="Note (optional)"><Input id={id("note")} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="ed-note" /></Field>
       {ready && (
         <div className="rounded-xl bg-muted p-3 text-sm" aria-live="polite" data-testid="ed-preview">

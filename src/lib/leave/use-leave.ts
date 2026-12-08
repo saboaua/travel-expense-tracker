@@ -26,8 +26,8 @@ export type RoleRow = { id: string; name: string; base: Role; can_approve: boole
 export type HolidayRow = { id: string; holiday_date: string; name: string; region: string | null; source: string };
 /** deducts false: the company absorbs the closure, so no days are taken from anyone */
 export type ClosedRow = { id: string; closed_date: string; part: "full" | "am" | "pm"; name: string; deducts: boolean };
-export type RequestRow = { id: string; member_id: string; from_date: string; from_part: "full" | "am" | "pm"; to_date: string; to_part: "full" | "am" | "pm"; days: number; status: "pending" | "approved" | "declined" | "cancelled"; note: string | null; decided_by: string | null; decision_note: string | null; entered_by: string | null; created_at: string };
-export const REQUEST_COLS = "id, member_id, from_date, from_part, to_date, to_part, days, status, note, decided_by, decision_note, entered_by, created_at";
+export type RequestRow = { id: string; member_id: string; from_date: string; from_part: "full" | "am" | "pm"; to_date: string; to_part: "full" | "am" | "pm"; /** the days in between the first and last day */ mid_part: "full" | "am" | "pm"; days: number; status: "pending" | "approved" | "declined" | "cancelled"; note: string | null; decided_by: string | null; decision_note: string | null; entered_by: string | null; created_at: string };
+export const REQUEST_COLS = "id, member_id, from_date, from_part, to_date, to_part, mid_part, days, status, note, decided_by, decision_note, entered_by, created_at";
 export type SickRow = { id: string; member_id: string; from_date: string; from_part: "full" | "am" | "pm"; to_date: string; to_part: "full" | "am" | "pm"; days: number; status: "reported" | "confirmed" | "dismissed" | "cancelled"; note: string | null; created_at: string };
 export const SICK_COLS = "id, member_id, from_date, from_part, to_date, to_part, days, status, note, created_at";
 export type NoticeRule = { id: string; event: string; role: "approver" | "hr" | "owner" | null; member_id: string | null };

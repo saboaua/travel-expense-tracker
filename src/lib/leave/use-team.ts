@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { DayPart } from "@/lib/leave/days";
 
-export type TeamRow = { request_id: string; member_id: string; who: string; from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; status: "approved" | "pending";
+export type TeamRow = { request_id: string; member_id: string; who: string; from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; /** the days in between (vacation; sick leave is always whole) */ mid_part?: DayPart; status: "approved" | "pending";
   /** vacation, or sick for people who may see sick leave, or away for everyone else */ kind: "vacation" | "sick" | "away" };
 type SickTeam = { sick_id: string; member_id: string; who: string; from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; status: string; kind: "sick" | "away" };
 

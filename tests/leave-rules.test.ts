@@ -1,4 +1,5 @@
-import { eachDay, fmtDays, halvesToDays, isWeekend, partsOverlap, requestLines, totalHalves, validParts, type DayPart } from "../src/lib/leave/days";
+import { rangeText } from "../src/lib/leave/format";
+import { eachDay, fmtDays, halvesToDays, hasMiddle, isWeekend, partsOverlap, requestLines, totalHalves, validParts, type DayPart } from "../src/lib/leave/days";
 import { ASSIGNABLE_ROLES, can, canEditBalanceOf, canManage, selfApproves } from "../src/lib/leave/permissions";
 import { inviteState, paidActive, placesLimit, placesUsed, resolveFeatures } from "../src/lib/leave/plan";
 import { balanceOf, proRate } from "../src/lib/leave/allowance";
@@ -17,7 +18,7 @@ eq(eachDay("2026-12-30", "2027-01-02"), ["2026-12-30", "2026-12-31", "2027-01-01
 // the worked example: 23-28 Dec 2026, 25 Dec is a holiday
 const hol = new Set(["2026-12-25"]);
 const none = new Map<string, DayPart>();
-const total = (f: string, fp: DayPart, t: string, tp: DayPart, h = hol, c: Map<string, DayPart> = none) => halvesToDays(totalHalves(requestLines(f, fp, t, tp, h, c)));
+const total = (f: string, fp: DayPart, t: string, tp: DayPart, h = hol, c: Map<string, DayPart> = none, m: DayPart = "full") => halvesToDays(totalHalves(requestLines(f, fp, t, tp, h, c, m)));
 eq(total("2026-12-23", "full", "2026-12-28", "full"), 3, "23-28 Dec takes 3 days: 23, 24 and 28");
 eq(total("2026-12-22", "pm", "2026-12-28", "am"), 3, "22 Dec afternoon to 28 Dec morning also takes 3 (0.5 + 1 + 1 + 0.5)");
 eq(requestLines("2026-12-23", "full", "2026-12-28", "full", hol, none).map((l) => l.why), ["counts", "counts", "holiday", "weekend", "weekend", "counts"], "why each day counts or not");
@@ -40,9 +41,25 @@ for (const [fp, tp, want] of [["pm", "pm", 1], ["pm", "am", 1], ["am", "am", 1],
 eq(requestLines("2026-12-16", "pm", "2026-12-18", "pm", hol, none).map((l) => [l.part, l.halves]), [["pm", 1], ["full", 2], ["pm", 1]], "afternoon at both ends, whole day between");
 eq(total("2026-12-23", "am", "2026-12-28", "pm"), 2, "morning of the 23rd to afternoon of the 28th, over a holiday and a weekend: 0.5 + 1 + 0.5");
 eq(total("2026-12-24", "pm", "2026-12-28", "pm", hol, new Map<string, DayPart>([["2026-12-24", "pm"]])), 0.5, "a closed afternoon at the start takes nothing again");
+// the days in between (midPart): 16 to 23 Dec 2026 is Wed to Wed, 19 and 20 are the weekend
+eq(total("2026-12-16", "pm", "2026-12-23", "pm", hol, none, "pm"), 3, "16-23 Dec all afternoons: six working days at half a day each");
+eq(requestLines("2026-12-16", "pm", "2026-12-18", "pm", hol, none, "pm").map((l) => [l.part, l.halves]), [["pm", 1], ["pm", 1], ["pm", 1]], "every afternoon: each day is the afternoon");
+eq(requestLines("2026-12-16", "full", "2026-12-23", "full", hol, none, "am").filter((l) => l.why === "counts").map((l) => [l.date.slice(8), l.part, l.halves]), [["16", "full", 2], ["17", "am", 1], ["18", "am", 1], ["21", "am", 1], ["22", "am", 1], ["23", "full", 2]], "whole ends, mornings in between");
+eq(total("2026-12-16", "full", "2026-12-23", "full", hol, none, "full"), 6, "the default middle is whole days as before");
+eq(total("2026-12-16", "pm", "2026-12-17", "pm", hol, none, "am"), 1, "no days in between: the middle part changes nothing");
+eq(total("2026-12-16", "full", "2026-12-18", "full", hol, new Map<string, DayPart>([["2026-12-17", "pm"]]), "pm"), 2, "a closed afternoon in between is not charged twice (1 + 0 + 1)");
+eq(total("2026-12-23", "full", "2026-12-28", "full", hol, none, "pm"), 2.5, "23-28 Dec: whole 23rd, afternoon of the 24th, holiday and weekend nothing, whole 28th = 1 + 0.5 + 1");
+eq([hasMiddle("2026-12-16", "2026-12-17"), hasMiddle("2026-12-16", "2026-12-18"), hasMiddle("2026-12-16", "2026-12-16"), hasMiddle("2026-12-16", "")], [false, true, false, false], "days in between exist from three calendar days");
 eq([partsOverlap("am", "pm"), partsOverlap("am", "am"), partsOverlap("full", "pm"), partsOverlap("pm", "full")], [false, true, true, true], "overlap");
 eq([fmtDays(14.5), fmtDays(14), fmtDays(0.5)], ["14.5", "14", "0.5"], "days as text");
 eq(total("2026-12-30", "full", "2027-01-04", "full", new Set(["2027-01-01"])), 3, "a request across New Year: 30, 31 Dec and 4 Jan (1 Jan is a holiday)");
+
+// the text of a range with a part for the days in between
+eq(rangeText("2026-12-16", "pm", "2026-12-23", "pm", "pm"), "Wed 16 Dec (afternoon) to Wed 23 Dec (afternoon) (every afternoon)", "every afternoon");
+eq(rangeText("2026-12-16", "am", "2026-12-23", "am", "am"), "Wed 16 Dec (morning) to Wed 23 Dec (morning) (every morning)", "every morning");
+eq(rangeText("2026-12-16", "full", "2026-12-23", "full", "pm"), "Wed 16 Dec to Wed 23 Dec (afternoons in between)", "afternoons in between");
+eq(rangeText("2026-12-16", "pm", "2026-12-17", "pm", "pm"), "Wed 16 Dec (afternoon) to Thu 17 Dec (afternoon)", "no days in between: no extra words");
+eq(rangeText("2026-12-16", "full", "2026-12-23", "full"), "Wed 16 Dec to Wed 23 Dec", "whole days as before");
 
 // who can do what
 const owner = { role: "owner" as const }, hr = { role: "hr" as const }, ap = { role: "approver" as const }, emp = { role: "employee" as const }, view = { role: "view" as const };

@@ -5,7 +5,7 @@ import type { DayPart } from "@/lib/leave/days";
 
 /** What the database's leave_export returns. */
 export type ExportPerson = { name: string; first_name?: string | null; last_name?: string | null; company_number?: string | null; email: string; role: string; status?: string; start_date: string; days_per_year?: number | null; extra_days?: number | null; extra_from?: number | null; allowance: number; carry: number; bonus: number; taken: number; closed: number; adjust: number; left: number; sick: number | null };
-export type ExportSpan = { who: string; from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; days: number; status: string };
+export type ExportSpan = { who: string; from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; mid_part?: DayPart; days: number; status: string };
 export type LeaveExport = {
   org: string; year: number; sick_included: boolean; people: ExportPerson[]; vacation: ExportSpan[]; sick: ExportSpan[];
   holidays: { date: string; name: string }[]; closed: { date: string; part: DayPart; name: string; deducts?: boolean }[];
@@ -16,7 +16,7 @@ const personRow = (p: ExportPerson, sick: boolean) => [p.company_number ? `${p.n
 const ROLE_TEXT: Record<string, string> = { owner: "Owner", hr: "HR", approver: "Approver", employee: "Employee", view: "View only" };
 const DETAIL_COLS = ["Person", "Company number", "First name", "Last name", "Email", "Role", "Status", "Start date", "Days a year", "Extra days a year", "Extra days from"] as const;
 const detailRow = (p: ExportPerson) => [p.name, p.company_number ?? "", p.first_name ?? "", p.last_name ?? "", p.email, ROLE_TEXT[p.role] ?? p.role, p.status === "joined" ? "Joined" : p.status === "invited" ? "Invited" : p.status ?? "", p.start_date, p.days_per_year ?? "", p.extra_days ?? 0, p.extra_days ? (p.extra_from ?? "") : ""];
-const spanText = (s: ExportSpan) => rangeText(s.from_date, s.from_part, s.to_date, s.to_part);
+const spanText = (s: ExportSpan) => rangeText(s.from_date, s.from_part, s.to_date, s.to_part, s.mid_part);
 const STATUS: Record<string, string> = { approved: "Approved", pending: "Waiting", declined: "Declined", confirmed: "Confirmed", reported: "Not confirmed yet" };
 const totals = (people: ExportPerson[]) => ["Total", ...(["allowance", "carry", "bonus", "taken", "closed", "adjust", "left"] as const).map((k) => people.reduce((n, p) => n + p[k], 0))];
 

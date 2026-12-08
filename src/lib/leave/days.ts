@@ -19,12 +19,15 @@ export function eachDay(from: string, to: string): string[] {
   return out;
 }
 
+/** Are there days strictly between the first and the last (the range spans three or more calendar days)? */
+export const hasMiddle = (from: string, to: string) => isIsoDate(from) && isIsoDate(to) && utc(to) - utc(from) >= 2 * DAY_MS;
+
 const halvesOf = (p: DayPart) => (p === "full" ? new Set(["am", "pm"]) : new Set([p]));
 
 /**
  * Can this pair of parts start and end a request? A single day may be any part (two parts of one day must agree unless one is the whole day).
  * On a longer request each end is free: the first day and the last day may each be the whole day, the morning or the afternoon, in any mix.
- * The days between are always whole.
+ * The days between have a part of their own (requestLines' midPart): whole, morning or afternoon.
  */
 export function validParts(from: string, fromPart: DayPart, to: string, toPart: DayPart): boolean {
   if (!isIsoDate(from) || !isIsoDate(to) || to < from) return false;
@@ -34,13 +37,13 @@ export function validParts(from: string, fromPart: DayPart, to: string, toPart: 
 
 /**
  * The days of a request and what each one takes off. Weekends and holidays take nothing. A company closed day (or half) was already taken off
- * everyone, so it takes nothing again; the half of a day that is still open counts.
+ * everyone, so it takes nothing again; the half of a day that is still open counts. The days strictly between the first and the last use midPart.
  */
-export function requestLines(from: string, fromPart: DayPart, to: string, toPart: DayPart, holidays: ReadonlySet<string>, closed: ReadonlyMap<string, DayPart>): DayLine[] {
+export function requestLines(from: string, fromPart: DayPart, to: string, toPart: DayPart, holidays: ReadonlySet<string>, closed: ReadonlyMap<string, DayPart>, midPart: DayPart = "full"): DayLine[] {
   const days = eachDay(from, to);
   return days.map((date, i): DayLine => {
     const single = days.length === 1;
-    const part: DayPart = single ? (fromPart === "full" ? toPart : fromPart) : i === 0 ? fromPart : i === days.length - 1 ? toPart : "full";
+    const part: DayPart = single ? (fromPart === "full" ? toPart : fromPart) : i === 0 ? fromPart : i === days.length - 1 ? toPart : midPart;
     if (isWeekend(date)) return { date, part, halves: 0, why: "weekend" };
     if (holidays.has(date)) return { date, part, halves: 0, why: "holiday" };
     const asked = halvesOf(part);

@@ -12,9 +12,9 @@ import { useConfirm } from "@/components/ui/confirm";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { RequestEditForm, type EditValues } from "@/components/leave/RequestEditForm";
 import { HelpBody } from "@/components/help/HelpBody";
-import { Chip, Field, Msg, Panel } from "@/components/leave/parts";
+import { Chip, Field, MidPartField, Msg, Panel } from "@/components/leave/parts";
 import { cancelRequest, cancelSick, editRequest, reportSick, submitRequest, type LinkData, type LinkRequest, type LinkSick } from "@/components/leave/link/api";
-import { fmtDays, isIsoDate, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
+import { fmtDays, isIsoDate, hasMiddle, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
 import { rangeText, STATUS_WORD } from "@/lib/leave/format";
 import { longDate } from "@/lib/holidays/format";
 
@@ -67,7 +67,7 @@ export function LinkOverview({ d }: { d: LinkData }) {
           <ul className="divide-y">
             {coming.map((x) => x.kind === "closed"
               ? <Row key={x.key} icon={CalendarOff} tone="#16a34a" title="Company closed" sub={`${longDate(x.c.closed_date)} · ${x.c.name}${x.c.deducts === false ? " · No days taken" : ""}`} end={<Chip>Closed</Chip>} />
-              : <Row key={x.key} icon={Palmtree} tone="#0b57ff" title={`Vacation · ${dayWord(x.r.days)}`} sub={rangeText(x.r.from_date, x.r.from_part, x.r.to_date, x.r.to_part)} end={<Chip tone={REQ_TONE[x.r.status]}>{STATUS_WORD[x.r.status]}</Chip>} />)}
+              : <Row key={x.key} icon={Palmtree} tone="#0b57ff" title={`Vacation · ${dayWord(x.r.days)}`} sub={rangeText(x.r.from_date, x.r.from_part, x.r.to_date, x.r.to_part, x.r.mid_part)} end={<Chip tone={REQ_TONE[x.r.status]}>{STATUS_WORD[x.r.status]}</Chip>} />)}
           </ul>
         )}
       </SetupCard>
@@ -84,6 +84,7 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
   const [to, setTo] = useState("");
   const [fromPart, setFromPart] = useState<DayPart>("full");
   const [toPart, setToPart] = useState<DayPart>("full");
+  const [midPart, setMidPart] = useState<DayPart>("full");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,8 +96,10 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
   const holidays = useMemo(() => new Set(d.holidays.map((h) => h.holiday_date)), [d.holidays]);
   const closed = useMemo(() => new Map(d.closed.map((c) => [c.closed_date, c.part] as const)), [d.closed]);
   const lastPart = single ? fromPart : toPart;
+  const middle = !sick && hasMiddle(from, end);
+  const mid: DayPart = middle ? midPart : "full";
   const ready = isIsoDate(from) && isIsoDate(end) && validParts(from, fromPart, end, lastPart);
-  const lines = useMemo(() => (ready ? requestLines(from, fromPart, end, lastPart, holidays, closed) : []), [ready, from, end, fromPart, lastPart, holidays, closed]);
+  const lines = useMemo(() => (ready ? requestLines(from, fromPart, end, lastPart, holidays, closed, mid) : []), [ready, from, end, fromPart, lastPart, holidays, closed, mid]);
   const days = totalHalves(lines) / 2;
   const left = d.balance ? d.balance.available : null;
   const fail = (r: { kind: string; error: string | null }) => { if (r.kind === "locked" || r.kind === "gone" || r.kind === "throttled") return onSessionLost(); setError(r.error ? humanError(r.error) : "That did not work. Check your connection and try again."); };
@@ -105,17 +108,17 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
     e.preventDefault();
     if (!ready) return setError("Pick the first and last day.");
     setBusy(true); setError(null); setOkMsg(null);
-    const body = { from, to: end, fromPart, toPart: lastPart, note: note.trim() || undefined };
+    const body = { from, to: end, fromPart, toPart: lastPart, ...(sick ? {} : { midPart: mid }), note: note.trim() || undefined };
     const r = sick ? await reportSick(token, body) : await submitRequest(token, body);
     setBusy(false);
     if (!r.ok) { if (r.status === 401) return onSessionLost(); return fail(r); }
     setOkMsg(sick ? "Reported. Get well soon. Your approver or HR will confirm it." : "Sent. You will get an email when it is answered.");
-    setFrom(""); setTo(""); setNote(""); setFromPart("full"); setToPart("full");
+    setFrom(""); setTo(""); setNote(""); setFromPart("full"); setToPart("full"); setMidPart("full");
     await reload();
   }
   async function cancel(r: LinkRequest | LinkSick, isSick: boolean) {
     const retract = !isSick && (r as LinkRequest).status === "approved"; // an approved request that has not started: the days go back
-    const range = rangeText(r.from_date, r.from_part, r.to_date, r.to_part);
+    const range = rangeText(r.from_date, r.from_part, r.to_date, r.to_part, (r as LinkRequest).mid_part);
     const yes = await confirm(retract
       ? { title: "Retract this approved request?", message: `${range}. The ${dayWord(r.days)} go back on your balance.`, confirmLabel: "Retract", destructive: true }
       : { title: isSick ? "Take this report back?" : "Cancel this request?", message: range, confirmLabel: isSick ? "Take back" : "Cancel request", destructive: true });
@@ -128,7 +131,7 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
     await reload();
   }
   async function saveEdit(r: LinkRequest, v: EditValues): Promise<string | null> {
-    const res = await editRequest(token, r.id, { from: v.from, to: v.to, fromPart: v.fromPart, toPart: v.toPart, note: v.note || undefined });
+    const res = await editRequest(token, r.id, { from: v.from, to: v.to, fromPart: v.fromPart, toPart: v.toPart, midPart: v.midPart, note: v.note || undefined });
     if (!res.ok) { if (res.status === 401) { onSessionLost(); return null; } return res.error ? humanError(res.error) : "That did not work. Check your connection and try again."; }
     setEditing(null); setOkMsg("Saved. Your request is still waiting for an answer.");
     await reload();
@@ -156,6 +159,7 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
               <Field id="lk-tpart" label="Last day"><Select id="lk-tpart" value={toPart} onChange={(e) => setToPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
             </div>
           )}
+          {middle && <MidPartField id="lk-mpart" value={midPart} onChange={setMidPart} testId="lk-mpart" />}
           <Field id="lk-note" label={sick ? "Reason (optional)" : "Note (optional)"}><Input id="lk-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="lk-note" /></Field>
           {sick && <p className="flex items-start gap-2 rounded-xl bg-muted p-3 text-xs text-muted-foreground"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />Sick days do not come off your vacation days. Your approver or HR will confirm it.</p>}
           {ready && (
@@ -175,7 +179,7 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
         {open.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nothing waiting. Past answers are in Approvals.</p> : (
           <ul className="divide-y">
             {open.map(({ r, sick: s }) => (
-              <Row key={r.id} icon={s ? HeartPulse : Palmtree} tone={s ? "#7c3aed" : "#0b57ff"} title={rangeText(r.from_date, r.from_part, r.to_date, r.to_part)} sub={`${s ? "Sick" : "Vacation"} · ${dayWord(r.days)}`}
+              <Row key={r.id} icon={s ? HeartPulse : Palmtree} tone={s ? "#7c3aed" : "#0b57ff"} title={rangeText(r.from_date, r.from_part, r.to_date, r.to_part, (r as LinkRequest).mid_part)} sub={`${s ? "Sick" : "Vacation"} · ${dayWord(r.days)}`}
                 end={<Chip tone={s ? SICK_TONE[(r as LinkSick).status] : REQ_TONE[(r as LinkRequest).status]}>{s ? SICK_WORD[(r as LinkSick).status] : STATUS_WORD[(r as LinkRequest).status]}</Chip>}>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {!s && (r as LinkRequest).status === "pending" && <Button variant="outline" size="sm" disabled={busy} onClick={() => setEditing(r as LinkRequest)} data-testid="lk-edit">Edit</Button>}
@@ -216,7 +220,7 @@ export function LinkApprovals({ d }: { d: LinkData }) {
       <SetupCard icon={ListChecks} title="My requests" help="The latest answers to what you asked" bodyClassName="p-0">
         {reqs.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No requests yet.</p> : (
           <ul className="divide-y">{reqs.map((r) => (
-            <Row key={r.id} icon={Palmtree} tone="#0b57ff" title={rangeText(r.from_date, r.from_part, r.to_date, r.to_part)} sub={`Vacation · ${dayWord(r.days)}${r.status === "pending" ? "" : r.decided_by_name ? ` · ${STATUS_WORD[r.status].toLowerCase()} by ${r.decided_by_name}` : ""}`} end={<Chip tone={REQ_TONE[r.status]}>{STATUS_WORD[r.status]}</Chip>}>
+            <Row key={r.id} icon={Palmtree} tone="#0b57ff" title={rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)} sub={`Vacation · ${dayWord(r.days)}${r.status === "pending" ? "" : r.decided_by_name ? ` · ${STATUS_WORD[r.status].toLowerCase()} by ${r.decided_by_name}` : ""}`} end={<Chip tone={REQ_TONE[r.status]}>{STATUS_WORD[r.status]}</Chip>}>
               {r.status === "pending" ? <p className="mt-2 rounded-lg bg-muted/60 px-3 py-2 text-xs">Waiting for {d.person.approverName ?? "your approver"}. You will get an email when it is answered.</p> : <Answer r={r} />}
             </Row>))}</ul>
         )}

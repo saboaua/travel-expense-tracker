@@ -49,11 +49,11 @@ export async function notifyLeave(kind: NoticeKind, orgId: string, memberId: str
   } catch (e) { console.error("[leave notify]", e instanceof Error ? e.message : e); }
 }
 
-type LinkReq = { member_id: string; from_date: string; from_part: "full" | "am" | "pm"; to_date: string; to_part: "full" | "am" | "pm"; days: number; status: string; decided_by: string | null; decision_note: string | null };
+type LinkReq = { member_id: string; from_date: string; from_part: "full" | "am" | "pm"; to_date: string; to_part: "full" | "am" | "pm"; mid_part: "full" | "am" | "pm"; days: number; status: string; decided_by: string | null; decision_note: string | null };
 /** One request of a link person and the token of their page (decrypted); null when either is missing or the request is not theirs. */
 async function linkRequest(svc: NonNullable<ReturnType<typeof serviceClient>>, who: { id: string }, requestId: string): Promise<{ r: LinkReq; token: string } | null> {
   const [{ data: q }, { data: a }] = await Promise.all([
-    svc.from("leave_requests").select("member_id, from_date, from_part, to_date, to_part, days, status, decided_by, decision_note").eq("id", requestId).maybeSingle(),
+    svc.from("leave_requests").select("member_id, from_date, from_part, to_date, to_part, mid_part, days, status, decided_by, decision_note").eq("id", requestId).maybeSingle(),
     svc.from("leave_link_access").select("token_enc").eq("member_id", who.id).maybeSingle(),
   ]);
   const r = q as LinkReq | null;
@@ -71,7 +71,7 @@ async function mailLinkAnswer(svc: NonNullable<ReturnType<typeof serviceClient>>
     const { r, token } = x;
     const by = members.find((m) => m.id === r.decided_by);
     const app = (await getBrand().then((b) => b.appName, () => null)) || "the app";
-    const mail = decisionEmail({ approved: r.status === "approved", org, firstName: who.first_name ?? null, dates: rangeText(r.from_date, r.from_part, r.to_date, r.to_part), days: Number(r.days), by: by ? by.first_name || by.email.split("@")[0] : null, note: r.decision_note, url: `${origin}/l/${token}`, app });
+    const mail = decisionEmail({ approved: r.status === "approved", org, firstName: who.first_name ?? null, dates: rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part), days: Number(r.days), by: by ? by.first_name || by.email.split("@")[0] : null, note: r.decision_note, url: `${origin}/l/${token}`, app });
     await sendEmail({ to: who.email, ...mail });
   } catch (e) { console.error("[leave link mail]", e instanceof Error ? e.message : e); }
 }
@@ -82,7 +82,7 @@ async function mailLinkRetract(svc: NonNullable<ReturnType<typeof serviceClient>
     const x = await linkRequest(svc, who, requestId);
     if (!x || x.r.status !== "cancelled") return;
     const app = (await getBrand().then((b) => b.appName, () => null)) || "the app";
-    const mail = retractEmail({ org, firstName: who.first_name ?? null, dates: rangeText(x.r.from_date, x.r.from_part, x.r.to_date, x.r.to_part), days: Number(x.r.days), by: by && by !== "Someone" ? by : null, url: `${origin}/l/${x.token}`, app });
+    const mail = retractEmail({ org, firstName: who.first_name ?? null, dates: rangeText(x.r.from_date, x.r.from_part, x.r.to_date, x.r.to_part, x.r.mid_part), days: Number(x.r.days), by: by && by !== "Someone" ? by : null, url: `${origin}/l/${x.token}`, app });
     await sendEmail({ to: who.email, ...mail });
   } catch (e) { console.error("[leave link retract mail]", e instanceof Error ? e.message : e); }
 }

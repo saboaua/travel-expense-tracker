@@ -26,8 +26,8 @@ async function main() {
   }
   await db.exec("alter table public.profiles add column if not exists last_name text");
   await db.exec("create table public.plan_payments (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id), period text, amount numeric, status text default 'pending', kind text default 'pro', business_plan_id uuid, created_at timestamptz default now())");
-  for (let n = 1; n <= 19; n++) await db.exec(readFileSync(`supabase/migration_leave_${n}.sql`, "utf8"));
-  await db.exec(readFileSync("supabase/migration_leave_19.sql", "utf8")); // twice is fine
+  for (let n = 1; n <= 20; n++) await db.exec(readFileSync(`supabase/migration_leave_${n}.sql`, "utf8"));
+  await db.exec(readFileSync("supabase/migration_leave_20.sql", "utf8")); // twice is fine
   await admin("update leave_settings set free_places = 20 where id = 1");
 
   const org = (await as(OWNER, "select public.leave_create_org('Harbor Consulting', 'AW', 'UTC', false) as id")).rows[0].id as string;
@@ -149,6 +149,62 @@ async function main() {
   eq("a new absorbed closure takes nothing", [await bal(mariaId), (await admin("select count(*)::int as n from leave_ledger where ref = $1", [absorbedNew]))[0]], [before - 1, { n: 0 }]);
   await admin("insert into leave_org_features (org_id, feature, enabled, source) values ($1, 'export', true, 'admin')", [org]);
   eq("the export lists it (the March company day, the summer day, the half day)", ((await as<{ leave_export: { closed: { deducts: boolean }[] } }>(OWNER, "select public.leave_export($1, 2035)", [org])).rows[0]?.leave_export.closed ?? []).map((c) => c.deducts), [true, true, false]);
+
+  // the days in between: Mon 15 Oct to Tue 23 Oct 2035 (19 Oct is a Friday, 20 and 21 the weekend): 15-19 and 22-23 are working days
+  eq("every request stored before counts as whole days in between", (await admin("select count(*)::int as n from leave_requests where mid_part <> 'full'"))[0], { n: 0 });
+  const mrow = async (r: string) => (await admin("select mid_part, days::float as d, status from leave_requests where id = $1", [r]))[0];
+  const submitMid = (u: string, a: string, fp: string, b: string, tp: string, mp: string) => as<{ id: string }>(u, "select public.leave_submit_request($1, $2, $3, $4, $5, null, null, false, $6) as id", [org, a, fp, b, tp, mp]);
+  const editMid = (u: string, r: string, a: string, fp: string, b: string, tp: string, mp: string) => as(u, "select public.leave_edit_request($1, $2, $3, $4, $5, null, $6)", [r, a, fp, b, tp, mp]);
+  const jonBal = async () => Number((await admin("select public.leave_year_balance($1, 2035)::float as n", [jonId]))[0].n);
+  const allPm = await submitMid(JON, "2035-10-15", "pm", "2035-10-23", "pm", "pm");
+  ok("every afternoon for a week and a bit is accepted", !!allPm.rows[0]?.id);
+  const A = allPm.rows[0].id;
+  eq("seven working days at half a day each, middle part stored", await mrow(A), { mid_part: "pm", d: 3.5, status: "pending" });
+  ok("a whole-day request inside it overlaps", code(await submit(JON, "2035-10-17", "full", "2035-10-17", "full"), "overlap"));
+  ok("an afternoon in the middle overlaps", code(await submit(JON, "2035-10-17", "pm", "2035-10-17", "pm"), "overlap"));
+  ok("a whole-day request over the weekend and a Friday overlaps too", code(await submit(JON, "2035-10-19", "full", "2035-10-21", "full"), "overlap"));
+  const B = await submit(JON, "2035-10-17", "am", "2035-10-17", "am");
+  ok("the free mornings are free (am does not overlap pm)", !!B.rows[0]?.id);
+  ok("every morning over the same period overlaps while one morning is taken", code(await submitMid(JON, "2035-10-15", "am", "2035-10-23", "am", "am"), "overlap")); // 17 am is taken by B
+  ok("moving the afternoons to mornings is refused while a morning is taken", code(await editMid(JON, A, "2035-10-15", "pm", "2035-10-23", "pm", "am"), "overlap"));
+  ok("take the morning request back", !(await as(JON, "select public.leave_cancel_request($1)", [B.rows[0].id])).error);
+  const M = await submitMid(JON, "2035-10-15", "am", "2035-10-23", "am", "am");
+  ok("every morning next to every afternoon is allowed", !!M.rows[0]?.id);
+  eq("also 3.5 days", (await mrow(M.rows[0].id)).d, 3.5);
+  ok("a whole-day request against the mornings still overlaps", code(await submit(JON, "2035-10-22", "full", "2035-10-22", "full"), "overlap"));
+  ok("take the mornings back", !(await as(JON, "select public.leave_cancel_request($1)", [M.rows[0].id])).error);
+  // edit
+  ok("the afternoons become whole days in between", !(await editMid(JON, A, "2035-10-15", "pm", "2035-10-23", "pm", "full")).error);
+  eq("0.5 + 4 + 1 + 0.5", await mrow(A), { mid_part: "full", d: 6, status: "pending" });
+  ok("a middle part that is not whole, morning or afternoon is refused", code(await editMid(JON, A, "2035-10-15", "pm", "2035-10-23", "pm", "late"), "bad_dates"));
+  ok("back to afternoons", !(await editMid(JON, A, "2035-10-15", "pm", "2035-10-23", "pm", "pm")).error);
+  eq("3.5 again", (await mrow(A)).d, 3.5);
+  ok("two days have no days in between: the part is stored as whole", !(await editMid(JON, A, "2035-10-15", "pm", "2035-10-16", "pm", "am")).error);
+  eq("1 day, whole in between", await mrow(A), { mid_part: "full", d: 1, status: "pending" });
+  ok("back to the long afternoons", !(await editMid(JON, A, "2035-10-15", "pm", "2035-10-23", "pm", "pm")).error);
+  // approve, balance, retract
+  const balBefore = await jonBal();
+  ok("an approver approves it", !(await as(APPR, "select public.leave_decide_request($1, true)", [A])).error);
+  eq("approving took 3.5 days", await jonBal(), balBefore - 3.5);
+  eq("the ledger line is 3.5", (await admin("select -sum(days)::float as n from leave_ledger where ref = $1 and kind = 'taken'", [A]))[0], { n: 3.5 });
+  ok("an approved afternoon range still blocks a whole day", code(await submit(JON, "2035-10-18", "full", "2035-10-18", "full"), "overlap"));
+  ok("and still lets the morning in", !(await submit(JON, "2035-10-18", "am", "2035-10-18", "am")).error);
+  ok("the person retracts it", !(await as(JON, "select public.leave_cancel_request($1)", [A])).error);
+  eq("the days are back", await jonBal(), balBefore);
+  // the calendar and the export carry the part
+  const cal = (await as<{ mid_part: string; request_id: string }>(JON, "select request_id, mid_part from leave_team_calendar($1, '2035-10-01', '2035-10-31')", [org])).rows;
+  ok("the team calendar returns the middle part", cal.length > 0 && cal.every((c) => ["full", "am", "pm"].includes(c.mid_part)));
+  const A2 = (await submitMid(JON, "2035-11-05", "pm", "2035-11-09", "pm", "pm")).rows[0].id;
+  await as(APPR, "select public.leave_decide_request($1, true)", [A2]);
+  eq("the calendar says pm for it", (await as<{ mid_part: string }>(JON, "select mid_part from leave_team_calendar($1, '2035-11-01', '2035-11-30') where request_id = $2", [org, A2])).rows[0], { mid_part: "pm" });
+  const exp = (await as<{ leave_export: { vacation: { mid_part: string; from_date: string }[] } }>(OWNER, "select public.leave_export($1, 2035)", [org])).rows[0]?.leave_export.vacation ?? [];
+  eq("the export lists it", exp.find((v) => v.from_date === "2035-11-05")?.mid_part, "pm");
+  // link people
+  const lm = (await admin("select public.leave_link_submit($1, '2035-12-03', 'am', '2035-12-07', 'am', null, 'am') as id", [linkId]))[0].id as string;
+  eq("a link person asks for every morning", await mrow(lm), { mid_part: "am", d: 2.5, status: "pending" });
+  await admin("select public.leave_link_edit($1, $2, '2035-12-03', 'am', '2035-12-07', 'am', null, 'pm')", [linkId, lm]);
+  eq("and changes it to afternoons in between", (await mrow(lm)).mid_part, "pm");
+  ok("signed-in people cannot call the new submit core", !!(await as(JON, "select public.leave_submit_core($1, $2, '2035-12-10', 'full', '2035-12-12', 'full', null, null, false, 'pm')", [org, jonId])).error);
 
   if (fail) { console.error(`${fail} failed`); process.exit(1); }
   console.log("leave edit db ok");

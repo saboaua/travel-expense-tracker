@@ -6,7 +6,7 @@ import { notifyLeave } from "@/lib/leave/notify";
 
 export const dynamic = "force-dynamic";
 
-type Body = { action?: unknown; orgId?: unknown; from?: unknown; fromPart?: unknown; to?: unknown; toPart?: unknown; note?: unknown; memberId?: unknown; requestId?: unknown; approve?: unknown; approveNow?: unknown };
+type Body = { action?: unknown; orgId?: unknown; from?: unknown; fromPart?: unknown; to?: unknown; toPart?: unknown; midPart?: unknown; note?: unknown; memberId?: unknown; requestId?: unknown; approve?: unknown; approveNow?: unknown };
 type Req = { id: string; org_id: string; member_id: string; status: string };
 type Me = { id: string; role: string };
 
@@ -23,7 +23,8 @@ export async function POST(request: Request) {
 
     if (b.action === "submit") {
       if (!isUuid(b.orgId) || !isIsoDate(b.from) || !isIsoDate(b.to) || !isDayPart(b.fromPart) || !isDayPart(b.toPart)) return leaveError("bad_dates");
-      const r = await supabase.rpc("leave_submit_request", { p_org: b.orgId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null, p_member: isUuid(b.memberId) ? b.memberId : null, p_approve_now: b.approveNow === true });
+      if (b.midPart !== undefined && !isDayPart(b.midPart)) return leaveError("bad_dates");
+      const r = await supabase.rpc("leave_submit_request", { p_org: b.orgId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_mid: b.midPart ?? "full", p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null, p_member: isUuid(b.memberId) ? b.memberId : null, p_approve_now: b.approveNow === true });
       if (r.error) return dbError(r.error.message);
       const req = await fetchReq(String(r.data));
       if (req) await notifyLeave(req.status === "pending" ? "requested" : "approved", req.org_id, req.member_id, actor, origin, req.id);
@@ -39,7 +40,8 @@ export async function POST(request: Request) {
     }
     if (b.action === "edit") {
       if (!isUuid(b.requestId) || !isIsoDate(b.from) || !isIsoDate(b.to) || !isDayPart(b.fromPart) || !isDayPart(b.toPart)) return leaveError("bad_dates");
-      const r = await supabase.rpc("leave_edit_request", { p_request: b.requestId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null });
+      if (b.midPart !== undefined && !isDayPart(b.midPart)) return leaveError("bad_dates");
+      const r = await supabase.rpc("leave_edit_request", { p_request: b.requestId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_mid: b.midPart ?? "full", p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null });
       if (r.error) return dbError(r.error.message);
       const req = await fetchReq(b.requestId);
       if (req) await notifyLeave("edited", req.org_id, req.member_id, actor, origin, req.id);

@@ -15,13 +15,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   try {
     if (ctx.access.locked_at) return linkJson({ error: "This page is locked.", code: "locked" }, { status: 423 });
     if (!(await hasSession(ctx, request))) return needSession();
-    const b = (await request.json().catch(() => null)) as { action?: unknown; from?: unknown; fromPart?: unknown; to?: unknown; toPart?: unknown; note?: unknown; requestId?: unknown } | null;
+    const b = (await request.json().catch(() => null)) as { action?: unknown; from?: unknown; fromPart?: unknown; to?: unknown; toPart?: unknown; midPart?: unknown; note?: unknown; requestId?: unknown } | null;
     if (!b) return badInput();
     const { db, member } = ctx;
     const origin = new URL(request.url).origin;
     if (b.action === "submit") {
       if (!isIsoDate(b.from) || !isIsoDate(b.to) || !isDayPart(b.fromPart) || !isDayPart(b.toPart)) return badInput("Check the dates.");
-      const r = await db.rpc("leave_link_submit", { p_member: member.id, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null });
+      if (b.midPart !== undefined && !isDayPart(b.midPart)) return badInput("Check the dates.");
+      const r = await db.rpc("leave_link_submit", { p_member: member.id, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_mid: b.midPart ?? "full", p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null });
       if (r.error) return linkDbError(r.error.message);
       const id = String(r.data);
       const { data: q } = await db.from("leave_requests").select("status").eq("id", id).maybeSingle();
@@ -31,7 +32,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     }
     if (b.action === "edit") {
       if (!isUuid(b.requestId) || !isIsoDate(b.from) || !isIsoDate(b.to) || !isDayPart(b.fromPart) || !isDayPart(b.toPart)) return badInput("Check the dates.");
-      const r = await db.rpc("leave_link_edit", { p_member: member.id, p_request: b.requestId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null });
+      if (b.midPart !== undefined && !isDayPart(b.midPart)) return badInput("Check the dates.");
+      const r = await db.rpc("leave_link_edit", { p_member: member.id, p_request: b.requestId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_mid: b.midPart ?? "full", p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null });
       if (r.error) return linkDbError(r.error.message);
       await notifyLeave("edited", member.org_id, member.id, "", origin, b.requestId);
       return linkJson({ ok: true });

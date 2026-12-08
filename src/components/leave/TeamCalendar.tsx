@@ -50,7 +50,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
   const byDay = useMemo(() => {
     const m = new Map<string, Away[]>();
     for (const r of team.rows) {
-      for (const l of requestLines(r.from_date, r.from_part, r.to_date, r.to_part, holidaySet, closed)) {
+      for (const l of requestLines(r.from_date, r.from_part, r.to_date, r.to_part, holidaySet, closed, r.mid_part ?? "full")) {
         if (l.why === "weekend" || l.why === "holiday") continue;
         m.set(l.date, [...(m.get(l.date) ?? []), { id: r.request_id, who: r.who, part: l.part, status: r.status, kind: r.kind }]);
       }

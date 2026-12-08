@@ -5,10 +5,19 @@ import type { DayPart } from "@/lib/leave/days";
 export const PART_WORD: Record<DayPart, string> = { full: "Whole day", am: "Morning", pm: "Afternoon" };
 const SUFFIX: Record<DayPart, string> = { full: "", am: " (morning)", pm: " (afternoon)" };
 
-/** "Mon 5 Mar", "Mon 5 Mar (afternoon) to Fri 9 Mar", "Tue 6 Mar (morning)" */
-export function rangeText(from: string, fromPart: DayPart, to: string, toPart: DayPart): string {
+const MID_WORD: Record<DayPart, string> = { full: "", am: "morning", pm: "afternoon" };
+
+/**
+ * "Mon 5 Mar", "Mon 5 Mar (afternoon) to Fri 9 Mar", "Tue 6 Mar (morning)".
+ * With a part for the days in between on a request of three or more days: "Wed 16 Dec (afternoon) to Wed 23 Dec (afternoon) (every afternoon)",
+ * or "(afternoons in between)" when the two ends are something else.
+ */
+export function rangeText(from: string, fromPart: DayPart, to: string, toPart: DayPart, midPart: DayPart = "full"): string {
   if (from === to) return `${shortDate(from)}${SUFFIX[fromPart === "full" ? toPart : fromPart]}`;
-  return `${shortDate(from)}${SUFFIX[fromPart]} to ${shortDate(to)}${SUFFIX[toPart]}`;
+  const base = `${shortDate(from)}${SUFFIX[fromPart]} to ${shortDate(to)}${SUFFIX[toPart]}`;
+  const between = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) >= 2 * 86_400_000;
+  if (!between || midPart === "full") return base;
+  return `${base} (${fromPart === midPart && toPart === midPart ? `every ${MID_WORD[midPart]}` : `${MID_WORD[midPart]}s in between`})`;
 }
 
 export const STATUS_WORD = { pending: "Waiting", approved: "Approved", declined: "Declined", cancelled: "Cancelled" } as const;

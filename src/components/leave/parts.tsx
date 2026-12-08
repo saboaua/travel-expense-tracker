@@ -1,6 +1,8 @@
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { SetupCard } from "@/components/ui/setup-card";
+import type { DayPart } from "@/lib/leave/days";
 import { ROLE_LABEL, type Role } from "@/lib/leave/permissions";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +25,16 @@ export function RowAction({ className, ...props }: Omit<React.ComponentProps<typ
 
 export function Field({ id, label, children, className }: { id: string; label: string; children: React.ReactNode; className?: string }) {
   return <div className={className}><label htmlFor={id} className="mb-1 block text-xs text-muted-foreground">{label}</label>{children}</div>;
+}
+
+/** "Days in between": the part of the day for every day between the first and the last (shown when the request spans three or more calendar days). */
+export function MidPartField({ id, value, onChange, testId }: { id: string; value: DayPart; onChange: (v: DayPart) => void; testId?: string }) {
+  return (
+    <Field id={id} label="Days in between">
+      <Select id={id} value={value} onChange={(e) => onChange(e.target.value as DayPart)} className="h-12" data-testid={testId}><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select>
+      <p className="mt-1 text-xs text-muted-foreground">Every day between the first and last</p>
+    </Field>
+  );
 }
 
 const ROLE_TONE: Record<Role, string> = {

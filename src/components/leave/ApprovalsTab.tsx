@@ -87,7 +87,7 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
   async function retract(r: RequestRow) {
     const days = `${fmtDays(r.days)} ${r.days === 1 ? "day" : "days"}`;
     const mine = r.member_id === me.id;
-    if (!(await confirm({ title: "Retract this approved request?", message: `${who(r)}, ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}. The ${days} go back on ${mine ? "your" : "their"} balance.`, confirmLabel: "Retract", destructive: true }))) return;
+    if (!(await confirm({ title: "Retract this approved request?", message: `${who(r)}, ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}. The ${days} go back on ${mine ? "your" : "their"} balance.`, confirmLabel: "Retract", destructive: true }))) return;
     setBusy(r.id); setError(null);
     const res = await postRequest({ action: "cancel", requestId: r.id });
     setBusy(null);
@@ -127,7 +127,7 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
                   <li key={r.id} className="px-4 py-3 text-sm" data-testid="ap-row">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                       <div className="flex min-w-0 flex-1 basis-full items-center justify-between gap-2 sm:basis-0 sm:justify-start">
-                        <span className="min-w-0"><span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}</span>{r.note && <span className="block text-xs text-muted-foreground">{r.note}</span>}</span>
+                        <span className="min-w-0"><span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}</span>{r.note && <span className="block text-xs text-muted-foreground">{r.note}</span>}</span>
                         <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}</span>
                       </div>
                       {!decides(r) ? <Chip tone="warn">Waiting for an approver</Chip> : reason?.id === r.id ? (
@@ -170,13 +170,13 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                       <span className="min-w-0 flex-1 basis-56">
                         <b className="block truncate text-[15px]">{who(r)}</b>
-                        <span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}</span>
+                        <span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}</span>
                         {line && <span className="block text-xs text-muted-foreground">{line}</span>}
                         {r.note && <span className="block text-xs text-muted-foreground">{r.note}</span>}
                       </span>
                       <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}</span>
                       <Chip tone={TONE[r.status]}>{STATUS_WORD[r.status]}</Chip>
-                      {canRetract(r, me, s.today) && <RowAction disabled={busy === r.id} onClick={() => void retract(r)} aria-label={`Retract ${who(r)}, ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}`} data-testid="ap-retract">Retract</RowAction>}
+                      {canRetract(r, me, s.today) && <RowAction disabled={busy === r.id} onClick={() => void retract(r)} aria-label={`Retract ${who(r)}, ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}`} data-testid="ap-retract">Retract</RowAction>}
                     </div>
                   </li>
                 );
@@ -232,7 +232,7 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
           <ul className="divide-y">
             {done.map((r) => (
               <li key={r.id} className="flex min-h-12 items-center gap-2 py-2 text-sm">
-                <span className="min-w-0 flex-1"><span className="block truncate">{who(r)}</span><span className="block text-xs text-muted-foreground">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)} · {fmtDays(r.days)} {r.days === 1 ? "day" : "days"}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate">{who(r)}</span><span className="block text-xs text-muted-foreground">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)} · {fmtDays(r.days)} {r.days === 1 ? "day" : "days"}</span></span>
                 <Chip tone={TONE[r.status]}>{STATUS_WORD[r.status]}</Chip>
               </li>
             ))}

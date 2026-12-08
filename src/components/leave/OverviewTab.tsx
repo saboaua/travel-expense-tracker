@@ -88,7 +88,7 @@ export function OverviewTab({ s }: { s: OrgState; go?: (tab: string) => void }) 
           </>
         ) : <p className="text-sm text-muted-foreground">You are not on the vacation schedule, so you have no days to track.</p>}
         <div className="space-y-1 border-t pt-3 text-sm">
-          {next && <p data-testid="ov-next"><span className="text-muted-foreground">Next time off: </span>{rangeText(next.from_date, next.from_part, next.to_date, next.to_part)}</p>}
+          {next && <p data-testid="ov-next"><span className="text-muted-foreground">Next time off: </span>{rangeText(next.from_date, next.from_part, next.to_date, next.to_part, next.mid_part)}</p>}
           {approver && <p className="text-muted-foreground">Your requests go to <b className="text-foreground">{approver}</b>. {modeText}</p>}
           {!approver && <p className="text-muted-foreground">{modeText}</p>}
         </div>

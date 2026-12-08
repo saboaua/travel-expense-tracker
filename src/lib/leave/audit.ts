@@ -13,7 +13,7 @@ export const AUDIT_GROUPS: { id: AuditGroup | "all"; label: string }[] = [
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => Number(v ?? 0);
 const days = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} ${Math.abs(n) === 1 ? "day" : "days"}`;
-const span = (r: Record<string, unknown>) => rangeText(str(r.from_date), (str(r.from_part) || "full") as DayPart, str(r.to_date), (str(r.to_part) || "full") as DayPart);
+const span = (r: Record<string, unknown>) => rangeText(str(r.from_date), (str(r.from_part) || "full") as DayPart, str(r.to_date), (str(r.to_part) || "full") as DayPart, (str(r.mid_part) || "full") as DayPart);
 
 /** Ledger lines the system writes all day long (taken, closed, give-backs). The basic history leaves them out. */
 export const isLedgerNoise = (r: Pick<AuditRow, "table_name" | "after" | "before">) => r.table_name === "leave_ledger" && ["taken", "closed", "giveback"].includes(str((r.after ?? r.before)?.kind));
@@ -36,7 +36,7 @@ export function describeAudit(r: AuditRow, c: AuditCtx): { text: string; group: 
       const who = c.member(row.member_id);
       if (r.action === "INSERT") return { group: "vacation", text: a.status === "approved" ? `${by} entered ${span(a)} for ${who}, approved` : `${who} asked for ${span(a)} (${days(num(a.days))})` };
       if (b.status !== a.status) return { group: "vacation", text: `${span(a)} for ${who}: ${str(a.status)} by ${by}` };
-      if (["from_date", "from_part", "to_date", "to_part"].some((k) => b[k] !== a[k])) return { group: "vacation", text: `${by} changed ${who}'s request to ${span(a)} (${days(num(a.days))})` };
+      if (["from_date", "from_part", "to_date", "to_part", "mid_part"].some((k) => b[k] !== a[k])) return { group: "vacation", text: `${by} changed ${who}'s request to ${span(a)} (${days(num(a.days))})` };
       return { group: "vacation", text: `${by} updated ${who}'s request` };
     }
     case "leave_sick": {
