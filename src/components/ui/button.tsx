@@ -13,6 +13,10 @@ const VARIANT_CLASSES = {
   /** soft primary: secondary actions next to a main one ("Read again", "Scan details") */
   tint: "border border-primary/40 bg-primary/5 text-primary hover:bg-primary/10",
   /** delete and remove next to a safe choice */
+  /** a small white pill on a brand-colour header (SetupCard "Remove") */
+  onBrand: "rounded-full bg-white font-bold text-primary hover:bg-white/90",
+  /** the same for remove and delete */
+  onBrandDanger: "rounded-full bg-white font-bold text-red-700 hover:bg-white/90",
   dangerOutline: "border border-input bg-background text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30",
 } as const;
 

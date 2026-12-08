@@ -4,6 +4,8 @@ import { useState } from "react";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 import { Back, Title } from "@/components/personal/FixedCosts";
 import { Button } from "@/components/ui/button";
+import { SetupCard } from "@/components/ui/setup-card";
+import { CalendarClock, CreditCard, Settings2, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -79,7 +81,7 @@ export function CreditCardPage() {
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-3 p-4 pb-28 md:p-8`}>
       <Back href="/personal/fixed" text="Fixed costs" />
-      <Title title="Credit card" sub="What is charged to the card, and what you pay to clear it" />
+      <Title icon={CreditCard} tone="spend" title="Credit card" sub="What is charged to the card, and what you pay to clear it" />
       {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" data-testid="cc-error">{error}</p>}
       {note2 && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" data-testid="cc-note">{note2}</p>}
       {cc.setup && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="cc-setup">{SETUP}</p>}
@@ -98,8 +100,7 @@ export function CreditCardPage() {
           </div>
 
           {paying && (
-            <form onSubmit={savePayment} className="space-y-3 rounded-2xl border bg-card p-4" data-testid="cc-pay-form">
-              <b className="block text-[15px]">Paid to the card</b>
+            <form onSubmit={savePayment} data-testid="cc-pay-form"><SetupCard icon={Wallet} title="Paid to the card" help="What you paid to clear the card">
               <div className="grid grid-cols-[1fr_96px] gap-2">
                 <div><label htmlFor="cc-amount" className="mb-1 block text-xs text-muted-foreground">Amount</label><Input id="cc-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="h-12 text-base" /></div>
                 <div><label htmlFor="cc-cur" className="mb-1 block text-xs text-muted-foreground">Currency</label><Select id="cc-cur" value={cur} onChange={(e) => setCur(e.target.value as CardCurrency)}><option value="AWG">AWG</option><option value="USD">USD</option></Select></div>
@@ -108,10 +109,10 @@ export function CreditCardPage() {
               <div><label htmlFor="cc-note-i" className="mb-1 block text-xs text-muted-foreground">Note (optional)</label><Input id="cc-note-i" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} className="h-12" /></div>
               <p className="text-xs text-muted-foreground">A payment clears what is on the card. It is not counted as spending again: each purchase already counted when it was charged.</p>
               <div className="flex gap-2"><Button type="submit" className="h-11 flex-1" disabled={busy} data-testid="cc-pay-save">Save payment</Button><Button type="button" variant="outline" className="h-11" onClick={() => setPaying(false)}>Cancel</Button></div>
-            </form>
+            </SetupCard></form>
           )}
 
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Month by month</h2>
+          <h2 className="text-sm font-bold">Month by month</h2>
           {sorted.every((m) => m.charges.length === 0) ? (
             <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground" data-testid="cc-empty">Nothing charged to the card yet. Mark a purchase, receipt or subscription as paid with Credit card and it shows here.</p>
           ) : (
@@ -133,7 +134,7 @@ export function CreditCardPage() {
             </ul>
           )}
 
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Paid to the card</h2>
+          <h2 className="text-sm font-bold">Paid to the card</h2>
           <div className="rounded-2xl border bg-card px-4" data-testid="cc-payments">
             {cc.view.payments.length === 0 ? <p className="py-3 text-sm text-muted-foreground">No payments yet.</p> : (
               <ul className="divide-y">
@@ -147,9 +148,9 @@ export function CreditCardPage() {
             )}
           </div>
 
-          <section className="rounded-2xl border bg-card p-4" data-testid="cc-auto">
+          <SetupCard icon={CalendarClock} title="Bank pays it automatically" data-testid="cc-auto">
             <div className="flex items-center justify-between gap-3">
-              <div><b className="block text-[15px]">Bank pays it automatically</b><span className="text-xs text-muted-foreground">{s.auto_day ? `${formatCurrency(s.auto_amount ?? 0, s.auto_currency ?? "AWG")} on day ${s.auto_day} of each month` : "Recorded on its day, by itself."}</span></div>
+              <div><span className="text-sm text-muted-foreground">{s.auto_day ? `${formatCurrency(s.auto_amount ?? 0, s.auto_currency ?? "AWG")} on day ${s.auto_day} of each month` : "Recorded on its day, by itself."}</span></div>
               {!autoOpen && <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" data-testid="cc-auto-edit" onClick={() => { setAutoOpen(true); setAAmount(s.auto_amount ? String(s.auto_amount) : ""); setACur(s.auto_currency ?? "AWG"); setADay(s.auto_day ? String(s.auto_day) : ""); setNote2(null); }}>{s.auto_day ? "Change" : "Set up"}</button>}
             </div>
             {autoOpen && (
@@ -163,12 +164,12 @@ export function CreditCardPage() {
                 <div className="flex gap-2"><Button type="submit" className="h-11 flex-1" disabled={busy} data-testid="cc-auto-save">Save</Button><Button type="button" variant="outline" className="h-11" onClick={() => setAutoOpen(false)}>Cancel</Button></div>
               </form>
             )}
-          </section>
+          </SetupCard>
 
-          <section className="rounded-2xl border bg-card p-4">
+          <SetupCard icon={Settings2} title="Options" help="How the card is counted">
             <div className="flex min-h-12 items-center justify-between gap-3"><span className="text-sm"><b className="block">Count IPTV provider fees</b><span className="text-xs text-muted-foreground">The USD fee for each IPTV period is charged to the card.</span></span><Switch checked={s.include_iptv} onChange={(v) => void saveSettings({ include_iptv: v, tracking_from: cc.view.from })} label="Count IPTV provider fees" disabled={busy} testId="cc-iptv-switch" /></div>
             <p className="mt-3 text-xs text-muted-foreground">Tracking since {monthLabel(cc.view.from)}. Only purchases, receipts and subscriptions marked as paid with Credit card are on the card; they already count as spending.</p>
-          </section>
+          </SetupCard>
         </>
       )}
     </div>

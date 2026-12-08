@@ -1,7 +1,11 @@
 "use client";
 
 import { TileButton } from "@/components/ui/TileButton";
-import { Landmark } from "lucide-react";
+import { CalendarDays, Car, CreditCard, Home, IdCard, Landmark, Shield, ShieldCheck, type LucideIcon } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
+import { PageHeader } from "@/components/ui/page-header";
+import { HeaderAction, HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
+import type { IconTone } from "@/lib/icon-tones";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { Money as AmountText } from "@/components/ui/money";
@@ -76,8 +80,9 @@ const removeCost = (uid: string, kind: FixedKind) => createClient().from("fixed_
 export function Back({ href, text }: { href: string; text: string }) {
   return <BackLink href={href} className="mb-3">{text}</BackLink>;
 }
-export function Title({ title, sub, tile }: { title: string; sub: string; tile?: boolean }) {
-  return <><h1 className={`text-2xl font-bold tracking-tight md:text-3xl${tile ? " flex items-center gap-3" : ""}`}>{tile && <TileButton id="fixed" icon={Landmark} tone="fixed" />}{title}</h1><p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{sub}</p></>;
+export function Title({ title, sub, tile, icon = Landmark, tone = "fixed", chips }: { title: string; sub: string; tile?: boolean; icon?: LucideIcon; tone?: IconTone; chips?: React.ReactNode }) {
+  const Icon = icon;
+  return <PageHeader plain title={title} description={sub} icon={tile ? <TileButton id="fixed" icon={Landmark} tone="fixed" /> : <IconTile tone={tone} className="h-11 w-11"><Icon className="h-[22px] w-[22px]" /></IconTile>} actions={chips ? <div className="flex flex-wrap items-center gap-2">{chips}</div> : undefined} />;
 }
 function Money({ id, value, onChange, currency, onCurrency, placeholder = "0.00" }: { id: string; value: string; onChange: (v: string) => void; currency: BudgetCurrency; onCurrency: (c: BudgetCurrency) => void; placeholder?: string }) {
   return (
@@ -103,6 +108,9 @@ const Note = ({ children, tone = "info" }: { children: React.ReactNode; tone?: "
 );
 
 /* ---------------- hub: this month, coming up, set up ---------------- */
+
+const CATEGORY_ICON: Record<FixedCategory, LucideIcon> = { loans: Landmark, insurances: ShieldCheck, cards: CreditCard, gambling: Shield };
+const KIND_ICON: Partial<Record<FixedKind, LucideIcon>> = { mortgage: Home, car_loan: Car, home_insurance: ShieldCheck, car_insurance: Car, license_plate: IdCard, credit_card: CreditCard, gambling: Shield };
 
 const SECTIONS: { cat: FixedCategory; title: string; rows: { kind: FixedKind; href: string }[] }[] = [
   { cat: "loans", title: "Loans", rows: [{ kind: "mortgage", href: "/personal/fixed/mortgage" }, { kind: "car_loan", href: "/personal/fixed/car" }] },
@@ -171,20 +179,23 @@ export function FixedCostsHub() {
               </div>
             </Card>
           )}
-          {costs.some((c) => c.active) && <div className="lg:grid lg:grid-cols-2 lg:gap-x-6">
-          {SECTIONS.map((s) => (
-            <section key={s.cat}>
-              <h2 className="mb-1 mt-3 text-sm font-bold text-slate-700 dark:text-slate-200">{s.title}</h2>
-              <Card className="rounded-2xl px-4">
-                {s.rows.flatMap((r) => { const set = r.kind === "license_plate" ? PLATE_KINDS : r.kind === "car_insurance" ? INSURANCE_KINDS : r.kind === "home_insurance" ? HOME_INSURANCE_KINDS : null; return set ? set.filter((k) => k === r.kind || by.get(k)?.active).map((k) => ({ ...r, kind: k as FixedKind })) : [r]; }).map((r) => (
-                  <Link key={r.kind} href={r.href} className="flex min-h-14 items-center gap-3 border-t py-2.5 first:border-0 hover:bg-accent/40" data-testid={`fixed-row-${r.kind}`}>
-                    <span className="min-w-0 flex-1"><b className="block text-[15px]">{costName(by.get(r.kind), r.kind)}</b><span className="block text-[13px] text-muted-foreground">{status(by.get(r.kind), today)}</span></span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  </Link>
-                ))}
-              </Card>
-            </section>
-          ))}
+          {costs.some((c) => c.active) && <div className="lg:columns-2 lg:gap-x-4">
+          {SECTIONS.map((s) => {
+            const rows = s.rows.flatMap((r) => { const set = r.kind === "license_plate" ? PLATE_KINDS : r.kind === "car_insurance" ? INSURANCE_KINDS : r.kind === "home_insurance" ? HOME_INSURANCE_KINDS : null; return set ? set.filter((k) => k === r.kind || by.get(k)?.active).map((k) => ({ ...r, kind: k as FixedKind })) : [r]; });
+            const on = rows.filter((r) => by.get(r.kind)?.active).length;
+            return (
+            <SetupCard key={s.cat} icon={CATEGORY_ICON[s.cat]} title={s.title} end={<HeaderChip>{on} of {rows.length} set up</HeaderChip>} className="mt-3 break-inside-avoid" bodyClassName="space-y-0 p-0">
+              {rows.map((r) => { const c = by.get(r.kind); const RowIcon = KIND_ICON[r.kind] ?? Landmark; return (
+                <Link key={r.kind} href={r.href} className="flex min-h-14 items-center gap-3 border-t px-4 py-2.5 first:border-0 hover:bg-accent/40" data-testid={`fixed-row-${r.kind}`}>
+                  <IconTile tone="fixed" className="h-[34px] w-[34px] !rounded-[10px]"><RowIcon className="h-[17px] w-[17px]" /></IconTile>
+                  <span className="min-w-0 flex-1"><b className="block text-[15px]">{costName(c, r.kind)}</b><span className="block text-[13px] text-muted-foreground">{status(c, today)}</span></span>
+                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${c?.active ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200" : "bg-primary/10 text-primary"}`}>{c?.active ? "Active" : "Set up"}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </Link>
+              ); })}
+            </SetupCard>
+            );
+          })}
           </div>}
           <p className="px-1 text-[13px] text-muted-foreground">Monthly payments are added every month until the end date. Yearly bills are added in the month they are due. All of it counts in your monthly budget.</p>
         </>
@@ -233,10 +244,10 @@ export function MonthlyCostForm({ kind }: { kind: "mortgage" | "home_insurance" 
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-3 p-4 pb-28 md:p-8`}>
       <Back href="/personal/fixed" text="Fixed costs" />
-      <Title title={KIND_LABEL[kind]} sub="What you pay each month" />
+      <Title title={KIND_LABEL[kind]} sub="What you pay each month" icon={kind === "mortgage" ? Home : ShieldCheck} tone={kind === "mortgage" ? "house" : "security"} chips={mine ? <StatusChip soft>{formatCurrency(monthlyAmount(mine), mine.currency)} / mo</StatusChip> : undefined} />
       {(err || missing) && <Alert>{missing ? SETUP : err}</Alert>}
       <form onSubmit={save} className="space-y-3" data-testid="fixed-form">
-        <div className="space-y-4 rounded-2xl border bg-card p-4">
+        <SetupCard icon={kind === "mortgage" ? Home : ShieldCheck} title={KIND_LABEL[kind]} help={kind === "mortgage" ? "Home mortgage with your bank" : "What you pay each month"} end={mine ? <HeaderChip tone="good">Active</HeaderChip> : undefined}>
           <div><label htmlFor="fx-amount" className={label}>{kind === "mortgage" ? "Loan payment" : "Monthly payment"}</label><Money id="fx-amount" value={amount} onChange={setAmount} currency={cur} onCurrency={setCur} />{kind === "mortgage" && <p className="mt-1 text-xs text-muted-foreground">What the bank takes off the loan each month.</p>}</div>
           {kind === "mortgage" && <div><label htmlFor="fx-interest" className={label}>Interest</label><Money id="fx-interest" value={interest} onChange={setInterest} currency={cur} onCurrency={setCur} /><p className="mt-1 text-xs text-muted-foreground">The interest the bank charges each month. Change it when the bank&apos;s charge changes. Leave empty if there is none.</p></div>}
           {kind === "mortgage" && (
@@ -254,7 +265,7 @@ export function MonthlyCostForm({ kind }: { kind: "mortgage" | "home_insurance" 
           <div><label htmlFor="fx-day" className={label}>Paid on day of the month</label><DaySelect id="fx-day" value={day} onChange={setDay} /></div>
           <div><label htmlFor="fx-start" className={label}>Started</label><input id="fx-start" type="month" value={start} onChange={(e) => setStart(e.target.value)} className={field} /></div>
           <div><label htmlFor="fx-end" className={label}>Last payment</label><input id="fx-end" type="month" value={end} onChange={(e) => setEnd(e.target.value)} className={field} /><p className="mt-1 text-xs text-muted-foreground">Leave empty if you do not know.</p></div>
-        </div>
+        </SetupCard>
         {n > 0 && <Note tone="good"><span data-testid="fixed-preview">Adds <b><AmountText amount={ownShare(draft, round2(n + intr))} currency={cur} /></b>{partnerPct ? <> (your {100 - partnerPct}%)</> : null}{intr > 0 ? <> (loan <AmountText amount={n} currency={cur} /> and interest <AmountText amount={intr} currency={cur} />)</> : null} to your spending every month{draft.end_month ? <> until <b>{monthLabel(draft.end_month)}</b>{left ? <>. {left.count} payment{left.count === 1 ? "" : "s"} left, {formatCurrency(left.total, cur)} in total</> : null}</> : null}.</span>{partnerPct ? <span className="mt-1 block" data-testid="partner-preview">Your partner&apos;s budget counts <b><AmountText amount={round2(round2(n + intr) - ownShare(draft, round2(n + intr)))} currency={cur} /></b> ({partnerPct}%).</span> : null}</Note>}
         <Button type="submit" className="h-12 w-full text-base" disabled={busy || !ready || missing} data-testid="fixed-save">Save</Button>
         {mine && <Button type="button" variant="outline" className="h-12 w-full" disabled={busy} onClick={stop} data-testid="fixed-stop">Stop this payment</Button>}
@@ -307,20 +318,16 @@ export function HomeInsuranceForm() {
   };
 
   return (
-    <div className={`${PAGE_WIDTH.formColumn} space-y-3 p-4 pb-28 md:p-8`}>
+    <div className={`${PAGE_WIDTH.form} space-y-3 p-4 pb-28 md:p-8`}>
       <Back href="/personal/fixed" text="Fixed costs" />
-      <Title title="Home insurance" sub="What you pay each month" />
+      <Title title="Home insurance" sub="What you pay each month" icon={ShieldCheck} tone="security" />
       {(err || missing) && <Alert>{missing ? SETUP : err}</Alert>}
-      <form onSubmit={save} className="space-y-3" data-testid="home-ins-form">
+      <form onSubmit={save} className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0" data-testid="home-ins-form">
         {items.map((d, i) => {
           const id = (b: string) => `${b}-${i + 1}`;
           const title = i === 0 ? "Home insurance" : `Home insurance ${i + 1}`;
           return (
-            <div key={d.kind} className="space-y-4 rounded-2xl border bg-card p-4" data-testid={`home-ins-card-${i + 1}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div><b className="block text-base">{title}</b><span className="text-[13px] text-muted-foreground">{i === 0 ? "Leave empty if you have none." : "Name it so you know which one it is."}</span></div>
-                {i > 0 && <button type="button" onClick={() => setRemoving(i)} className="min-h-11 px-1 text-[13px] font-bold text-red-700 dark:text-red-300" data-testid={`home-ins-remove-${i + 1}`}>Remove</button>}
-              </div>
+            <SetupCard key={d.kind} icon={ShieldCheck} title={title} help={i === 0 ? "Leave empty if you have none." : "Name it so you know which one it is."} end={i > 0 ? <HeaderAction danger onClick={() => setRemoving(i)} data-testid={`home-ins-remove-${i + 1}`}>Remove</HeaderAction> : d.amount.trim() !== "" ? <HeaderChip tone="good">Active</HeaderChip> : undefined} data-testid={`home-ins-card-${i + 1}`}>
               {removing === i && (
                 <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950" role="alertdialog" aria-label={`Remove ${title}`}>
                   <b className="block text-[15px]">Remove {costName({ kind: d.kind, label: cleanName(d.name) })}?</b>
@@ -332,9 +339,10 @@ export function HomeInsuranceForm() {
               <div><label htmlFor={id("hi-amount")} className={label}>Monthly payment</label><Money id={id("hi-amount")} value={d.amount} onChange={(v) => set(i, { amount: v })} currency={d.cur} onCurrency={(c) => set(i, { cur: c })} /></div>
               <div><label htmlFor={id("hi-day")} className={label}>Paid on day of the month</label><DaySelect id={id("hi-day")} value={d.day} onChange={(v) => set(i, { day: v })} /></div>
               <div><label htmlFor={id("hi-end")} className={label}>Last payment</label><input id={id("hi-end")} type="month" value={d.end} onChange={(e) => set(i, { end: e.target.value })} className={field} /><p className="mt-1 text-xs text-muted-foreground">Leave empty if you do not know.</p></div>
-            </div>
+            </SetupCard>
           );
         })}
+        <div className="space-y-3 lg:col-span-2">
         {nextKind ? (
           <>
             <button type="button" onClick={() => setItems((all) => [...all, newHomeIns(nextKind)])} className="min-h-12 w-full rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50 text-[15px] font-extrabold text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200" data-testid="home-ins-add">+ Add another home insurance</button>
@@ -343,6 +351,7 @@ export function HomeInsuranceForm() {
         ) : <p className="rounded-xl bg-slate-100 px-3 py-3 text-center text-[13.5px] text-slate-700 dark:bg-slate-800 dark:text-slate-200">You have 3 home insurances, the most you can add. Remove one to add another.</p>}
         <Note>Home insurances show under <b>Insurances</b> and count in your monthly budget.</Note>
         <Button type="submit" className="h-12 w-full text-base" disabled={busy || !ready || missing} data-testid="home-ins-save">Save</Button>
+        </div>
       </form>
     </div>
   );
@@ -358,11 +367,7 @@ function InsuranceCard({ d, i, chips, onChange, onRemove, removing, onKeep, onCo
   const id = (b: string) => (i === 0 ? b : `${b}-${i + 1}`);
   const title = i === 0 ? "Car insurance" : `Car insurance ${i + 1}`;
   return (
-    <div className="space-y-3 rounded-2xl border bg-card p-4" data-testid={`ins-card-${i + 1}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div><b className="block text-base">{title}</b><span className="text-[13px] text-muted-foreground">Paid once a year. Leave empty if you have none.</span></div>
-        {onRemove && <button type="button" onClick={onRemove} className="min-h-11 px-1 text-[13px] font-bold text-red-700 dark:text-red-300" data-testid={`ins-remove-${i + 1}`}>Remove</button>}
-      </div>
+    <SetupCard icon={ShieldCheck} title={title} help="Paid once a year. Leave empty if you have none." end={onRemove ? <HeaderAction danger onClick={onRemove} data-testid={`ins-remove-${i + 1}`}>Remove</HeaderAction> : undefined} bodyClassName="space-y-3" data-testid={`ins-card-${i + 1}`}>
       {removing && (
         <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950" role="alertdialog" aria-label={`Remove ${title}`}>
           <b className="block text-[15px]">Remove {costName({ kind: d.kind, label: cleanPlate(d.num) })}?</b>
@@ -379,7 +384,7 @@ function InsuranceCard({ d, i, chips, onChange, onRemove, removing, onKeep, onCo
       <div><label htmlFor={id("car-ins")} className={label}>Yearly amount</label><Money id={id("car-ins")} value={d.amount} onChange={(v) => onChange({ amount: v })} currency={d.cur} onCurrency={(c) => onChange({ cur: c })} /></div>
       <div className="grid grid-cols-2 gap-3"><div><label htmlFor={id("car-ins-m")} className={label}>Due month</label><MonthSelect id={id("car-ins-m")} value={d.m} onChange={(v) => onChange({ m: v })} /></div><div><label htmlFor={id("car-ins-d")} className={label}>Day</label><DaySelect id={id("car-ins-d")} value={d.day} onChange={(v) => onChange({ day: v })} /></div></div>
       {d.amount.trim() !== "" && <Note tone="good">Added to your spending in <b>{MONTHS[d.m - 1]}</b>, the month it is due.</Note>}
-    </div>
+    </SetupCard>
   );
 }
 
@@ -392,11 +397,7 @@ function PlateCard({ d, i, onChange, onRemove, removing, onKeep, onConfirm }: { 
   const title = i === 0 ? "License plate" : `License plate ${i + 1}`;
   const extra = d.mode === "twice" && toNum(d.a1) > 0 && toNum(d.a2) > 0 && toNum(d.once) > 0 ? round2(toNum(d.a1) + toNum(d.a2) - toNum(d.once)) : null;
   return (
-    <div className="space-y-3 rounded-2xl border bg-card p-4" data-testid={`plate-card-${i + 1}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div><b className="block text-base">{title}</b><span className="text-[13px] text-muted-foreground">Paid every year. Two payments cost a little more.</span></div>
-        {onRemove && <button type="button" onClick={onRemove} className="min-h-11 px-1 text-[13px] font-bold text-red-700 dark:text-red-300" data-testid={`plate-remove-${i + 1}`}>Remove</button>}
-      </div>
+    <SetupCard icon={IdCard} title={title} help="Paid every year. Two payments cost a little more." end={onRemove ? <HeaderAction danger onClick={onRemove} data-testid={`plate-remove-${i + 1}`}>Remove</HeaderAction> : undefined} bodyClassName="space-y-3" data-testid={`plate-card-${i + 1}`}>
       {removing && (
         <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950" role="alertdialog" aria-label={`Remove ${title}`}>
           <b className="block text-[15px]">Remove {costName({ kind: d.kind, label: cleanPlate(d.num) })}?</b>
@@ -423,7 +424,7 @@ function PlateCard({ d, i, onChange, onRemove, removing, onKeep, onConfirm }: { 
         </div>
       )}
       <Note tone="good">Added to your spending in the months each payment is due.</Note>
-    </div>
+    </SetupCard>
   );
 }
 
@@ -501,16 +502,15 @@ export function CarForm() {
   return (
     <div className={`${PAGE_WIDTH.form} space-y-3 p-4 pb-28 md:p-8`}>
       <Back href="/personal/fixed" text="Fixed costs" />
-      <Title title="My car" sub="Loan, insurance and license plate" />
+      <Title title="My car" sub="Loan, insurance and license plate" icon={Car} tone="travel" />
       {(err || missing) && <Alert>{missing ? SETUP : err}</Alert>}
       <form onSubmit={save} className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0" data-testid="car-form">
-        <div className="space-y-3 rounded-2xl border bg-card p-4">
-          <div className="flex items-center gap-3"><span className="min-w-0 flex-1"><b className="block text-base">Car loan</b><span className="text-[13px] text-muted-foreground">Optional. Switch off if it is paid.</span></span><Switch checked={loanOn} onChange={setLoanOn} label="Car loan" /></div>
+        <SetupCard icon={Car} title="Car loan" help="Optional. Switch off if it is paid." end={<Switch checked={loanOn} onChange={setLoanOn} label="Car loan" />} bodyClassName={loanOn ? "" : "hidden"}>
           {loanOn && (<>
             <div><label htmlFor="car-loan" className={label}>Monthly payment</label><Money id="car-loan" value={loan} onChange={setLoan} currency={loanCur} onCurrency={setLoanCur} /></div>
             <div><label htmlFor="car-loan-end" className={label}>Last payment</label><input id="car-loan-end" type="month" value={loanEnd} onChange={(e) => setLoanEnd(e.target.value)} className={field} /></div>
           </>)}
-        </div>
+        </SetupCard>
         {insurances.map((d, i) => <InsuranceCard key={d.kind} d={d} i={i} chips={plates.map((x) => cleanPlate(x.num)).filter((x): x is string => !!x)} onChange={(patch) => setIns(i, patch)} onRemove={i > 0 ? () => setRemovingIns(i) : undefined} removing={removingIns === i} onKeep={() => setRemovingIns(null)} onConfirm={() => { setInsurances((all) => all.filter((_, j) => j !== i)); setRemovingIns(null); }} />)}
         <div className="lg:col-span-2">
           {nextInsKind ? (
@@ -605,7 +605,7 @@ export function GamblingForm() {
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-3 p-4 pb-28 md:p-8`} data-testid="gambling">
       <Back href="/personal/fixed" text="Fixed costs" />
-      <Title title="Gambling limit" sub="Stay in control of what you spend" />
+      <Title title="Gambling limit" sub="Stay in control of what you spend" icon={Shield} tone="security" />
       {(err || form.err || missing) && <Alert>{missing ? SETUP : err || form.err}</Alert>}
       {msg && <Alert variant="success">{msg}</Alert>}
       {lim && (
@@ -618,17 +618,16 @@ export function GamblingForm() {
           {state === "ok" && <p className="mt-2 text-sm text-muted-foreground">{formatCurrency(round2(lim - spent), cap)} left this month.</p>}
         </Card>
       )}
-      <form onSubmit={saveLimit} className="space-y-3 rounded-2xl border bg-card p-4" data-testid="gambling-limit-form">
+      <form onSubmit={saveLimit} data-testid="gambling-limit-form"><SetupCard icon={Shield} title="Monthly limit" help="Set it once. Change it any time.">
         <div><label htmlFor="gl-limit" className={label}>What you can afford each month</label><Money id="gl-limit" value={limit} onChange={setLimit} currency={cur} onCurrency={setCur} /></div>
         <Button type="submit" className="h-12 w-full text-base" disabled={busy || !ready || missing} data-testid="gambling-save-limit">Save limit</Button>
-      </form>
-      <form onSubmit={form.add} className="space-y-3 rounded-2xl border bg-card p-4" data-testid="gambling-add-form">
-        <b className="block text-[15px]">Add what you spent</b>
+      </SetupCard></form>
+      <form onSubmit={form.add} data-testid="gambling-add-form"><SetupCard icon={Plus} title="Add what you spent" help="Log it as soon as it happens.">
         <div><label htmlFor="ge-amount" className={label}>Amount</label><Money id="ge-amount" value={form.amount} onChange={form.setAmount} currency={form.cur} onCurrency={form.setCur} /></div>
         <div><label htmlFor="ge-date" className={label}>Date</label><input id="ge-date" type="date" value={form.date} onChange={(e) => form.setDate(e.target.value)} className={field} /></div>
         <Button type="submit" className="h-12 w-full text-base" disabled={form.busy || missing} data-testid="gambling-add">Add</Button>
-      </form>
-      <Card className="rounded-2xl p-4"><b className="mb-1 block text-[15px]">This month</b><EntryList rows={thisMonth} onDelete={form.del} /></Card>
+      </SetupCard></form>
+      <SetupCard icon={CalendarDays} title="This month" help={`${thisMonth.length} ${thisMonth.length === 1 ? "entry" : "entries"}`}><EntryList rows={thisMonth} onDelete={form.del} /></SetupCard>
       <Note>You get a warning at <b>80%</b> and when you pass your limit. Only you see this. If gambling stops feeling like fun, talk to someone you trust.</Note>
     </div>
   );
