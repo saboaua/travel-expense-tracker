@@ -26,8 +26,8 @@ async function main() {
   }
   await db.exec("alter table public.profiles add column if not exists last_name text");
   await db.exec("create table public.plan_payments (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id), period text, amount numeric, status text default 'pending', kind text default 'pro', business_plan_id uuid, created_at timestamptz default now())");
-  for (let n = 1; n <= 20; n++) await db.exec(readFileSync(`supabase/migration_leave_${n}.sql`, "utf8"));
-  await db.exec(readFileSync("supabase/migration_leave_20.sql", "utf8")); // twice is fine
+  for (let n = 1; n <= 21; n++) await db.exec(readFileSync(`supabase/migration_leave_${n}.sql`, "utf8"));
+  await db.exec(readFileSync("supabase/migration_leave_21.sql", "utf8")); // twice is fine
   await admin("update leave_settings set free_places = 20 where id = 1");
 
   const org = (await as(OWNER, "select public.leave_create_org('Harbor Consulting', 'AW', 'UTC', false) as id")).rows[0].id as string;
@@ -205,6 +205,18 @@ async function main() {
   await admin("select public.leave_link_edit($1, $2, '2035-12-03', 'am', '2035-12-07', 'am', null, 'pm')", [linkId, lm]);
   eq("and changes it to afternoons in between", (await mrow(lm)).mid_part, "pm");
   ok("signed-in people cannot call the new submit core", !!(await as(JON, "select public.leave_submit_core($1, $2, '2035-12-10', 'full', '2035-12-12', 'full', null, null, false, 'pm')", [org, jonId])).error);
+
+  // HR who may approve their own (Mixed mode): waits in Approvals unless "Approve right away" is ticked
+  await admin("insert into leave_org_features (org_id, feature, enabled, source) values ($1, 'self_approve', true, 'admin')", [org]);
+  await admin("update leave_orgs set approval_mode = 'mixed' where id = $1", [org]);
+  await admin("update leave_members set approves_own = true where org_id = $1 and email = 'ana@example.com'", [org]);
+  const hrAsk = (now: boolean, d: string) => as<{ id: string }>(HR, "select public.leave_submit_request($1, $2, 'full', $2, 'full', null, null, $3) as id", [org, d, now]);
+  const h1 = (await hrAsk(false, "2036-02-04")).rows[0].id;
+  eq("HR's own request waits when right away is not ticked", (await admin("select status from leave_requests where id = $1", [h1]))[0].status, "pending");
+  const h2 = (await hrAsk(true, "2036-02-05")).rows[0].id;
+  eq("and is approved when it is ticked", (await admin("select status from leave_requests where id = $1", [h2]))[0].status, "approved");
+  const j1 = (await as<{ id: string }>(JON, "select public.leave_submit_request($1, '2036-02-06', 'full', '2036-02-06', 'full', null, null, true) as id", [org])).rows[0].id;
+  eq("someone who may not approve their own cannot approve right away", (await admin("select status from leave_requests where id = $1", [j1]))[0].status, "pending");
 
   if (fail) { console.error(`${fail} failed`); process.exit(1); }
   console.log("leave edit db ok");

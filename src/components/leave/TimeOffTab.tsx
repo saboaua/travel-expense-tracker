@@ -17,7 +17,7 @@ import { balanceOf } from "@/lib/leave/allowance";
 import { fmtDays, isIsoDate, hasMiddle, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
 import { rangeText, STATUS_WORD } from "@/lib/leave/format";
 import { personName } from "@/lib/leave/person";
-import { can } from "@/lib/leave/permissions";
+import { can, offersApproveNow } from "@/lib/leave/permissions";
 import { leaveMessage } from "@/lib/leave/errors";
 import type { OrgState, RequestRow } from "@/lib/leave/use-leave";
 
@@ -79,7 +79,7 @@ function VacationPanel({ s }: { s: OrgState }) {
     e.preventDefault();
     if (!ready) return setError("Pick the first and last day.");
     setBusy(true); setError(null); setOkMsg(null);
-    const r = await postRequest({ action: "submit", orgId: s.org!.id, from, to: end, fromPart, toPart: single ? fromPart : toPart, midPart: mid, note: note.trim() || undefined, memberId: own ? undefined : forId, approveNow: own && me.role === "owner" && approveNow });
+    const r = await postRequest({ action: "submit", orgId: s.org!.id, from, to: end, fromPart, toPart: single ? fromPart : toPart, midPart: mid, note: note.trim() || undefined, memberId: own ? undefined : forId, approveNow: own && offersApproveNow(s.features.self_approve && s.org ? s.org.approval_mode : "approvers", me) && approveNow });
     setBusy(false);
     if (!r.ok) return setError(r.error);
     setOkMsg(r.status === "approved" ? "Saved and approved." : me.role === "owner" && own ? "Sent. Answer it in Approvals." : "Sent. You will hear when it is answered.");
@@ -138,7 +138,7 @@ function VacationPanel({ s }: { s: OrgState }) {
           )}
           {middle && <MidPartField id="to-mpart" value={midPart} onChange={setMidPart} testId="to-mpart" />}
           <Field id="to-note" label="Note (optional)"><Input id="to-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="to-note" /></Field>
-          {me.role === "owner" && own && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={approveNow} onChange={(e) => setApproveNow(e.target.checked)} className="h-5 w-5" data-testid="to-approve-now" /> Approve right away</label>}
+          {own && offersApproveNow(s.features.self_approve && s.org ? s.org.approval_mode : "approvers", me) && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={approveNow} onChange={(e) => setApproveNow(e.target.checked)} className="h-5 w-5" data-testid="to-approve-now" /> Approve right away</label>}
           {ready && (
             <div className="rounded-xl bg-muted p-3 text-sm" data-testid="to-preview" aria-live="polite">
               <b className="block text-[15px]" data-testid="to-days">{fmtDays(days)} {days === 1 ? "day" : "days"} will come off</b>

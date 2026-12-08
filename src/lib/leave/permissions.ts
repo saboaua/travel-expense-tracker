@@ -43,3 +43,6 @@ export const canEditBalanceOf = (actor: Person, same: boolean) => staff(actor) &
 export function selfApproves(mode: "approvers" | "self" | "mixed", p: Person): boolean {
   return mode === "self" || (mode === "mixed" && !!p.approves_own);
 }
+
+/** Does the request form offer "Approve right away"? The owner always; a person who may approve their own in Mixed mode. Otherwise the request waits in Approvals. */
+export const offersApproveNow = (mode: "approvers" | "self" | "mixed", p: Person): boolean => p.role === "owner" || (mode === "mixed" && !!p.approves_own);
