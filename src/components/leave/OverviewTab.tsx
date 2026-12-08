@@ -4,13 +4,16 @@ import { useState } from "react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { roleOf } from "@/components/leave/RolesPanel";
 import { LedgerHistory } from "@/components/leave/LedgerHistory";
-import { CalendarDays, CalendarOff, Hourglass, type LucideIcon } from "lucide-react";
+import { CalendarDays, CalendarOff, Hourglass, User, Users, type LucideIcon } from "lucide-react";
 import { Chip, RoleBadge } from "@/components/leave/parts";
 import { balanceOf } from "@/lib/leave/allowance";
 import { longDate } from "@/lib/holidays/format";
 import { fmtDays } from "@/lib/leave/days";
 import { rangeText } from "@/lib/leave/format";
 import { balanceShares } from "@/lib/leave/overview";
+import { seesEveryone } from "@/lib/leave/overview-all";
+import { OverviewAll } from "@/components/leave/OverviewAll";
+import { Tabs } from "@/components/ui/tabs";
 import { initialsOf } from "@/lib/leave/card";
 import { personName } from "@/lib/leave/person";
 import { TeamCalendar } from "@/components/leave/TeamCalendar";
@@ -27,8 +30,20 @@ const Card = ({ title, icon, help, children, testId }: { title: string; icon?: L
   <SetupCard icon={icon} title={title} help={help} bodyClassName="space-y-0 px-4 py-1" data-testid={testId}>{children}</SetupCard>
 );
 
+/** Owner and HR can switch between their own overview and everyone's; everybody else sees only their own. */
+export function OverviewTab({ s, go }: { s: OrgState; go?: (tab: string) => void }) {
+  const [view, setView] = useState<"mine" | "all">("mine");
+  if (!seesEveryone(s.me?.role)) return <MyOverview s={s} go={go} />;
+  return (
+    <div className="space-y-3">
+      <Tabs label="Overview of" size="lg" semantics="group" value={view} onChange={(v) => setView(v as typeof view)} testIdPrefix="ov-view" options={[{ id: "mine", label: "My overview", icon: User }, { id: "all", label: "All employees", icon: Users }]} />
+      {view === "all" ? <OverviewAll s={s} /> : <MyOverview s={s} go={go} />}
+    </div>
+  );
+}
+
 /** Your days this year, your next time off, who is away today, and where your requests go. */
-export function OverviewTab({ s }: { s: OrgState; go?: (tab: string) => void }) {
+function MyOverview({ s }: { s: OrgState; go?: (tab: string) => void }) {
   const me = s.me!;
   const [history, setHistory] = useState(false);
   const [histYear, setHistYear] = useState(Number(s.today.slice(0, 4)));

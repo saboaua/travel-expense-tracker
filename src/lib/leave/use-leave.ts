@@ -107,7 +107,7 @@ export function useMyOrgs() {
 
 export type OrgState = {
   loading: boolean; setup: boolean; missing: boolean; today: string; org: OrgRow | null; me: MemberRow | null; members: MemberRow[]; holidays: HolidayRow[]; closed: ClosedRow[]; rules: NoticeRule[]; roles: RoleRow[];
-  plan: PlanRow | null; features: Record<FeatureKey, boolean>; requests: RequestRow[]; waiting: number; sick: SickRow[]; sickWaiting: number; mine: LedgerLine[]; used: number; limit: number; allowance: Map<string, number>; carried: Map<string, number>; reload: () => Promise<void>;
+  plan: PlanRow | null; features: Record<FeatureKey, boolean>; requests: RequestRow[]; waiting: number; sick: SickRow[]; sickWaiting: number; mine: LedgerLine[]; /** every person's lines for this year (owner and HR get everyone's, others their own) */ ledger: (LedgerLine & { member_id: string })[]; used: number; limit: number; allowance: Map<string, number>; carried: Map<string, number>; reload: () => Promise<void>;
 };
 const NO_FEATURES: Record<FeatureKey, boolean> = { export: false, ai_scans: false, self_approve: false, audit_full: false };
 
@@ -115,7 +115,7 @@ const NO_FEATURES: Record<FeatureKey, boolean> = { export: false, ai_scans: fals
 export function useLeaveOrg(orgId: string): OrgState {
   const [today] = useState(() => todayISO());
   const [s, setS] = useState<Omit<OrgState, "reload">>({
-    loading: true, setup: false, missing: false, today, org: null, me: null, members: [], holidays: [], closed: [], rules: [], roles: [], plan: null, features: NO_FEATURES, requests: [], waiting: 0, sick: [], sickWaiting: 0, mine: [], used: 0, limit: FREE_PLACES, allowance: new Map(), carried: new Map(),
+    loading: true, setup: false, missing: false, today, org: null, me: null, members: [], holidays: [], closed: [], rules: [], roles: [], plan: null, features: NO_FEATURES, requests: [], waiting: 0, sick: [], sickWaiting: 0, mine: [], ledger: [], used: 0, limit: FREE_PLACES, allowance: new Map(), carried: new Map(),
   });
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -159,7 +159,7 @@ export function useLeaveOrg(orgId: string): OrgState {
       setS({
         loading: false, setup: false, missing: !o || !me, today, org: o, me, members: list,
         holidays: ((holidays.data ?? []) as unknown as HolidayRow[]), closed: ((closed.data ?? []) as unknown as ClosedRow[]), rules: ((rules.data ?? []) as unknown as NoticeRule[]), roles: ((roleRows.data ?? []) as unknown as RoleRow[]),
-        plan: pl, requests: ((reqs.data ?? []) as unknown as RequestRow[]).map((r) => ({ ...r, days: Number(r.days) })), waiting: Number(wait.data ?? 0), sick: ((sickRows.data ?? []) as unknown as SickRow[]).map((r) => ({ ...r, days: Number(r.days) })), sickWaiting: Number(sickWait.data ?? 0), mine, features: resolveFeatures(pl, (over.data ?? []) as unknown as { feature: FeatureKey; enabled: boolean }[], today),
+        plan: pl, requests: ((reqs.data ?? []) as unknown as RequestRow[]).map((r) => ({ ...r, days: Number(r.days) })), waiting: Number(wait.data ?? 0), sick: ((sickRows.data ?? []) as unknown as SickRow[]).map((r) => ({ ...r, days: Number(r.days) })), sickWaiting: Number(sickWait.data ?? 0), mine, ledger: lines.map((l) => ({ member_id: l.member_id, kind: l.kind, days: Number(l.days) })), features: resolveFeatures(pl, (over.data ?? []) as unknown as { feature: FeatureKey; enabled: boolean }[], today),
         used: placesUsed(list, new Date()), limit: placesLimit(pl, freePlaces, today), allowance, carried,
       });
     } catch { if (alive.current) setS((p) => ({ ...p, loading: false })); }
