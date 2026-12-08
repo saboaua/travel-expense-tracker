@@ -1,11 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Users, UserPlus } from "lucide-react";
+import { KeyRound, Link2, RefreshCw, Send, UserCheck, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Tabs } from "@/components/ui/tabs";
+import { LinkConfirmSheet, SendLinkSheet } from "@/components/leave/SendLinkSheet";
+import { addLinkPerson, linkAction } from "@/components/leave/link/api";
+import { linkStatus } from "@/lib/leave/link-ui";
 import { useConfirm } from "@/components/ui/confirm";
 import { Chip, Field, Msg, Panel, RoleBadge } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
@@ -40,6 +44,9 @@ export function PeopleTab({ s }: { s: OrgState }) {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [mode, setMode] = useState<"account" | "link">("account");
+  const [sheet, setSheet] = useState<{ kind: "send"; m: MemberRow; link: string } | { kind: "reset" | "replace"; m: MemberRow } | null>(null);
+  const linkOnly = mode === "link";
   const mine = me!;
   const choices = useMemo(() => roleChoices(s.roles, mine.role), [s.roles, mine.role]);
   const approvers = useMemo(() => s.members.filter((m) => m.role === "owner" || m.role === "approver" || m.can_approve || m.role === "hr"), [s.members]);
@@ -55,6 +62,19 @@ export function PeopleTab({ s }: { s: OrgState }) {
     const pick = choices.find((c) => c.value === role) ?? choices.find((c) => c.value === "employee" || c.custom?.base === "employee") ?? choices[0];
     const custom = pick?.custom ?? null;
     setBusy(true); setError(null); setNote(null);
+    if (linkOnly) {
+      const r = await addLinkPerson({ orgId: org!.id, email, approverId: approver || null, days: d, start: s.today, firstName: first, lastName: last, companyNumber: number });
+      setBusy(false);
+      if (!r.ok) setError(r.error);
+      else {
+        const who = [first.trim(), last.trim()].filter(Boolean).join(" ") || email.trim();
+        const id = r.data.memberId ?? r.data.id;
+        setNote(`Added ${who}.${r.data.personError ? ` ${r.data.personError}` : ""}`);
+        if (r.data.link && id) setSheet({ kind: "send", m: { id, email: email.trim(), first_name: first.trim(), last_name: last.trim() } as MemberRow, link: r.data.link });
+        setEmail(""); setFirst(""); setLast(""); setNumber("");
+      }
+      return void (await s.reload());
+    }
     try {
       const r = await fetch("/api/leave/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId: org!.id, email, role: custom ? custom.base : pick?.value ?? role, roleId: custom?.id, canApprove: custom?.can_approve, canExport: custom?.can_export, approvesOwn: custom?.approves_own, onSchedule, approverId: approver || null, days: d, start: s.today, firstName: first, lastName: last, companyNumber: number }) });
       const j = (await r.json().catch(() => ({}))) as { error?: string; emailed?: boolean; personError?: string };
@@ -74,6 +94,24 @@ export function PeopleTab({ s }: { s: OrgState }) {
     const j = (await r?.json().catch(() => ({}))) as { error?: string; emailed?: boolean } | undefined;
     setBusy(false);
     if (!r?.ok) setError(j?.error ?? "Could not send it again."); else setNote(j?.emailed ? `Invite sent again to ${m.email}.` : `Invite renewed for 14 days. Email is not set up, so tell ${m.email} to sign in.`);
+    await s.reload();
+  }
+  /** Send link: asks for the same link again, then opens the sheet. */
+  async function openSend(m: MemberRow) {
+    setBusy(true); setError(null); setNote(null);
+    const r = await linkAction("send", org!.id, m.id);
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    if (!r.data.link) return setError("The link could not be found. Use Replace link to make a new one.");
+    setSheet({ kind: "send", m, link: r.data.link });
+  }
+  async function runLinkAction(kind: "reset" | "replace", m: MemberRow) {
+    setBusy(true); setError(null); setNote(null);
+    const r = await linkAction(kind, org!.id, m.id);
+    setBusy(false); setSheet(null);
+    if (!r.ok) return setError(r.error);
+    if (kind === "replace" && r.data.link) setSheet({ kind: "send", m, link: r.data.link });
+    else setNote(kind === "reset" ? `${nameOf(m)}'s code was reset. They set up a new one the next time they open the link.` : `${nameOf(m)} has a new link.`);
     await s.reload();
   }
   async function remove(m: MemberRow) {
@@ -98,14 +136,15 @@ export function PeopleTab({ s }: { s: OrgState }) {
           const same = m.user_id != null && m.user_id === mine.user_id;
           const manage = canManage(mine, m) && can(mine, "manage_people");
           const label = nameOf(m);
+          const isLink = m.access === "link";
           return (
             <li key={m.id} className="py-3" data-testid="lp-row">
               <div className="flex items-start gap-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary" aria-hidden="true">{initialsOf(label)}</span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{label}{same && <span className="font-normal text-muted-foreground"> (you)</span>}</span>{personDetail(m) && <span className="block truncate text-xs text-muted-foreground">{personDetail(m)}</span>}</span>
-                    <span className="flex flex-wrap items-center gap-1"><RoleBadge role={m.role} label={roleOf(s.roles, m)?.name} />{st.state === "joined" ? <Chip tone="good">Joined</Chip> : st.state === "invited" ? <Chip tone="warn">Invited, {st.daysLeft} day{st.daysLeft === 1 ? "" : "s"} left</Chip> : <Chip tone="warn">Invite expired</Chip>}</span>
+                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{label}{same && <span className="font-normal text-muted-foreground"> (you)</span>}</span>{(isLink || personDetail(m)) && <span className="block truncate text-xs text-muted-foreground">{isLink ? `Link only · ${m.email}` : personDetail(m)}</span>}</span>
+                    <span className="flex flex-wrap items-center gap-1">{isLink ? <Chip tone={linkStatus(m.link_state).tone}>{linkStatus(m.link_state).label}</Chip> : <><RoleBadge role={m.role} label={roleOf(s.roles, m)?.name} />{st.state === "joined" ? <Chip tone="good">Joined</Chip> : st.state === "invited" ? <Chip tone="warn">Invited, {st.daysLeft} day{st.daysLeft === 1 ? "" : "s"} left</Chip> : <Chip tone="warn">Invite expired</Chip>}</>}</span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {!m.on_schedule || m.role === "view" ? "Not on the schedule" : `${fmtDays(s.allowance.get(m.id) ?? 0)} days${(s.carried.get(m.id) ?? 0) ? ` · ${fmtDays(s.carried.get(m.id) ?? 0)} carried` : ""}`}
@@ -115,7 +154,14 @@ export function PeopleTab({ s }: { s: OrgState }) {
                   {manage && (
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" className="h-11 md:h-9" onClick={() => setEditing(editing === m.id ? null : m.id)} aria-expanded={editing === m.id} data-testid="lp-edit">{editing === m.id ? "Close" : "Edit"}</Button>
-                      {st.state !== "joined" && <Button variant="outline" size="sm" className="h-11 md:h-9" disabled={busy} onClick={() => void resend(m)} data-testid="lp-resend">Resend invite</Button>}
+                      {!isLink && st.state !== "joined" && <Button variant="outline" size="sm" className="h-11 md:h-9" disabled={busy} onClick={() => void resend(m)} data-testid="lp-resend">Resend invite</Button>}
+                      {isLink && (
+                        <>
+                          <Button variant="outline" size="sm" className="h-11 md:h-9" disabled={busy} onClick={() => void openSend(m)} data-testid="lp-send-link"><Send className="h-3.5 w-3.5" aria-hidden="true" />Send link</Button>
+                          <Button variant="outline" size="sm" className={`h-11 md:h-9 ${m.link_state === "locked" ? "text-green-700 dark:text-green-300" : ""}`} disabled={busy} onClick={() => setSheet({ kind: "reset", m })} data-testid="lp-reset-code"><KeyRound className="h-3.5 w-3.5" aria-hidden="true" />Reset code</Button>
+                          <Button variant="outline" size="sm" className="h-11 md:h-9" disabled={busy} onClick={() => setSheet({ kind: "replace", m })} data-testid="lp-replace-link"><RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />Replace link</Button>
+                        </>
+                      )}
                       {m.role !== "owner" && <Button variant="outline" size="sm" className="h-11 text-red-700 md:h-9 dark:text-red-300" disabled={busy} onClick={() => void remove(m)} data-testid="lp-remove">Remove</Button>}
                     </div>
                   )}
@@ -129,19 +175,28 @@ export function PeopleTab({ s }: { s: OrgState }) {
       </SetupCard>
       </div>
       <form onSubmit={add} className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <Panel icon={UserPlus} title="Add a person" hint="They join when they sign in with this email address, within 14 days." testId="leave-add">
+        <Panel icon={UserPlus} title="Add a person" hint={linkOnly ? "They get a private link and set up a code app once. Only they can use it." : "They join when they sign in with this email address, within 14 days."} testId="leave-add">
+          <div className="space-y-1">
+            <span className="block text-xs text-muted-foreground">How will they sign in?</span>
+            <Tabs label="How will they sign in" size="lg" fullWidth semantics="group" value={mode} onChange={(v) => setMode(v as typeof mode)} testIdPrefix="lp-mode" options={[{ id: "account", label: "Has an account", icon: UserCheck }, { id: "link", label: "Link only", icon: Link2 }]} />
+            <p className="text-xs text-muted-foreground">{linkOnly ? "No account needed. They open a private link on their phone and request time off there." : "They sign in to the app with their own account. We email them an invite."}</p>
+          </div>
           <NameInputs id="lp-name" first={first} last={last} number={number} onFirst={setFirst} onLast={setLast} onNumber={setNumber} />
-          <Field id="lp-email" label="Email"><Input id="lp-email" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" className="h-12" data-testid="lp-email" /></Field>
-          <div className="grid grid-cols-2 gap-2">
-            <Field id="lp-role" label="Role"><Select id="lp-role" value={role || (choices.find((c) => c.custom?.base === "employee" && c.custom.builtin)?.value ?? "employee")} onChange={(e) => setRole(e.target.value)} className="h-12" data-testid="lp-role">{choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
+          <Field id="lp-email" label={linkOnly ? "Email (required)" : "Sign-in email"}><Input id="lp-email" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" className="h-12" data-testid="lp-email" /></Field>
+          {linkOnly && <p className="-mt-2 text-xs text-muted-foreground">Approved and declined answers are emailed here.</p>}
+          <div className={linkOnly ? "" : "grid grid-cols-2 gap-2"}>
+            {!linkOnly && <Field id="lp-role" label="Role"><Select id="lp-role" value={role || (choices.find((c) => c.custom?.base === "employee" && c.custom.builtin)?.value ?? "employee")} onChange={(e) => setRole(e.target.value)} className="h-12" data-testid="lp-role">{choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>}
             <Field id="lp-days" label="Days a year"><Input id="lp-days" inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} className="h-12" data-testid="lp-days" /></Field>
           </div>
           <Field id="lp-approver" label="Who approves their requests"><Select id="lp-approver" value={approver} onChange={(e) => setApprover(e.target.value)} className="h-12" data-testid="lp-approver"><option value="">Nobody yet</option>{approvers.map((a) => <option key={a.id} value={a.id}>{nameOf(a)}</option>)}</Select></Field>
-          <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={onSchedule} onChange={(e) => setOnSchedule(e.target.checked)} className="h-5 w-5" /> On the vacation schedule</label>
-          <Button type="submit" className="h-11 w-full" disabled={busy || !email.trim()} data-testid="lp-add">Add and send invite</Button>
+          {!linkOnly && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={onSchedule} onChange={(e) => setOnSchedule(e.target.checked)} className="h-5 w-5" /> On the vacation schedule</label>}
+          <Button type="submit" className="h-11 w-full" disabled={busy || !email.trim()} data-testid="lp-add">{linkOnly ? "Add and create link" : "Add and send invite"}</Button>
         </Panel>
       </form>
 
+      {sheet?.kind === "send" && <SendLinkSheet orgId={org!.id} memberId={sheet.m.id} name={nameOf(sheet.m)} firstName={sheet.m.first_name?.trim() || ""} email={sheet.m.email} org={org!.name} link={sheet.link} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "reset" && <LinkConfirmSheet title={`Reset ${sheet.m.first_name?.trim() || nameOf(sheet.m)}'s code?`} subtitle={`${nameOf(sheet.m)} · link only`} intro={<>Lost phone? <b>They will set up a new code the next time they open the link.</b></>} bullets={["Their old code and backup codes stop working now", "The lock is cleared and the link stays the same", "Their requests and days are not touched"]} confirmLabel="Reset code" busy={busy} onConfirm={() => void runLinkAction("reset", sheet.m)} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "replace" && <LinkConfirmSheet title={`Replace ${sheet.m.first_name?.trim() || nameOf(sheet.m)}'s link?`} subtitle={`${nameOf(sheet.m)} · link only`} intro={<>Use this when the link may have reached the wrong person. <b>You get a new link to send.</b></>} bullets={["The old link stops working at once", "Everyone signed in with it is signed out", "Their code app and backup codes keep working on the new link"]} confirmLabel="Replace link" destructive busy={busy} onConfirm={() => void runLinkAction("replace", sheet.m)} onClose={() => setSheet(null)} />}
       <div className="lg:col-start-1 lg:row-start-2"><RolesPanel s={s} onNote={setNote} onError={setError} /></div>
     </div>
   );
@@ -162,6 +217,7 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
   const choices = roleChoices(s.roles, mine.role);
   const custom = choices.find((c) => c.value === role)?.custom ?? null;
   const fixed = custom && !custom.builtin ? custom : null; // a role you made sets the extras; a built-in one leaves them per person
+  const isLink = m.access === "link";
   const approvers = s.members.filter((a) => a.id !== m.id && (a.role === "owner" || a.role === "approver" || a.can_approve || a.role === "hr"));
 
   async function save() {
@@ -169,7 +225,7 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
     if ((d != null && Number.isNaN(d)) || c == null || Number.isNaN(c)) return onError("Days must be numbers from 0 to 100.");
     setBusy(true); onError(null);
     const r = await createClient().rpc("leave_update_member", {
-      p_member: m.id, p_role: m.role === "owner" ? null : custom ? custom.base : role, p_can_approve: fixed ? fixed.can_approve : canApprove, p_can_export: fixed ? fixed.can_export : canExport, p_approves_own: fixed ? fixed.approves_own : approvesOwn, p_on_schedule: onSchedule,
+      p_member: m.id, p_role: m.role === "owner" || isLink ? null : custom ? custom.base : role, p_can_approve: isLink ? false : fixed ? fixed.can_approve : canApprove, p_can_export: isLink ? false : fixed ? fixed.can_export : canExport, p_approves_own: isLink ? false : fixed ? fixed.approves_own : approvesOwn, p_on_schedule: onSchedule,
       p_approver: approver || null, p_clear_approver: approver === "",
       p_year: balanceOk && (d != null || c !== (s.carried.get(m.id) ?? 0)) ? year : null,
       p_allowance: balanceOk && d != null ? proRate(d, m.start_date, year) : null,
@@ -177,7 +233,7 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
     });
     if (r.error) { setBusy(false); return onError(leaveMessage(leaveCode(r.error.message))); }
     // the name of the role follows the person (or goes, when they are back on a built-in role)
-    if (m.role !== "owner" && (custom?.id ?? null) !== (roleOf(s.roles, m)?.id === m.role_id ? m.role_id ?? null : null)) {
+    if (m.role !== "owner" && !isLink && (custom?.id ?? null) !== (roleOf(s.roles, m)?.id === m.role_id ? m.role_id ?? null : null)) {
       const x = await createClient().rpc("leave_set_member_role", { p_member: m.id, p_role: custom?.id ?? null });
       if (x.error) { setBusy(false); return onError(leaveMessage(leaveCode(x.error.message))); }
     }
@@ -189,8 +245,10 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
     <div className="mt-3 space-y-3 border-t pt-3" data-testid="lp-editor">
       <EditIdentity m={m} may={canSection(mine.role, s.org?.hr_sections, "people") || canSection(mine.role, s.org?.hr_sections, "staff")} onSaved={onDone} onError={onError} />
       <div className="border-t" />
-      {m.role !== "owner" && <Field id={`e-role-${m.id}`} label="Role"><Select id={`e-role-${m.id}`} value={role} onChange={(e) => { setRole(e.target.value); const d = choices.find((c) => c.value === e.target.value)?.custom; if (d?.builtin) { setCanApprove(d.can_approve); setCanExport(d.can_export); setApprovesOwn(d.approves_own); } }} className="h-12">{(choices.some((c) => c.value === role) ? choices : [{ value: role, label: ROLE_LABEL[m.role], custom: null }, ...choices]).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>}
+      {m.role !== "owner" && !isLink && <Field id={`e-role-${m.id}`} label="Role"><Select id={`e-role-${m.id}`} value={role} onChange={(e) => { setRole(e.target.value); const d = choices.find((c) => c.value === e.target.value)?.custom; if (d?.builtin) { setCanApprove(d.can_approve); setCanExport(d.can_export); setApprovesOwn(d.approves_own); } }} className="h-12">{(choices.some((c) => c.value === role) ? choices : [{ value: role, label: ROLE_LABEL[m.role], custom: null }, ...choices]).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>}
       <div className="space-y-1 text-sm">
+        {isLink && <p className="text-xs text-muted-foreground">Link people never approve requests. Use the buttons on their row for the link and the code.</p>}
+        {!isLink && <>
         {fixed && <p className="text-xs text-muted-foreground">These come from the role{roleExtras(fixed) ? ` (${roleExtras(fixed)})` : ""}. Change them in Roles.</p>}
         <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={fixed ? fixed.can_approve : canApprove} disabled={!!fixed} onChange={(e) => setCanApprove(e.target.checked)} className="h-5 w-5" /> Can approve</label>
         <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={fixed ? fixed.can_export : canExport} disabled={!!fixed} onChange={(e) => setCanExport(e.target.checked)} className="h-5 w-5" /> Can export</label>
@@ -200,6 +258,7 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
             This only works when requests are set to <b>Mixed</b>. They are set to &ldquo;Approvers answer every request&rdquo; now, so {same ? "your" : "this person’s"} requests still wait for another approver. Change it in Settings, under how requests are approved (a plan feature).
           </p>
         )}
+        </>}
         <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={onSchedule} onChange={(e) => setOnSchedule(e.target.checked)} className="h-5 w-5" /> On the vacation schedule</label>
       </div>
       <Field id={`e-appr-${m.id}`} label="Who approves their requests"><Select id={`e-appr-${m.id}`} value={approver} onChange={(e) => setApprover(e.target.value)} className="h-12"><option value="">Nobody yet</option>{approvers.map((a) => <option key={a.id} value={a.id}>{nameOf(a)}</option>)}</Select></Field>

@@ -38,6 +38,8 @@ const PUBLIC_PREFIXES = [
   "/api/icon",
   "/api/version",
   "/s/",
+  "/l/",
+  "/api/leave/l/",
 ];
 
 function isPublic(pathname: string) {
