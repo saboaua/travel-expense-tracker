@@ -80,14 +80,14 @@ export function SickPanel({ s }: { s: OrgState }) {
           )}
           <div className="grid grid-cols-2 gap-2">
             <Field id="sk-from" label={single ? "Day" : "First day"}><Input id="sk-from" type="date" value={from} max={max} onChange={(e) => { setFrom(e.target.value); if (to && e.target.value > to) setTo(e.target.value); }} className="h-12" data-testid="sk-from" /></Field>
-            <Field id="sk-to" label="Last day (if longer)"><Input id="sk-to" type="date" value={to} min={from || undefined} max={max} onChange={(e) => { setTo(e.target.value); if (e.target.value && e.target.value !== from) { if (fromPart === "am") setFromPart("full"); if (toPart === "pm") setToPart("full"); } }} className="h-12" data-testid="sk-to" /></Field>
+            <Field id="sk-to" label="Last day (if longer)"><Input id="sk-to" type="date" value={to} min={from || undefined} max={max} onChange={(e) => { setTo(e.target.value); }} className="h-12" data-testid="sk-to" /></Field>
           </div>
           {single ? (
             <Field id="sk-part" label="Part of the day"><Select id="sk-part" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12" data-testid="sk-part"><option value="full">Whole day</option><option value="am">Morning</option><option value="pm">Afternoon</option></Select></Field>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              <Field id="sk-fpart" label="First day"><Select id="sk-fpart" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="pm">Afternoon only</option></Select></Field>
-              <Field id="sk-tpart" label="Last day"><Select id="sk-tpart" value={toPart} onChange={(e) => setToPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="am">Morning only</option></Select></Field>
+              <Field id="sk-fpart" label="First day"><Select id="sk-fpart" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
+              <Field id="sk-tpart" label="Last day"><Select id="sk-tpart" value={toPart} onChange={(e) => setToPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
             </div>
           )}
           <Field id="sk-note" label="Note (optional)"><Input id="sk-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="sk-note" /></Field>

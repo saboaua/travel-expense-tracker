@@ -36,6 +36,7 @@ export function describeAudit(r: AuditRow, c: AuditCtx): { text: string; group: 
       const who = c.member(row.member_id);
       if (r.action === "INSERT") return { group: "vacation", text: a.status === "approved" ? `${by} entered ${span(a)} for ${who}, approved` : `${who} asked for ${span(a)} (${days(num(a.days))})` };
       if (b.status !== a.status) return { group: "vacation", text: `${span(a)} for ${who}: ${str(a.status)} by ${by}` };
+      if (["from_date", "from_part", "to_date", "to_part"].some((k) => b[k] !== a[k])) return { group: "vacation", text: `${by} changed ${who}'s request to ${span(a)} (${days(num(a.days))})` };
       return { group: "vacation", text: `${by} updated ${who}'s request` };
     }
     case "leave_sick": {

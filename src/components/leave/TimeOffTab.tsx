@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { RequestEditForm, type EditValues } from "@/components/leave/RequestEditForm";
+import { canEditWaiting, canRetract } from "@/lib/leave/request-list";
 import { SickPanel } from "@/components/leave/SickPanel";
 import { Chip, Field, Msg, Panel, RowAction } from "@/components/leave/parts";
 import { useConfirm } from "@/components/ui/confirm";
@@ -54,6 +57,7 @@ function VacationPanel({ s }: { s: OrgState }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
+  const [editing, setEditing] = useState<RequestRow | null>(null);
   const single = !!from && (!to || to === from);
   const end = to || from;
   const holidays = useMemo(() => new Set(s.holidays.map((h) => h.holiday_date)), [s.holidays]);
@@ -80,13 +84,31 @@ function VacationPanel({ s }: { s: OrgState }) {
     await s.reload();
   }
   async function cancel(r: RequestRow) {
-    const yes = await confirm({ title: "Cancel this request?", message: r.status === "approved" ? `${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}. The days go back on your balance.` : rangeText(r.from_date, r.from_part, r.to_date, r.to_part), confirmLabel: "Cancel request", destructive: true });
+    const yes = await confirm({ title: "Cancel this request?", message: rangeText(r.from_date, r.from_part, r.to_date, r.to_part), confirmLabel: "Cancel request", destructive: true });
     if (!yes) return;
     setBusy(true); setError(null); setOkMsg(null);
     const res = await postRequest({ action: "cancel", requestId: r.id });
     setBusy(false);
     if (!res.ok) return setError(res.error);
     await s.reload();
+  }
+  /** Take back an approved request that has not started: the days go back on the balance. */
+  async function retract(r: RequestRow) {
+    const yes = await confirm({ title: "Retract this approved request?", message: `${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}. The ${fmtDays(r.days)} ${r.days === 1 ? "day goes" : "days go"} back on your balance.`, confirmLabel: "Retract", destructive: true });
+    if (!yes) return;
+    setBusy(true); setError(null); setOkMsg(null);
+    const res = await postRequest({ action: "cancel", requestId: r.id });
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    setOkMsg("Retracted. The days are back on your balance.");
+    await s.reload();
+  }
+  async function saveEdit(r: RequestRow, v: EditValues): Promise<string | null> {
+    const res = await postRequest({ action: "edit", requestId: r.id, from: v.from, to: v.to, fromPart: v.fromPart, toPart: v.toPart, note: v.note || undefined });
+    if (!res.ok) return res.error;
+    setEditing(null); setOkMsg("Saved. The request is still waiting for an answer.");
+    await s.reload();
+    return null;
   }
 
   return (
@@ -101,14 +123,14 @@ function VacationPanel({ s }: { s: OrgState }) {
           )}
           <div className="grid grid-cols-2 gap-2">
             <Field id="to-from" label={single ? "Day" : "First day"}><Input id="to-from" type="date" value={from} min={own ? s.today : undefined} onChange={(e) => { setFrom(e.target.value); if (to && e.target.value > to) setTo(e.target.value); }} className="h-12" data-testid="to-from" /></Field>
-            <Field id="to-to" label="Last day (if longer)"><Input id="to-to" type="date" value={to} min={from || (own ? s.today : undefined)} onChange={(e) => { setTo(e.target.value); if (e.target.value && e.target.value !== from) { if (fromPart === "am") setFromPart("full"); if (toPart === "pm") setToPart("full"); } }} className="h-12" data-testid="to-to" /></Field>
+            <Field id="to-to" label="Last day (if longer)"><Input id="to-to" type="date" value={to} min={from || (own ? s.today : undefined)} onChange={(e) => { setTo(e.target.value); }} className="h-12" data-testid="to-to" /></Field>
           </div>
           {single ? (
             <Field id="to-part" label="Part of the day"><Select id="to-part" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12" data-testid="to-part"><option value="full">Whole day</option><option value="am">Morning</option><option value="pm">Afternoon</option></Select></Field>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              <Field id="to-fpart" label="First day"><Select id="to-fpart" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12" data-testid="to-fpart"><option value="full">Whole day</option><option value="pm">Afternoon only</option></Select></Field>
-              <Field id="to-tpart" label="Last day"><Select id="to-tpart" value={toPart} onChange={(e) => setToPart(e.target.value as DayPart)} className="h-12" data-testid="to-tpart"><option value="full">Whole day</option><option value="am">Morning only</option></Select></Field>
+              <Field id="to-fpart" label="First day"><Select id="to-fpart" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12" data-testid="to-fpart"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
+              <Field id="to-tpart" label="Last day"><Select id="to-tpart" value={toPart} onChange={(e) => setToPart(e.target.value as DayPart)} className="h-12" data-testid="to-tpart"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
             </div>
           )}
           <Field id="to-note" label="Note (optional)"><Input id="to-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="to-note" /></Field>
@@ -125,7 +147,7 @@ function VacationPanel({ s }: { s: OrgState }) {
           <Button type="submit" className="h-11 w-full" disabled={busy || !ready} data-testid="to-send">{own || !staff ? "Send request" : "Save for them"}</Button>
         </Panel>
       </form>
-      <SetupCard icon={CalendarClock} title="Your requests" help="Cancel one while it can still change" end={<HeaderChip>{mine.length} {mine.length === 1 ? "entry" : "entries"}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid="leave-my-requests">
+      <SetupCard icon={CalendarClock} title="Your requests" help="Change or cancel one while it waits. Retract an approved one before it starts." end={<HeaderChip>{mine.length} {mine.length === 1 ? "entry" : "entries"}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid="leave-my-requests">
         {mine.length === 0 ? <p className="p-4 text-sm text-muted-foreground" data-testid="to-empty">Nothing yet. Pick the days above to ask for time off.</p> : (
           <ul className="divide-y">
             {mine.map((r) => (
@@ -135,15 +157,20 @@ function VacationPanel({ s }: { s: OrgState }) {
                   <span className="block text-xs text-muted-foreground">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}{r.decision_note ? ` · ${r.decision_note}` : ""}</span>
                 </span>
                 <Chip tone={TONE[r.status]}>{STATUS_WORD[r.status]}</Chip>
-                {(r.status === "pending" || (r.status === "approved" && r.from_date >= s.today)) && (
-                  <RowAction disabled={busy} onClick={() => void cancel(r)} aria-label={`Cancel ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}`} data-testid="to-cancel">Cancel</RowAction>
-                )}
+                {canEditWaiting(r, me) && <RowAction disabled={busy} onClick={() => setEditing(r)} aria-label={`Edit ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}`} data-testid="to-edit">Edit</RowAction>}
+                {r.status === "pending" && <RowAction disabled={busy} onClick={() => void cancel(r)} aria-label={`Cancel ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}`} data-testid="to-cancel">Cancel</RowAction>}
+                {canRetract(r, me, s.today) && <RowAction disabled={busy} onClick={() => void retract(r)} aria-label={`Retract ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}`} data-testid="to-retract">Retract</RowAction>}
               </li>
             ))}
           </ul>
         )}
       </SetupCard>
       </div>
+      {editing && (
+        <BottomSheet title="Change request" onClose={() => setEditing(null)} testId="to-edit-sheet">
+          <RequestEditForm initial={editing} holidays={holidays} closed={closed} left={bal.available + editing.days} minDate={s.today} onSave={(v) => saveEdit(editing, v)} onCancel={() => setEditing(null)} idPrefix="to-ed" />
+        </BottomSheet>
+      )}
     </div>
   );
 }

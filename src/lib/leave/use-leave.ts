@@ -24,7 +24,8 @@ export type MemberRow = {
 /** A role the owner or HR made: a name on top of a built-in role, with the extras it carries */
 export type RoleRow = { id: string; name: string; base: Role; can_approve: boolean; can_export: boolean; approves_own: boolean; /** One of the four roles every business starts with: its permissions are fixed, its name and starting extras can change */ builtin?: boolean };
 export type HolidayRow = { id: string; holiday_date: string; name: string; region: string | null; source: string };
-export type ClosedRow = { id: string; closed_date: string; part: "full" | "am" | "pm"; name: string };
+/** deducts false: the company absorbs the closure, so no days are taken from anyone */
+export type ClosedRow = { id: string; closed_date: string; part: "full" | "am" | "pm"; name: string; deducts: boolean };
 export type RequestRow = { id: string; member_id: string; from_date: string; from_part: "full" | "am" | "pm"; to_date: string; to_part: "full" | "am" | "pm"; days: number; status: "pending" | "approved" | "declined" | "cancelled"; note: string | null; decided_by: string | null; decision_note: string | null; entered_by: string | null; created_at: string };
 export const REQUEST_COLS = "id, member_id, from_date, from_part, to_date, to_part, days, status, note, decided_by, decision_note, entered_by, created_at";
 export type SickRow = { id: string; member_id: string; from_date: string; from_part: "full" | "am" | "pm"; to_date: string; to_part: "full" | "am" | "pm"; days: number; status: "reported" | "confirmed" | "dismissed" | "cancelled"; note: string | null; created_at: string };
@@ -130,7 +131,7 @@ export function useLeaveOrg(orgId: string): OrgState {
         supabase.from("leave_orgs").select(ORG_COLS).eq("id", orgId).maybeSingle(),
         loadMembers(supabase, orgId),
         supabase.from("leave_holidays").select("id, holiday_date, name, region, source").eq("org_id", orgId).gte("holiday_date", `${year}-01-01`).order("holiday_date", { ascending: true }).limit(800),
-        supabase.from("leave_closed_days").select("id, closed_date, part, name").eq("org_id", orgId).gte("closed_date", `${year}-01-01`).order("closed_date", { ascending: true }).limit(400),
+        supabase.from("leave_closed_days").select("id, closed_date, part, name, deducts").eq("org_id", orgId).gte("closed_date", `${year}-01-01`).order("closed_date", { ascending: true }).limit(400),
         supabase.from("leave_notify_rules").select("id, event, role, member_id").eq("org_id", orgId).limit(200),
         supabase.from("leave_org_plans").select("plan, tier, seat_limit, source, ends_on").eq("org_id", orgId).maybeSingle(),
         supabase.from("leave_org_features").select("feature, enabled").eq("org_id", orgId),

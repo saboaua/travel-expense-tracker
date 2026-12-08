@@ -19,12 +19,12 @@ eq(ids(noticeRecipients("vacation_approved", [{ event: "vacation_approved", role
 eq(ids(noticeRecipients("vacation_approved", [{ event: "vacation_approved", role: "hr", member_id: null }, { event: "vacation_approved", role: null, member_id: "hr" }], members, "maria")), ["hr"], "each person once");
 
 eq(ids(onlySickViewers(noticeRecipients("sick_reported", [{ event: "sick_reported", role: null, member_id: "jon" }, { event: "sick_reported", role: "hr", member_id: null }], members, "maria"))), ["hr"], "sick detail never reaches a plain employee, even when named");
-for (const k of ["requested", "approved", "declined", "sick_reported", "sick_confirmed"] as const) {
+for (const k of ["requested", "approved", "declined", "edited", "retracted", "sick_reported", "sick_confirmed"] as const) {
   const t = noticeText(k, "Maria", "Harbor", "Vifolio");
   eq(/\d/.test(t.text), false, `${k}: no dates or amounts`);
   eq(t.text.includes("Vifolio"), true, `${k}: uses the app name it is given`);
 }
-for (const item of ["requested", "approved", "declined", "sick_reported", "sick_confirmed"]) {
+for (const item of ["requested", "approved", "declined", "edited", "retracted", "sick_reported", "sick_confirmed"]) {
   const m = pushMessage("leave", { item }, "details", "2026-12-05");
   eq(/\d/.test(m.body) || /@/.test(m.body), false, `phone alert ${item}: no dates, names or amounts`);
   eq(m.body === pushMessage("leave", { item }, "private", "2026-12-05").body, false, `phone alert ${item}: details wording differs from private`);

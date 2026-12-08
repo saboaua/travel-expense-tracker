@@ -8,8 +8,9 @@ export const dynamic = "force-dynamic";
 
 type Body = { action?: unknown; orgId?: unknown; from?: unknown; fromPart?: unknown; to?: unknown; toPart?: unknown; note?: unknown; memberId?: unknown; requestId?: unknown; approve?: unknown; approveNow?: unknown };
 type Req = { id: string; org_id: string; member_id: string; status: string };
+type Me = { id: string; role: string };
 
-/** Ask for time off, answer a request, or cancel one. The database checks who may, counts the days and keeps the balance; this route only adds the notices. */
+/** Ask for time off, change a waiting request, answer one, or cancel / retract one. The database checks who may, counts the days and keeps the balance; this route only adds the notices. */
 export async function POST(request: Request) {
   return withLeaveUser(request, "requests", 120, async ({ supabase, userId }) => {
     const b = (await request.json().catch(() => null)) as Body | null;
@@ -36,10 +37,24 @@ export async function POST(request: Request) {
       if (req) await notifyLeave(b.approve ? "approved" : "declined", req.org_id, req.member_id, actor, origin, req.id);
       return ok();
     }
+    if (b.action === "edit") {
+      if (!isUuid(b.requestId) || !isIsoDate(b.from) || !isIsoDate(b.to) || !isDayPart(b.fromPart) || !isDayPart(b.toPart)) return leaveError("bad_dates");
+      const r = await supabase.rpc("leave_edit_request", { p_request: b.requestId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null });
+      if (r.error) return dbError(r.error.message);
+      const req = await fetchReq(b.requestId);
+      if (req) await notifyLeave("edited", req.org_id, req.member_id, actor, origin, req.id);
+      return ok();
+    }
     if (b.action === "cancel") {
       if (!isUuid(b.requestId)) return leaveError("not_found");
+      const before = await fetchReq(b.requestId); // cancelling an approved request is a retraction: the days go back, and the people who hear about requests are told
       const r = await supabase.rpc("leave_cancel_request", { p_request: b.requestId });
       if (r.error) return dbError(r.error.message);
+      if (before?.status === "approved") {
+        const { data: m } = await supabase.from("leave_members").select("id, role").eq("org_id", before.org_id).eq("user_id", userId).eq("status", "joined").maybeSingle();
+        const by = m as Me | null;
+        await notifyLeave("retracted", before.org_id, before.member_id, actor, origin, before.id, { byStaff: !!by && (by.role === "owner" || by.role === "hr") && by.id !== before.member_id });
+      }
       return ok();
     }
     return leaveError(null);

@@ -8,7 +8,7 @@ export type ExportPerson = { name: string; first_name?: string | null; last_name
 export type ExportSpan = { who: string; from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; days: number; status: string };
 export type LeaveExport = {
   org: string; year: number; sick_included: boolean; people: ExportPerson[]; vacation: ExportSpan[]; sick: ExportSpan[];
-  holidays: { date: string; name: string }[]; closed: { date: string; part: DayPart; name: string }[];
+  holidays: { date: string; name: string }[]; closed: { date: string; part: DayPart; name: string; deducts?: boolean }[];
 };
 
 const PEOPLE_COLS = ["Person", "Days this year", "Carried in", "Bonus", "Taken", "Company closed", "Adjusted", "Left", "Sick days"] as const;
@@ -47,7 +47,7 @@ export async function buildLeaveXlsx(d: LeaveExport, app: string): Promise<Buffe
   const h = wb.addWorksheet("Holidays and closed days");
   h.addRow(["Date", "Name", "Kind"]);
   for (const x of d.holidays) h.addRow([x.date, x.name, "Holiday"]);
-  for (const x of d.closed) h.addRow([x.date, x.name, x.part === "full" ? "Company closed" : `Company closed (${x.part === "am" ? "morning" : "afternoon"})`]);
+  for (const x of d.closed) h.addRow([x.date, x.name, `${x.part === "full" ? "Company closed" : `Company closed (${x.part === "am" ? "morning" : "afternoon"})`}${x.deducts === false ? ", company absorbs it (no days taken)" : ""}`]);
   style(h, [14, 36, 28]);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

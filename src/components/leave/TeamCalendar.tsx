@@ -35,6 +35,8 @@ export function TeamCalendar({ s }: { s: OrgState }) {
   const team = useTeam(s.org!.id, range.from, range.to);
   const holidays = useMemo(() => new Map(s.holidays.map((h) => [h.holiday_date, h.name] as const)), [s.holidays]);
   const closed = useMemo(() => new Map(s.closed.map((c) => [c.closed_date, c.part] as const)), [s.closed]);
+  const deductsOn = useMemo(() => { const m = new Map<string, boolean>(); for (const c of s.closed) m.set(c.closed_date, (m.get(c.closed_date) ?? false) || c.deducts !== false); return m; }, [s.closed]); // date -> does a closure that day come off everyone's days
+  const closedSub = (d: string) => (deductsOn.get(d) === false ? "No days taken" : "Comes off everyone's days");
   const holidaySet = useMemo(() => new Set(holidays.keys()), [holidays]);
 
   // every away day -> who is away and for which part
@@ -66,7 +68,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
     const rows: { key: string; kind: "away" | "holiday" | "closed"; title: string; sub: string; chips: string[] }[] = [];
     const shut = closed.get(d), hol = holidays.get(d);
     const away = byDay.get(d) ?? [];
-    if (shut) rows.push({ key: "closed", kind: "closed", title: `Company closed (${PART_WORD[shut].toLowerCase()})`, sub: "Comes off everyone's days", chips: ["Closure"] });
+    if (shut) rows.push({ key: "closed", kind: "closed", title: `Company closed (${PART_WORD[shut].toLowerCase()})`, sub: closedSub(d), chips: ["Closure"] });
     if (hol) rows.push({ key: "holiday", kind: "holiday", title: hol, sub: "Public holiday", chips: ["Holiday"] });
     for (const a of away) rows.push({ key: a.id, kind: "away", title: a.who, sub: `${a.part === "full" ? "Whole day" : PART_WORD[a.part]}${KIND_WORD[a.kind]}`, chips: [a.status === "pending" ? "Waiting" : "Away"] });
     return rows;
@@ -112,7 +114,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
           <section className="rounded-xl border px-4 md:hidden" data-testid="tc-list">
             <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">{longDate(picked)}</b></div>
             {holidays.get(picked) && <p className="border-b py-2 text-sm">Holiday: {holidays.get(picked)}</p>}
-            {closed.has(picked) && <p className="border-b py-2 text-sm">Company closed ({PART_WORD[closed.get(picked)!].toLowerCase()})</p>}
+            {closed.has(picked) && <p className="border-b py-2 text-sm">Company closed ({PART_WORD[closed.get(picked)!].toLowerCase()}) <span className="text-xs text-muted-foreground">· {closedSub(picked)}</span></p>}
             {dayList.length === 0 ? <p className="py-4 text-sm text-muted-foreground" data-testid="tc-none">No one is away.</p> : (
               <ul className="divide-y">{dayList.map((a) => <li key={a.id} className="flex min-h-12 items-center justify-between gap-2 py-2 text-sm" data-testid="tc-away"><span>{a.who}</span><span className="text-xs text-muted-foreground">{a.part === "full" ? "Whole day" : PART_WORD[a.part]}{KIND_WORD[a.kind]}{a.status === "pending" ? " · waiting" : ""}</span></li>)}</ul>
             )}

@@ -28,7 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       db.from("leave_requests").select(REQUEST_COLS).eq("member_id", member.id).gte("to_date", from).order("from_date", { ascending: false }).limit(200),
       db.from("leave_sick").select(SICK_COLS).eq("member_id", member.id).gte("to_date", from).order("from_date", { ascending: false }).limit(200),
       db.from("leave_holidays").select("holiday_date, name").eq("org_id", member.org_id).gte("holiday_date", from).lt("holiday_date", to).order("holiday_date").limit(500),
-      db.from("leave_closed_days").select("closed_date, part, name").eq("org_id", member.org_id).gte("closed_date", from).lt("closed_date", to).order("closed_date").limit(500),
+      db.from("leave_closed_days").select("closed_date, part, name, deducts").eq("org_id", member.org_id).gte("closed_date", from).lt("closed_date", to).order("closed_date").limit(500),
       db.from("help_topics").select("slug, title, summary, body, sort_order").eq("category", "Vacation & sick leave").eq("published", true).like("slug", "leave-link-%").order("sort_order").limit(50),
     ]);
     if (ledger.error || reqs.error || sick.error) return serverError();

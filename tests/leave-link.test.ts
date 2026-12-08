@@ -4,7 +4,7 @@ import { hotp, newTotpSecret, otpauthUri, totpAt, verifyTotp, stepAt } from "../
 import { hashBackup, looksLikeBackup, newBackupCodes, normalizeBackup } from "../src/lib/leave/link/backup";
 import { cookieName, cookieOptions, hashSession, isSessionValue, newSessionValue, sessionExpired, SESSION_MS } from "../src/lib/leave/link/session";
 import { afterWrongCode, linkStateOf, linkStep } from "../src/lib/leave/link/state";
-import { decisionEmail } from "../src/lib/leave/link/email";
+import { decisionEmail, retractEmail } from "../src/lib/leave/link/email";
 
 let fail = 0;
 const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
@@ -95,6 +95,12 @@ eq("approved text", ["Status: Approved", "Dates: Mon 28 Dec to Wed 30 Dec", "Day
 eq("html escaped", mail.html.includes("Caribbean &lt;Dive&gt;") && !mail.html.includes("<Dive>"), true);
 const no = decisionEmail({ approved: false, org: "A", firstName: null, dates: "d", days: 0.5, by: null, note: null, url: "u", app: "a" });
 eq("declined", [no.subject, no.text.includes("Status: Declined"), no.text.includes("0.5 working days"), no.text.includes("Note")], ["About your time off request", true, true, false]);
+const rt = retractEmail({ org: "Caribbean <Dive>", firstName: "Shaira", dates: "Mon 28 Dec to Wed 30 Dec", days: 3, by: "Marisol", url: "https://x.test/l/abc", app: "Vifolio" });
+eq("retract subject", rt.subject, "Your approved time off was retracted");
+eq("retract text", ["Hi Shaira, Marisol retracted your approved time off.", "Status: Retracted", "Dates: Mon 28 Dec to Wed 30 Dec", "Days given back: 3 working days", "Retracted by: Marisol", "Open my page: https://x.test/l/abc"].every((l) => rt.text.includes(l)), true);
+eq("retract html escaped", rt.html.includes("Caribbean &lt;Dive&gt;") && !rt.html.includes("<Dive>"), true);
+const rt2 = retractEmail({ org: "A", firstName: null, dates: "d", days: 1, by: null, url: "u", app: "a" });
+eq("retract without a name", [rt2.text.includes("Hi, HR retracted"), rt2.text.includes("Retracted by")], [true, false]);
 
 console.log(fail ? `${fail} FAILED` : "leave-link: all checks passed");
 process.exit(fail ? 1 : 0);

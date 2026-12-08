@@ -33,7 +33,13 @@ eq(total("2026-12-21", "full", "2026-12-21", "full"), 1, "one day");
 eq(total("2026-12-26", "full", "2026-12-27", "full"), 0, "a weekend takes nothing");
 eq(total("2026-12-25", "am", "2026-12-25", "am"), 0, "half a holiday takes nothing");
 // parts at the ends
-eq([validParts("2026-12-21", "am", "2026-12-21", "am"), validParts("2026-12-21", "pm", "2026-12-23", "am"), validParts("2026-12-21", "am", "2026-12-23", "full"), validParts("2026-12-21", "full", "2026-12-23", "pm"), validParts("2026-12-23", "full", "2026-12-21", "full"), validParts("nope", "full", "2026-12-21", "full")], [true, true, false, false, false, false], "which parts can start and end a request");
+eq([validParts("2026-12-21", "am", "2026-12-21", "am"), validParts("2026-12-21", "pm", "2026-12-23", "am"), validParts("2026-12-21", "am", "2026-12-23", "full"), validParts("2026-12-21", "full", "2026-12-23", "pm"), validParts("2026-12-23", "full", "2026-12-21", "full"), validParts("nope", "full", "2026-12-21", "full"), validParts("2026-12-21", "am", "2026-12-21", "pm"), validParts("2026-12-21", "x" as DayPart, "2026-12-23", "full")], [true, true, true, true, false, false, false, false], "each end of a longer request is free; one day keeps its rule; bad dates and parts are refused");
+// flexible ends: 16 and 17 Dec 2026 (Wed, Thu)
+for (const [fp, tp, want] of [["pm", "pm", 1], ["pm", "am", 1], ["am", "am", 1], ["am", "pm", 1], ["full", "pm", 1.5], ["am", "full", 1.5], ["full", "full", 2]] as const)
+  eq(total("2026-12-16", fp, "2026-12-17", tp), want, `16 Dec ${fp} to 17 Dec ${tp} takes ${want}`);
+eq(requestLines("2026-12-16", "pm", "2026-12-18", "pm", hol, none).map((l) => [l.part, l.halves]), [["pm", 1], ["full", 2], ["pm", 1]], "afternoon at both ends, whole day between");
+eq(total("2026-12-23", "am", "2026-12-28", "pm"), 2, "morning of the 23rd to afternoon of the 28th, over a holiday and a weekend: 0.5 + 1 + 0.5");
+eq(total("2026-12-24", "pm", "2026-12-28", "pm", hol, new Map<string, DayPart>([["2026-12-24", "pm"]])), 0.5, "a closed afternoon at the start takes nothing again");
 eq([partsOverlap("am", "pm"), partsOverlap("am", "am"), partsOverlap("full", "pm"), partsOverlap("pm", "full")], [false, true, true, true], "overlap");
 eq([fmtDays(14.5), fmtDays(14), fmtDays(0.5)], ["14.5", "14", "0.5"], "days as text");
 eq(total("2026-12-30", "full", "2027-01-04", "full", new Set(["2027-01-01"])), 3, "a request across New Year: 30, 31 Dec and 4 Jan (1 Jan is a holiday)");

@@ -7,6 +7,8 @@ import { useConfirm } from "@/components/ui/confirm";
 import { balanceOf } from "@/lib/leave/allowance";
 import { personName } from "@/lib/leave/person";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Tabs } from "@/components/ui/tabs";
 import { Chip, Msg, RowAction } from "@/components/leave/parts";
 import { postRequest } from "@/components/leave/TimeOffTab";
 import { postSick } from "@/components/leave/SickPanel";
@@ -16,9 +18,11 @@ import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { fmtDays } from "@/lib/leave/days";
 import { memberName, rangeText, STATUS_WORD } from "@/lib/leave/format";
 import { initialsOf } from "@/lib/leave/card";
-import { BriefcaseMedical, CheckCheck, Hourglass, ListChecks } from "lucide-react";
+import { FILTER_WORD, answerLine, canRetract, countByStatus, filterRequests, pageOf, STATUS_FILTERS, type StatusFilter } from "@/lib/leave/request-list";
+import { Ban, BriefcaseMedical, CheckCheck, CircleCheck, Hourglass, LayoutList, ListChecks, CircleX } from "lucide-react";
 import type { OrgState, RequestRow, SickRow } from "@/lib/leave/use-leave";
 
+const FILTER_ICON = { all: LayoutList, pending: Hourglass, approved: CircleCheck, declined: CircleX, cancelled: Ban } as const;
 const TONE = { pending: "warn", approved: "good", declined: "plain", cancelled: "plain" } as const;
 
 /** Requests waiting for you, then the last answered ones. The database decides who can answer which request; a refusal shows as a message. */
@@ -27,11 +31,18 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [reason, setReason] = useState<{ id: string; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<StatusFilter>("all");
+  const [person, setPerson] = useState("all");
+  const [pages, setPages] = useState(1);
   const who = (r: { member_id: string }) => memberName(s.members, r.member_id);
   // a person the business lets approve their own requests (Mixed and ticked on their profile, or everyone) answers their own waiting ones too
   const selfOk = me.role === "owner" || (s.features.self_approve && s.org != null && selfApproves(s.org.approval_mode, me)); // the owner can always answer their own request
   const waiting = s.requests.filter((r) => r.status === "pending" && (r.member_id !== me.id || selfOk)).sort((a, b) => a.from_date.localeCompare(b.from_date));
-  const done = s.requests.filter((r) => r.status !== "pending" && r.member_id !== me.id).slice(0, 15);
+  const staff = me.role === "owner" || me.role === "hr"; // owner and HR see every request, answered or waiting, their own included
+  const done = staff ? [] : s.requests.filter((r) => r.status !== "pending" && r.member_id !== me.id).slice(0, 15);
+  const counts = countByStatus(s.requests, person);
+  const listed = pageOf(filterRequests(s.requests, filter, person), pages);
+  const people = [...s.members].sort((a, b) => personName(a).localeCompare(personName(b)));
 
   // one card for each person, the earliest request first
   const groups = (() => { const m = new Map<string, RequestRow[]>(); for (const r of waiting) m.set(r.member_id, [...(m.get(r.member_id) ?? []), r]); return [...m.entries()].map(([id, rows]) => ({ id, rows })); })();
@@ -69,6 +80,18 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
       if (!res.ok) { setError(res.error); break; }
     }
     setBusy(null);
+    await s.reload();
+  }
+
+  /** Take back an approved request that has not started (owner / HR, anyone's): the days go back on the person's balance. */
+  async function retract(r: RequestRow) {
+    const days = `${fmtDays(r.days)} ${r.days === 1 ? "day" : "days"}`;
+    const mine = r.member_id === me.id;
+    if (!(await confirm({ title: "Retract this approved request?", message: `${who(r)}, ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}. The ${days} go back on ${mine ? "your" : "their"} balance.`, confirmLabel: "Retract", destructive: true }))) return;
+    setBusy(r.id); setError(null);
+    const res = await postRequest({ action: "cancel", requestId: r.id });
+    setBusy(null);
+    if (!res.ok) setError(res.error);
     await s.reload();
   }
 
@@ -127,6 +150,44 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
           );
         })}
       </SetupCard>
+      {staff && (
+        <SetupCard icon={ListChecks} title="All requests" help="Every request in the business, newest first" end={<HeaderChip>{counts[filter]}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid="ap-all">
+          <div className="space-y-2 px-4 py-3">
+            <Tabs label="Filter requests by status" size="md" wrap fullWidth value={filter} onChange={(v) => { setFilter(v as StatusFilter); setPages(1); }} testIdPrefix="ap-filter"
+              options={STATUS_FILTERS.map((f) => ({ id: f, label: FILTER_WORD[f], icon: FILTER_ICON[f], count: counts[f] }))} />
+            <Select aria-label="Person" value={person} onChange={(e) => { setPerson(e.target.value); setPages(1); }} className="h-11" data-testid="ap-person">
+              <option value="all">All people</option>
+              {people.map((m) => <option key={m.id} value={m.id}>{m.id === me.id ? `${personName(m)} (me)` : personName(m)}</option>)}
+            </Select>
+          </div>
+          {listed.shown.length === 0 ? <p className="border-t p-4 text-sm text-muted-foreground" data-testid="ap-all-empty">No requests match.</p> : (
+            <ul className="divide-y border-t">
+              {listed.shown.map((r) => {
+                const by = r.decided_by ? who({ member_id: r.decided_by }) : null;
+                const line = answerLine(r.status, by, r.decision_note);
+                return (
+                  <li key={r.id} className="px-4 py-3 text-sm" data-testid="ap-all-row">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <span className="min-w-0 flex-1 basis-56">
+                        <b className="block truncate text-[15px]">{who(r)}</b>
+                        <span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}</span>
+                        {line && <span className="block text-xs text-muted-foreground">{line}</span>}
+                        {r.note && <span className="block text-xs text-muted-foreground">{r.note}</span>}
+                      </span>
+                      <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}</span>
+                      <Chip tone={TONE[r.status]}>{STATUS_WORD[r.status]}</Chip>
+                      {canRetract(r, me, s.today) && <RowAction disabled={busy === r.id} onClick={() => void retract(r)} aria-label={`Retract ${who(r)}, ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}`} data-testid="ap-retract">Retract</RowAction>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {listed.more > 0 && (
+            <div className="border-t p-3"><Button variant="outline" className="h-11 w-full" onClick={() => setPages((n) => n + 1)} data-testid="ap-show-more">Show more ({listed.more} more)</Button></div>
+          )}
+        </SetupCard>
+      )}
       <SetupCard icon={BriefcaseMedical} title="Sick reports" help="Confirm a report so it counts" end={sickWaiting.length === 0 ? <HeaderChip tone="good">All caught up</HeaderChip> : <HeaderChip>{sickWaiting.length}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid="ap-sick">
         {sickWaiting.length === 0 && <p className="p-4 text-sm text-muted-foreground" data-testid="ap-sick-empty">No sick reports to confirm.</p>}
         {sickWaiting.length > 0 && (

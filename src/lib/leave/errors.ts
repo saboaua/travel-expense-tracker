@@ -16,7 +16,7 @@ const MESSAGES: Record<string, string> = {
   feature_off: "Self-approve and mixed modes are part of a business plan.",
   not_enough: "That is more days than are left. Ask for fewer, or ask HR.",
   overlap: "You already have time off on one of those days.",
-  bad_dates: "Check the dates. On a longer request the first day is a full day or afternoon, and the last is a full day or morning.",
+  bad_dates: "Check the dates. The last day cannot be before the first, and a single day needs one part of the day.",
   no_days: "Those days are weekends, holidays or company closed days, so nothing would come off.",
   not_pending: "That request was already answered or cancelled.",
   past_date: "Pick a date from today on. HR can enter earlier days.",

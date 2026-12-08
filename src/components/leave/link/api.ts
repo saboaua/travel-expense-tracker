@@ -48,7 +48,7 @@ export type LinkData = {
   requests: LinkRequest[];
   sick: LinkSick[];
   holidays: { holiday_date: string; name: string }[];
-  closed: { closed_date: string; part: DayPart; name: string }[];
+  closed: { closed_date: string; part: DayPart; name: string; /** false: the company absorbs it */ deducts?: boolean }[];
   help: LinkHelpTopic[];
 };
 /** What the server sends for GET /data (see src/lib/leave/link/README.md); getData turns it into LinkData. */
@@ -68,6 +68,7 @@ export async function getData(token: string): Promise<Result<LinkData>> {
 
 export type RangeBody = { from: string; to: string; fromPart: DayPart; toPart: DayPart; note?: string };
 export const submitRequest = (token: string, b: RangeBody) => call<{ ok?: boolean; status?: string }>("POST", `${base(token)}/requests`, { action: "submit", ...b });
+export const editRequest = (token: string, requestId: string, b: RangeBody) => call<{ ok?: boolean }>("POST", `${base(token)}/requests`, { action: "edit", requestId, ...b });
 export const cancelRequest = (token: string, requestId: string) => call<{ ok?: boolean }>("POST", `${base(token)}/requests`, { action: "cancel", requestId });
 export const reportSick = (token: string, b: RangeBody) => call<{ ok?: boolean; status?: string }>("POST", `${base(token)}/sick`, { action: "report", ...b });
 export const cancelSick = (token: string, sickId: string) => call<{ ok?: boolean }>("POST", `${base(token)}/sick`, { action: "cancel", sickId });

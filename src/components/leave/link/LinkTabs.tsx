@@ -9,9 +9,11 @@ import { Tabs } from "@/components/ui/tabs";
 import { SetupCard } from "@/components/ui/setup-card";
 import { PlainCard } from "@/components/leave/link/LinkShell";
 import { useConfirm } from "@/components/ui/confirm";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { RequestEditForm, type EditValues } from "@/components/leave/RequestEditForm";
 import { HelpBody } from "@/components/help/HelpBody";
 import { Chip, Field, Msg, Panel } from "@/components/leave/parts";
-import { cancelRequest, cancelSick, reportSick, submitRequest, type LinkData, type LinkRequest, type LinkSick } from "@/components/leave/link/api";
+import { cancelRequest, cancelSick, editRequest, reportSick, submitRequest, type LinkData, type LinkRequest, type LinkSick } from "@/components/leave/link/api";
 import { fmtDays, isIsoDate, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
 import { rangeText, STATUS_WORD } from "@/lib/leave/format";
 import { longDate } from "@/lib/holidays/format";
@@ -64,7 +66,7 @@ export function LinkOverview({ d }: { d: LinkData }) {
         {coming.length === 0 ? <p className="p-4 text-sm text-muted-foreground" data-testid="link-empty">Nothing coming up. Use the Time off tab to ask for days.</p> : (
           <ul className="divide-y">
             {coming.map((x) => x.kind === "closed"
-              ? <Row key={x.key} icon={CalendarOff} tone="#16a34a" title="Company closed" sub={`${longDate(x.c.closed_date)} · ${x.c.name}`} end={<Chip>Closed</Chip>} />
+              ? <Row key={x.key} icon={CalendarOff} tone="#16a34a" title="Company closed" sub={`${longDate(x.c.closed_date)} · ${x.c.name}${x.c.deducts === false ? " · No days taken" : ""}`} end={<Chip>Closed</Chip>} />
               : <Row key={x.key} icon={Palmtree} tone="#0b57ff" title={`Vacation · ${dayWord(x.r.days)}`} sub={rangeText(x.r.from_date, x.r.from_part, x.r.to_date, x.r.to_part)} end={<Chip tone={REQ_TONE[x.r.status]}>{STATUS_WORD[x.r.status]}</Chip>} />)}
           </ul>
         )}
@@ -86,6 +88,7 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
+  const [editing, setEditing] = useState<LinkRequest | null>(null);
   const sick = kind === "sick";
   const single = !!from && (!to || to === from);
   const end = to || from;
@@ -111,13 +114,25 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
     await reload();
   }
   async function cancel(r: LinkRequest | LinkSick, isSick: boolean) {
-    const yes = await confirm({ title: isSick ? "Take this report back?" : "Cancel this request?", message: rangeText(r.from_date, r.from_part, r.to_date, r.to_part), confirmLabel: isSick ? "Take back" : "Cancel request", destructive: true });
+    const retract = !isSick && (r as LinkRequest).status === "approved"; // an approved request that has not started: the days go back
+    const range = rangeText(r.from_date, r.from_part, r.to_date, r.to_part);
+    const yes = await confirm(retract
+      ? { title: "Retract this approved request?", message: `${range}. The ${dayWord(r.days)} go back on your balance.`, confirmLabel: "Retract", destructive: true }
+      : { title: isSick ? "Take this report back?" : "Cancel this request?", message: range, confirmLabel: isSick ? "Take back" : "Cancel request", destructive: true });
     if (!yes) return;
     setBusy(true); setError(null); setOkMsg(null);
     const res = isSick ? await cancelSick(token, r.id) : await cancelRequest(token, r.id);
     setBusy(false);
     if (!res.ok) { if (res.status === 401) return onSessionLost(); return fail(res); }
+    if (retract) setOkMsg("Retracted. The days are back on your balance.");
     await reload();
+  }
+  async function saveEdit(r: LinkRequest, v: EditValues): Promise<string | null> {
+    const res = await editRequest(token, r.id, { from: v.from, to: v.to, fromPart: v.fromPart, toPart: v.toPart, note: v.note || undefined });
+    if (!res.ok) { if (res.status === 401) { onSessionLost(); return null; } return res.error ? humanError(res.error) : "That did not work. Check your connection and try again."; }
+    setEditing(null); setOkMsg("Saved. Your request is still waiting for an answer.");
+    await reload();
+    return null;
   }
   const mineReq = d.requests.filter((r) => r.status === "pending" || (r.status === "approved" && r.from_date >= d.today));
   const mineSick = d.sick.filter((r) => r.status === "reported");
@@ -131,14 +146,14 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
           <Tabs label="Kind of time off" size="lg" fullWidth semantics="group" value={kind} onChange={(v) => { setKind(v as typeof kind); setError(null); setOkMsg(null); }} options={[{ id: "vacation", label: "Vacation", icon: Palmtree, iconTone: "travel" }, { id: "sick", label: "Sick", icon: HeartPulse, iconTone: "security" }]} />
           <div className="grid grid-cols-2 gap-2">
             <Field id="lk-from" label={single ? "Day" : "First day"}><Input id="lk-from" type="date" value={from} min={sick ? undefined : d.today} max={sick ? d.today : undefined} onChange={(e) => { setFrom(e.target.value); if (to && e.target.value > to) setTo(e.target.value); }} className="h-12" data-testid="lk-from" /></Field>
-            <Field id="lk-to" label="Last day (if longer)"><Input id="lk-to" type="date" value={to} min={from || (sick ? undefined : d.today)} max={sick ? d.today : undefined} onChange={(e) => { setTo(e.target.value); if (e.target.value && e.target.value !== from) { if (fromPart === "am") setFromPart("full"); if (toPart === "pm") setToPart("full"); } }} className="h-12" data-testid="lk-to" /></Field>
+            <Field id="lk-to" label="Last day (if longer)"><Input id="lk-to" type="date" value={to} min={from || (sick ? undefined : d.today)} max={sick ? d.today : undefined} onChange={(e) => { setTo(e.target.value); }} className="h-12" data-testid="lk-to" /></Field>
           </div>
           {single ? (
             <Field id="lk-part" label="Part of the day"><Select id="lk-part" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="am">Morning</option><option value="pm">Afternoon</option></Select></Field>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              <Field id="lk-fpart" label="First day"><Select id="lk-fpart" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="pm">Afternoon only</option></Select></Field>
-              <Field id="lk-tpart" label="Last day"><Select id="lk-tpart" value={toPart} onChange={(e) => setToPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="am">Morning only</option></Select></Field>
+              <Field id="lk-fpart" label="First day"><Select id="lk-fpart" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
+              <Field id="lk-tpart" label="Last day"><Select id="lk-tpart" value={toPart} onChange={(e) => setToPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
             </div>
           )}
           <Field id="lk-note" label={sick ? "Reason (optional)" : "Note (optional)"}><Input id="lk-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="lk-note" /></Field>
@@ -148,7 +163,7 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
               {sick
                 ? (days === 0 ? "Those are weekends, holidays or company closed days, so there is nothing to report." : <b>{dayWord(days)}</b>)
                 : <><b>{dayWord(days)}</b> come off.{left != null && <> You will have <b>{fmtDays(left - days)}</b> left.</>}</>}
-              <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">{lines.filter((l) => l.halves === 0).map((l) => <li key={l.date}>{rangeText(l.date, l.part, l.date, l.part)}: not counted ({WHY[l.why]})</li>)}</ul>
+              <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">{lines.filter((l) => l.halves === 0 || l.part !== "full").map((l) => <li key={l.date}>{rangeText(l.date, l.part, l.date, l.part)}{l.halves === 0 ? `: not counted (${WHY[l.why]})` : l.halves === 1 ? ": half a day" : ""}</li>)}</ul>
               {!sick && left != null && days > left && <p className="mt-1 text-xs font-semibold text-red-700 dark:text-red-300">That is more than the {fmtDays(left)} days available.</p>}
             </div>
           )}
@@ -162,12 +177,20 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
             {open.map(({ r, sick: s }) => (
               <Row key={r.id} icon={s ? HeartPulse : Palmtree} tone={s ? "#7c3aed" : "#0b57ff"} title={rangeText(r.from_date, r.from_part, r.to_date, r.to_part)} sub={`${s ? "Sick" : "Vacation"} · ${dayWord(r.days)}`}
                 end={<Chip tone={s ? SICK_TONE[(r as LinkSick).status] : REQ_TONE[(r as LinkRequest).status]}>{s ? SICK_WORD[(r as LinkSick).status] : STATUS_WORD[(r as LinkRequest).status]}</Chip>}>
-                <Button variant="outline" size="sm" className="mt-2 text-red-700 dark:text-red-300" disabled={busy} onClick={() => void cancel(r, s)} data-testid="lk-cancel">{s ? "Take back" : "Cancel request"}</Button>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {!s && (r as LinkRequest).status === "pending" && <Button variant="outline" size="sm" disabled={busy} onClick={() => setEditing(r as LinkRequest)} data-testid="lk-edit">Edit</Button>}
+                  <Button variant="outline" size="sm" className="text-red-700 dark:text-red-300" disabled={busy} onClick={() => void cancel(r, s)} data-testid="lk-cancel">{s ? "Take back" : (r as LinkRequest).status === "approved" ? "Retract" : "Cancel request"}</Button>
+                </div>
               </Row>
             ))}
           </ul>
         )}
       </SetupCard>
+      {editing && (
+        <BottomSheet title="Change request" onClose={() => setEditing(null)} testId="lk-edit-sheet">
+          <RequestEditForm initial={editing} holidays={holidays} closed={closed} left={d.balance ? d.balance.available + editing.days : null} minDate={d.today} onSave={(v) => saveEdit(editing, v)} onCancel={() => setEditing(null)} idPrefix="lk-ed" />
+        </BottomSheet>
+      )}
     </div>
   );
 }

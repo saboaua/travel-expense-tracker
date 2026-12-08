@@ -22,13 +22,14 @@ export function eachDay(from: string, to: string): string[] {
 const halvesOf = (p: DayPart) => (p === "full" ? new Set(["am", "pm"]) : new Set([p]));
 
 /**
- * Can this pair of parts start and end a request? A single day may be any part. On a longer request the first day is a
- * full day or the afternoon, and the last day is a full day or the morning.
+ * Can this pair of parts start and end a request? A single day may be any part (two parts of one day must agree unless one is the whole day).
+ * On a longer request each end is free: the first day and the last day may each be the whole day, the morning or the afternoon, in any mix.
+ * The days between are always whole.
  */
 export function validParts(from: string, fromPart: DayPart, to: string, toPart: DayPart): boolean {
   if (!isIsoDate(from) || !isIsoDate(to) || to < from) return false;
   if (from === to) return fromPart === toPart || toPart === "full" || fromPart === "full";
-  return fromPart !== "am" && toPart !== "pm";
+  return isDayPart(fromPart) && isDayPart(toPart);
 }
 
 /**
