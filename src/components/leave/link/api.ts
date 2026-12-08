@@ -51,7 +51,20 @@ export type LinkData = {
   closed: { closed_date: string; part: DayPart; name: string }[];
   help: LinkHelpTopic[];
 };
-export const getData = (token: string) => call<LinkData>("GET", `${base(token)}/data`);
+/** What the server sends for GET /data (see src/lib/leave/link/README.md); getData turns it into LinkData. */
+type ServerData = {
+  today: string; year: number; me: { first_name: string | null; last_name: string | null };
+  balance: (Omit<LinkBalance, "total"> & { bonus?: number; extra?: number }) | null;
+  requests: LinkRequest[]; sick: LinkSick[]; holidays: LinkData["holidays"]; closures: LinkData["closed"];
+  help: { slug: string; title: string; body: string }[];
+};
+export async function getData(token: string): Promise<Result<LinkData>> {
+  const r = await call<ServerData>("GET", `${base(token)}/data`);
+  if (!r.ok) return r;
+  const d = r.data;
+  const name = [d.me?.first_name, d.me?.last_name].filter(Boolean).join(" ").trim();
+  return { ...r, data: { today: d.today, year: d.year, person: { name, approverName: null }, balance: d.balance, requests: d.requests, sick: d.sick, holidays: d.holidays, closed: d.closures, help: d.help.map((h) => ({ id: h.slug, slug: h.slug, title: h.title, body: h.body })) } };
+}
 
 export type RangeBody = { from: string; to: string; fromPart: DayPart; toPart: DayPart; note?: string };
 export const submitRequest = (token: string, b: RangeBody) => call<{ ok?: boolean; status?: string }>("POST", `${base(token)}/requests`, { action: "submit", ...b });
