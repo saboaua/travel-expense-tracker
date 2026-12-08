@@ -6,7 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toneStyle, type IconTone } from "@/lib/icon-tones";
 
-export type TabOption = { id: string; label: React.ReactNode; icon?: LucideIcon; count?: number; href?: string; /** Colors the icon with its feature's color */ iconTone?: IconTone; disabled?: boolean };
+export type TabOption = { id: string; label: React.ReactNode; icon?: LucideIcon; count?: number; /** Shows the count as a filled bubble, for something waiting on you */ badge?: boolean; href?: string; /** Colors the icon with its feature's color */ iconTone?: IconTone; disabled?: boolean };
 
 /**
  * The one tab control: a soft track with a raised selected tab. `lg` switches between views (Business / Personal,
@@ -62,7 +62,7 @@ export function Tabs({ options, value, onChange, label, size = "md", fullWidth =
     <>
       {o.icon && <o.icon style={o.iconTone ? toneStyle(o.iconTone) : undefined} className={cn(size === "lg" ? "h-5 w-5" : "h-4 w-4", o.iconTone ? "tone-ink" : on && "text-primary")} aria-hidden="true" />}
       {o.label}
-      {o.count !== undefined && <span className="text-xs font-normal opacity-70">{o.count}</span>}
+      {o.count !== undefined && (o.badge ? <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold leading-5 tabular-nums text-primary-foreground" aria-label={`${o.count} waiting`}>{o.count}</span> : <span className="text-xs font-normal opacity-70">{o.count}</span>)}
     </>
   );
   const track = chips ? cn("-mx-4 flex w-auto gap-2 overflow-x-auto overscroll-x-contain px-4 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:flex-wrap md:overflow-visible md:px-0 data-[more=1]:[mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)] md:data-[more=1]:[mask-image:none]", className) : cn("relative flex max-w-full overflow-x-auto overscroll-x-contain rounded-2xl bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", size !== "lg" && "rounded-xl", fullWidth ? "w-full" : "w-full sm:inline-flex sm:w-auto", size === "sm" && !wrap && "w-auto p-0.5", wrap && "flex-wrap gap-0.5 overflow-visible p-0.5", className);

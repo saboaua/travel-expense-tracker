@@ -8,9 +8,11 @@ import { CalendarDays, CalendarOff, Hourglass, type LucideIcon } from "lucide-re
 import { Chip, RoleBadge } from "@/components/leave/parts";
 import { balanceOf } from "@/lib/leave/allowance";
 import { fmtDays } from "@/lib/leave/days";
-import { nameOf, rangeText } from "@/lib/leave/format";
+import { rangeText } from "@/lib/leave/format";
 import { balanceShares } from "@/lib/leave/overview";
 import { initialsOf } from "@/lib/leave/card";
+import { personName } from "@/lib/leave/person";
+import { TeamCalendar } from "@/components/leave/TeamCalendar";
 import { useTeam } from "@/lib/leave/use-team";
 import type { OrgState } from "@/lib/leave/use-leave";
 import { Button } from "@/components/ui/button";
@@ -39,10 +41,11 @@ export function OverviewTab({ s }: { s: OrgState; go?: (tab: string) => void }) 
   const next = s.requests.filter((r) => r.member_id === me.id && r.status === "approved" && r.to_date >= s.today).sort((a, c) => a.from_date.localeCompare(c.from_date))[0];
   const today = useTeam(s.org!.id, s.today, s.today);
   const away = today.rows.filter((r) => r.status === "approved");
-  const approver = s.members.find((m) => m.id === me.approver_id)?.email ?? null;
+  const approverRow = s.members.find((m) => m.id === me.approver_id);
+  const approver = approverRow ? personName(approverRow) : null;
   const modeText = s.org!.approval_mode === "approvers" ? "Approvers answer every request." : s.org!.approval_mode === "self" ? "Everyone approves their own requests." : "Some people approve their own requests.";
   const share = balanceShares({ left: b.left, taken: b.taken, closed: b.closed, pending });
-  const who = nameOf(me.email);
+  const who = personName(me);
   return (
     <div className="grid gap-3 lg:grid-cols-12" data-testid="leave-overview">
       <section className="space-y-5 rounded-2xl border bg-card p-4 md:p-6 lg:col-span-7" aria-label="Your days" data-testid="ov-hero">
@@ -87,7 +90,7 @@ export function OverviewTab({ s }: { s: OrgState; go?: (tab: string) => void }) 
         ) : <p className="text-sm text-muted-foreground">You are not on the vacation schedule, so you have no days to track.</p>}
         <div className="space-y-1 border-t pt-3 text-sm">
           {next && <p data-testid="ov-next"><span className="text-muted-foreground">Next time off: </span>{rangeText(next.from_date, next.from_part, next.to_date, next.to_part)}</p>}
-          {approver && <p className="text-muted-foreground">Your requests go to <b className="text-foreground">{nameOf(approver)}</b>. {modeText}</p>}
+          {approver && <p className="text-muted-foreground">Your requests go to <b className="text-foreground">{approver}</b>. {modeText}</p>}
           {!approver && <p className="text-muted-foreground">{modeText}</p>}
         </div>
       </section>
@@ -122,6 +125,7 @@ export function OverviewTab({ s }: { s: OrgState; go?: (tab: string) => void }) 
         </div>
         {!today.loading && away.length === 0 && <Chip>Full team available</Chip>}
       </section>
+      <div className="lg:col-span-12"><TeamCalendar s={s} /></div>
       {history && (
         <BottomSheet title="Your days" onClose={() => setHistory(false)} testId="ov-history" tall>
           <div className="space-y-4 pb-4">

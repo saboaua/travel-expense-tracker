@@ -10,7 +10,8 @@ import { Chip, Field, Msg, Panel } from "@/components/leave/parts";
 import { useConfirm } from "@/components/ui/confirm";
 import { balanceOf } from "@/lib/leave/allowance";
 import { fmtDays, isIsoDate, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
-import { nameOf, rangeText, STATUS_WORD } from "@/lib/leave/format";
+import { rangeText, STATUS_WORD } from "@/lib/leave/format";
+import { personName } from "@/lib/leave/person";
 import { can } from "@/lib/leave/permissions";
 import { leaveMessage } from "@/lib/leave/errors";
 import type { OrgState, RequestRow } from "@/lib/leave/use-leave";
@@ -31,8 +32,8 @@ export function TimeOffTab({ s }: { s: OrgState }) {
   const [kind, setKind] = useState<"vacation" | "sick">("vacation");
   return (
     <div className="space-y-3" data-testid="leave-timeoff-tab">
-      <Tabs label="Kind of time off" value={kind} onChange={(v) => setKind(v as typeof kind)} size="sm" fullWidth semantics="group" options={[{ id: "vacation", label: "Vacation" }, { id: "sick", label: "Sick" }]} />
-      {kind === "vacation" ? <VacationPanel s={s} /> : <SickPanel s={s} />}
+      <Tabs label="Kind of time off" value={kind} onChange={(v) => setKind(v as typeof kind)} size="sm" semantics="group" options={[{ id: "vacation", label: "Vacation" }, { id: "sick", label: "Sick" }]} />
+      {kind === "vacation" ? <VacationPanel s={s} /> : <div className="max-w-2xl"><SickPanel s={s} /></div>}
     </div>
   );
 }
@@ -90,10 +91,12 @@ function VacationPanel({ s }: { s: OrgState }) {
   return (
     <div className="space-y-3" data-testid="leave-timeoff">
       <Msg error={error} note={okMsg} testId="timeoff" />
+      <div className="grid items-start gap-3 lg:grid-cols-2">
       <form onSubmit={send}>
-        <Panel title="Ask for time off" hint={left == null ? undefined : `${fmtDays(bal.available)} days available${pendingDays ? `, ${fmtDays(pendingDays)} already waiting` : ""}.`} testId="leave-request-form">
+        <Panel title="Ask for time off" hint={staff ? "Ask for yourself, or save time off for someone else." : "Pick the days. You see what comes off before you send."} testId="leave-request-form">
+          {left != null && <p className="w-fit rounded-md bg-muted px-2 py-1 text-xs font-medium tabular-nums" data-testid="to-available">{fmtDays(bal.available)} days available{pendingDays ? ` · ${fmtDays(pendingDays)} waiting` : ""}</p>}
           {staff && people.length > 1 && (
-            <Field id="to-for" label="For"><Select id="to-for" value={forId} onChange={(e) => setForId(e.target.value)} className="h-12" data-testid="to-for">{people.map((m) => <option key={m.id} value={m.id}>{m.id === me.id ? "Me" : nameOf(m.email)}</option>)}</Select></Field>
+            <Field id="to-for" label="For"><Select id="to-for" value={forId} onChange={(e) => setForId(e.target.value)} className="h-12" data-testid="to-for">{people.map((m) => <option key={m.id} value={m.id}>{m.id === me.id ? `Me (${personName(m)})` : personName(m)}</option>)}</Select></Field>
           )}
           <div className="grid grid-cols-2 gap-2">
             <Field id="to-from" label={single ? "Day" : "First day"}><Input id="to-from" type="date" value={from} min={own ? s.today : undefined} onChange={(e) => { setFrom(e.target.value); if (to && e.target.value > to) setTo(e.target.value); }} className="h-12" data-testid="to-from" /></Field>
@@ -121,12 +124,12 @@ function VacationPanel({ s }: { s: OrgState }) {
           <Button type="submit" className="h-11 w-full" disabled={busy || !ready} data-testid="to-send">{own || !staff ? "Send request" : "Save for them"}</Button>
         </Panel>
       </form>
-      <section className="rounded-2xl border bg-card px-4" data-testid="leave-my-requests">
-        <div className="flex min-h-12 items-center border-b py-2"><b className="text-[15px]">Your requests</b></div>
-        {mine.length === 0 ? <p className="py-4 text-sm text-muted-foreground" data-testid="to-empty">Nothing yet. Pick the days above to ask for time off.</p> : (
+      <section className="rounded-2xl border bg-card" data-testid="leave-my-requests">
+        <div className="flex min-h-12 items-center justify-between gap-2 border-b px-4 py-2"><b className="text-[15px]">Your requests</b><span className="text-xs tabular-nums text-muted-foreground">{mine.length} {mine.length === 1 ? "entry" : "entries"}</span></div>
+        {mine.length === 0 ? <p className="p-4 text-sm text-muted-foreground" data-testid="to-empty">Nothing yet. Pick the days above to ask for time off.</p> : (
           <ul className="divide-y">
             {mine.map((r) => (
-              <li key={r.id} className="flex min-h-14 flex-wrap items-center gap-2 py-2 text-sm" data-testid="to-row">
+              <li key={r.id} className="flex min-h-14 flex-wrap items-center gap-2 px-4 py-2 text-sm" data-testid="to-row">
                 <span className="min-w-0 flex-1">
                   <span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part)}</span>
                   <span className="block text-xs text-muted-foreground">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}{r.decision_note ? ` · ${r.decision_note}` : ""}</span>
@@ -140,6 +143,7 @@ function VacationPanel({ s }: { s: OrgState }) {
           </ul>
         )}
       </section>
+      </div>
     </div>
   );
 }

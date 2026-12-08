@@ -10,7 +10,6 @@ import { ApprovalsTab } from "@/components/leave/ApprovalsTab";
 import { ManageTab } from "@/components/leave/ManageTab";
 import { Msg } from "@/components/leave/parts";
 import { OverviewTab } from "@/components/leave/OverviewTab";
-import { TeamCalendar } from "@/components/leave/TeamCalendar";
 import { TimeOffTab } from "@/components/leave/TimeOffTab";
 import { leaveMessage } from "@/lib/leave/errors";
 import { ROLE_LABEL, can } from "@/lib/leave/permissions";
@@ -31,8 +30,7 @@ export function LeaveOrgPage({ id, tab: startTab, from }: { id: string; /** Whic
   const options = useMemo(() => [
     { id: "overview", label: "Overview" },
     ...(asks ? [{ id: "timeoff", label: "Time off" }] : []),
-    ...(answers ? [{ id: "approvals", label: "Approvals", count: s.waiting + s.sickWaiting > 0 ? s.waiting + s.sickWaiting : undefined }] : []),
-    { id: "calendar", label: "Calendar" },
+    ...(answers ? [{ id: "approvals", label: "Approvals", count: s.waiting + s.sickWaiting > 0 ? s.waiting + s.sickWaiting : undefined, badge: true }] : []),
     ...(manages ? [{ id: "manage", label: "Manage" }] : []),
   ], [asks, answers, manages, s.waiting, s.sickWaiting]);
   const active = options.some((o) => o.id === tab) ? tab : "overview";
@@ -58,11 +56,10 @@ export function LeaveOrgPage({ id, tab: startTab, from }: { id: string; /** Whic
             </div>
           )}
           <Tabs options={options} value={active} onChange={setTab} label="Business sections" fullWidth />
-          <div role="tabpanel" className={active === "calendar" || active === "overview" ? "md:!max-w-none" : undefined} data-testid="leave-panel" aria-label={options.find((o) => o.id === active)?.label as string}>
+          <div role="tabpanel" className={active === "overview" || active === "timeoff" ? "md:!max-w-none" : undefined} data-testid="leave-panel" aria-label={options.find((o) => o.id === active)?.label as string}>
             {active === "overview" && <OverviewTab s={s} go={setTab} />}
             {active === "timeoff" && asks && <TimeOffTab s={s} />}
             {active === "approvals" && answers && <ApprovalsTab s={s} />}
-            {active === "calendar" && <TeamCalendar s={s} />}
             {active === "manage" && manages && <ManageTab s={s} />}
           </div>
         </>
