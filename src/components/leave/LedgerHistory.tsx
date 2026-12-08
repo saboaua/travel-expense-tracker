@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fmtDays } from "@/lib/leave/days";
-import { KIND_LABEL, ledgerWarnings, type HistoryLine } from "@/lib/leave/ledger-check";
+import { KIND_LABEL, ledgerWarnings, withoutCancelled, type HistoryLine } from "@/lib/leave/ledger-check";
 
 type Check = { daysPerYear: number | null; defaultDays: number; extraDays: number; startYear: number };
 
@@ -13,16 +13,28 @@ type Check = { daysPerYear: number | null; defaultDays: number; extraDays: numbe
  */
 export function LedgerHistory({ memberId, year, tick, title, check }: { memberId: string; year: number; tick?: unknown; title: string; check?: Check }) {
   const [rows, setRows] = useState<HistoryLine[] | null>(null);
+  const [shut, setShut] = useState<Map<string, string>>(new Map());
   useEffect(() => {
     let live = true;
     setRows(null);
-    createClient().from("leave_ledger").select("id, kind, days, note, period, created_at").eq("member_id", memberId).eq("year", year).order("created_at", { ascending: true }).limit(500)
-      .then(({ data, error }) => { if (live) setRows(error ? [] : ((data ?? []) as unknown as HistoryLine[]).map((r) => ({ ...r, days: Number(r.days) }))); });
+    createClient().from("leave_ledger").select("id, kind, days, note, period, created_at, ref").eq("member_id", memberId).eq("year", year).order("created_at", { ascending: true }).limit(500)
+      .then(async ({ data, error }) => {
+        const list = error ? [] : ((data ?? []) as unknown as HistoryLine[]).map((r) => ({ ...r, days: Number(r.days) }));
+        const refs = list.filter((r) => r.kind === "closed" && r.ref).map((r) => r.ref as string);
+        const days = new Map<string, string>();
+        if (refs.length) {
+          const { data: c } = await createClient().from("leave_closed_days").select("id, closed_date").in("id", refs);
+          for (const x of (c ?? []) as { id: string; closed_date: string }[]) days.set(x.id, x.closed_date);
+        }
+        if (live) { setShut(days); setRows(list); }
+      });
     return () => { live = false; };
   }, [memberId, year, tick]);
   if (!rows) return <p className="text-xs text-muted-foreground" role="status">Loading…</p>;
   const warnings = check ? ledgerWarnings(rows, check, year) : [];
   const total = rows.reduce((n, r) => n + r.days, 0);
+  const { lines: shown, hidden } = withoutCancelled(rows);
+  const dayOf = (r: HistoryLine) => (r.kind === "closed" && r.ref && shut.get(r.ref) ? `Closed ${when(`${shut.get(r.ref)}T12:00:00`)}` : null);
   const signed = (n: number) => `${n > 0 ? "+" : ""}${fmtDays(n)}`;
   const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
   return (
@@ -35,12 +47,13 @@ export function LedgerHistory({ memberId, year, tick, title, check }: { memberId
       )}
       {rows.length === 0 ? <p className="text-xs text-muted-foreground">No days have been added for {year} yet.</p> : (
         <ul className="divide-y rounded-xl border text-sm">
-          {rows.map((r, i) => (
+          {shown.map((r, i) => (
             <li key={r.id ?? i} className="flex items-start justify-between gap-3 px-3 py-2">
-              <span className="min-w-0"><b className="block text-[13px]">{KIND_LABEL[r.kind] ?? r.kind}</b><span className="block text-xs text-muted-foreground">{[when(r.created_at), r.note && r.note !== KIND_LABEL[r.kind] ? r.note : null].filter(Boolean).join(" · ")}</span></span>
+              <span className="min-w-0"><b className="block text-[13px]">{KIND_LABEL[r.kind] ?? r.kind}</b><span className="block text-xs text-muted-foreground">{[dayOf(r) ?? when(r.created_at), r.note && r.note !== KIND_LABEL[r.kind] ? r.note : null].filter(Boolean).join(" · ")}</span></span>
               <b className={`shrink-0 tabular-nums ${r.days < 0 ? "text-red-700" : ""}`}>{signed(r.days)}</b>
             </li>
           ))}
+          {hidden > 0 && <li className="px-3 py-2 text-xs text-muted-foreground" data-testid="ledger-cancelled">{hidden} cancelled {hidden === 1 ? "request is" : "requests are"} not listed: the days went back.</li>}
           <li className="flex items-center justify-between px-3 py-2 font-extrabold"><span>Days left</span><span className="tabular-nums">{fmtDays(total)}</span></li>
         </ul>
       )}

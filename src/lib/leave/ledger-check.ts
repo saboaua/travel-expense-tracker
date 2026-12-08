@@ -1,7 +1,7 @@
 import type { LedgerKind } from "@/lib/leave/allowance";
 
 /** One line of a person's days for a year, as the database keeps it. */
-export type HistoryLine = { id?: string; kind: LedgerKind; days: number; note?: string | null; period?: string | null; created_at?: string | null };
+export type HistoryLine = { id?: string; kind: LedgerKind; days: number; note?: string | null; period?: string | null; created_at?: string | null; ref?: string | null };
 
 export const KIND_LABEL: Record<LedgerKind, string> = {
   allowance: "Yearly days", carry: "Carried in from last year", extra: "Extra days for years in the company", bonus: "Bonus day for no sick leave",
@@ -27,4 +27,15 @@ export function ledgerWarnings(lines: readonly HistoryLine[], set: { daysPerYear
   const seen = new Set<string>();
   for (const l of of("bonus")) { const p = l.period ?? ""; if (p && seen.has(p)) { out.push(`The bonus for ${p} was added twice.`); break; } seen.add(p); }
   return out;
+}
+
+/**
+ * Hide requests that were taken and then given back in full (cancelled or retracted): they net to nothing, and the days are back.
+ * `hidden` is how many such requests were left out of the list.
+ */
+export function withoutCancelled<T extends HistoryLine>(lines: readonly T[]): { lines: T[]; hidden: number } {
+  const net = new Map<string, number>();
+  for (const l of lines) if ((l.kind === "taken" || l.kind === "giveback") && l.ref) net.set(l.ref, (net.get(l.ref) ?? 0) + l.days);
+  const gone = new Set([...net].filter(([, n]) => n === 0).map(([r]) => r));
+  return { lines: lines.filter((l) => !((l.kind === "taken" || l.kind === "giveback") && l.ref && gone.has(l.ref))), hidden: gone.size };
 }

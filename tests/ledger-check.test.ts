@@ -1,4 +1,4 @@
-import { ledgerWarnings, type HistoryLine } from "../src/lib/leave/ledger-check";
+import { ledgerWarnings, withoutCancelled, type HistoryLine } from "../src/lib/leave/ledger-check";
 let fails = 0;
 const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fails++; console.error("FAIL", m, a, b); } };
 const set = { daysPerYear: null, defaultDays: 20, extraDays: 2, startYear: 2020 };
@@ -8,5 +8,8 @@ eq(ledgerWarnings([...ok, { kind: "extra", days: 2 }], set, 2026).length, 2, "ex
 eq(ledgerWarnings([{ kind: "extra", days: 3 }], { ...set, extraDays: 0 }, 2026), ["Extra days of 3 are in the list, but none are set for the person."], "extra with none set");
 eq(ledgerWarnings([{ kind: "carry", days: 4 }], { ...set, startYear: 2026 }, 2026), ["Days are carried in, but the person started this year."], "new person carrying");
 eq(ledgerWarnings([{ kind: "bonus", days: 1, period: "a" }, { kind: "bonus", days: 1, period: "b" }, { kind: "bonus", days: 1, period: "c" }], set, 2026)[0], "3 bonus days for no sick leave in one year: two is the most (one per half year).", "three bonuses");
+const wc = withoutCancelled([{ kind: "taken", days: -0.5, ref: "a" }, { kind: "giveback", days: 0.5, ref: "a" }, { kind: "taken", days: -1, ref: "b" }, { kind: "allowance", days: 25 }]);
+eq(wc.hidden, 1, "one cancelled request hidden");
+eq(wc.lines.map((l) => l.kind), ["taken", "allowance"], "the rest stays");
 if (fails) process.exit(1);
 console.log("ledger-check ok");
