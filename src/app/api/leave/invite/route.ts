@@ -9,6 +9,8 @@ import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { proRate } from "@/lib/leave/allowance";
 import { isIsoDate } from "@/lib/leave/days";
 import { todayISO } from "@/lib/utils";
+import { ensureToken, linkUrl } from "@/lib/leave/link/manage";
+import { serviceDb } from "@/lib/leave/link/server";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +28,7 @@ async function mail(to: string, org: string, by: string | null, origin: string) 
 /** Adds a person to a business, or sends their invite again. The database checks who may do it and how many places are left. */
 export async function POST(request: Request) {
   return withLeaveUser(request, "invite", 60, async ({ supabase, userId }) => {
-    const b = (await request.json().catch(() => null)) as (Body & { resend?: unknown; memberId?: unknown }) | null;
+    const b = (await request.json().catch(() => null)) as (Body & { resend?: unknown; memberId?: unknown; access?: unknown }) | null;
     if (!b) return leaveError(null);
     const origin = new URL(request.url).origin;
     const { data: me } = await supabase.from("profiles").select("first_name, full_name").eq("id", userId).maybeSingle();
@@ -43,7 +45,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, emailed: sent.ok }, { headers: { "Cache-Control": "no-store" } });
     }
 
-    if (!isUuid(b.orgId) || typeof b.email !== "string" || !isRole(b.role) || b.role === "owner") return leaveError("bad_role");
+    const link = b.access === "link";
+    if (link && b.role == null) b.role = "employee";
+    if (!isUuid(b.orgId) || typeof b.email !== "string" || !isRole(b.role) || b.role === "owner" || (link && b.role !== "employee" && b.role !== "view")) return leaveError("bad_role");
     const start = isIsoDate(b.start) ? b.start : todayISO();
     const days = b.days == null ? null : num(b.days, 100);
     const carried = b.carried == null ? 0 : num(b.carried, 100);
@@ -53,6 +57,7 @@ export async function POST(request: Request) {
     const r = await supabase.rpc("leave_add_member", {
       p_org: b.orgId, p_email: b.email, p_role: b.role, p_can_approve: b.canApprove === true, p_can_export: b.canExport === true, p_approves_own: b.approvesOwn === true,
       p_on_schedule: b.onSchedule !== false, p_approver: isUuid(b.approverId) ? b.approverId : null, p_start: start, p_allowance: allowance, p_carried: carried, p_days_per_year: days,
+      ...(link ? { p_access: "link" } : {}),
     });
     if (r.error) return dbError(r.error.message);
     // A custom role is given right after: it sets the built-in role and extras from the role itself
@@ -68,6 +73,13 @@ export async function POST(request: Request) {
     if ((first || last || number) && typeof r.data === "string") {
       const p = await supabase.rpc("leave_set_person", { p_member: r.data, p_first: first, p_last: last, p_number: number });
       if (p.error) personError = `The person was added, but the name and number were not saved: ${leaveMessage(leaveCode(p.error.message))}`;
+    }
+    // A link person has no account: they get a private link instead of an invite email (the owner sends it from People)
+    if (link) {
+      const db = serviceDb();
+      const token = db && typeof r.data === "string" ? await ensureToken(db, r.data) : null;
+      if (!token) return NextResponse.json({ ok: true, id: r.data, memberId: r.data, link: null, emailed: false, personError: personError ?? roleError }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ ok: true, id: r.data, memberId: r.data, link: linkUrl(origin, token), emailed: false, personError: personError ?? roleError }, { headers: { "Cache-Control": "no-store" } });
     }
     const { data: o } = await supabase.from("leave_orgs").select("name").eq("id", b.orgId).maybeSingle();
     const sent = await mail(b.email.trim().toLowerCase(), (o as { name?: string } | null)?.name ?? "your business", by, origin);

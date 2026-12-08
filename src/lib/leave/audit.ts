@@ -49,6 +49,13 @@ export function describeAudit(r: AuditRow, c: AuditCtx): { text: string; group: 
       const label = k === "adjust" ? `${by} adjusted ${who}'s days by ${num(row.days) > 0 ? "+" : "-"}${n}` : k === "bonus" ? `Bonus ${num(row.days) < 0 ? "taken back from" : "added for"} ${who} (${n})` : k === "carry" ? `${n} carried forward for ${who}` : k === "allowance" ? `${n} added for ${who} for ${row.year}` : k === "taken" ? `${n} taken off ${who}` : k === "closed" ? `Company closed: ${n} off ${who}` : `${n} given back to ${who}`;
       return { group: "days", text: r.action === "DELETE" ? `${label} (removed)` : label };
     }
+    case "leave_link": {
+      const who = c.member(a.member_id);
+      const act = str(r.action);
+      const text = act === "SEND" ? `${by} sent ${who}'s link` : act === "REPLACE" ? `${by} replaced ${who}'s link` : act === "RESET" ? `${by} reset ${who}'s code`
+        : act === "CODE_SET" ? `${who} set up their code` : act === "LOCKED" ? `${who}'s page was locked after 5 wrong codes` : act === "BACKUP_USED" ? `${who} signed in with a backup code` : `${by} changed ${who}'s link`;
+      return { group: "people", text };
+    }
     case "leave_holidays": return { group: "calendar", text: `${by} ${r.action === "DELETE" ? "removed" : r.action === "INSERT" ? "added" : "changed"} the holiday ${str(row.name)}` };
     case "leave_closed_days": return { group: "calendar", text: `${by} ${r.action === "DELETE" ? "removed" : r.action === "INSERT" ? "added" : "changed"} the closed day ${str(row.name)}` };
     case "leave_notify_rules": return { group: "settings", text: `${by} ${r.action === "DELETE" ? "removed" : "added"} a notice rule` };

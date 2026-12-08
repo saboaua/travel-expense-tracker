@@ -20,7 +20,7 @@ async function handle(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // Public routes that don't need further checks
-  const publicPaths = ["/login", "/forgot-password", "/reset-password", "/auth", "/privacy", "/contact", "/api/support", "/api/request-account", "/invite/", "/api/auth/login", "/api/csp-report", "/api/version", "/s/"];
+  const publicPaths = ["/login", "/forgot-password", "/reset-password", "/auth", "/privacy", "/contact", "/api/support", "/api/request-account", "/invite/", "/api/auth/login", "/api/csp-report", "/api/version", "/s/", "/l/", "/api/leave/l/"];
   if (publicPaths.some((p) => path.startsWith(p))) {
     return response;
   }
@@ -144,6 +144,13 @@ export async function middleware(request: NextRequest) {
   const response = await handle(request);
   response.headers.set(name, csp);
   response.headers.set("Reporting-Endpoints", 'csp="/api/csp-report"');
+  // A private time-off link: out of search engines, not passed on in Referer, never cached
+  const p = request.nextUrl.pathname;
+  if (p.startsWith("/l/") || p.startsWith("/api/leave/l/")) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    if (p.startsWith("/l/")) response.headers.set("Cache-Control", "private, no-store");
+  }
   return response;
 }
 
