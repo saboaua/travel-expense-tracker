@@ -16,6 +16,8 @@ export type MemberRow = {
   first_name?: string | null; last_name?: string | null; company_number?: string | null;
   /** The custom role this person was given, if any (their built-in role and extras follow it) */
   role_id?: string | null;
+  /** "link": no account, uses a private link and a code app. Missing until migration_leave_18.sql has run. */
+  access?: "account" | "link"; link_state?: "unopened" | "active" | "locked" | null;
   /** The name on their own profile, when they have joined and set one; it comes before the name HR typed */
   profile_first?: string | null; profile_last?: string | null;
 };
@@ -31,6 +33,14 @@ export type NoticeRule = { id: string; event: string; role: "approver" | "hr" | 
 
 export const ORG_COLS = "id, owner_id, name, country, timezone, approval_mode, default_days, carry_limit, notify_push, notify_email, hr_sections, logo";
 export const MEMBER_COLS = "id, org_id, user_id, email, role, can_approve, can_export, approves_own, on_schedule, approver_id, start_date, days_per_year, status, invite_expires_at, joined_at, extra_days, extra_from, first_name, last_name, company_number, role_id";
+
+export const MEMBER_COLS_LINK = `${MEMBER_COLS}, access, link_state`;
+/** The people of a business. Asks for the link columns too; before migration_leave_18.sql has run that fails, so it asks again without them. */
+async function loadMembers(supabase: ReturnType<typeof createClient>, orgId: string) {
+  const ask = (cols: string) => supabase.from("leave_members").select(cols).eq("org_id", orgId).neq("status", "removed").order("created_at", { ascending: true }).limit(500);
+  const r = await ask(MEMBER_COLS_LINK);
+  return r.error ? ask(MEMBER_COLS) : r;
+}
 
 let claimed: Promise<unknown> | null = null;
 /** Links the signed-in person to invites sent to their email. Asked once per page load. */
@@ -118,7 +128,7 @@ export function useLeaveOrg(orgId: string): OrgState {
       await runJobs(orgId); // adds what is due (closed days, new year, bonus); harmless to repeat
       const [org, members, holidays, closed, rules, plan, over, free, ledger, reqs, wait, sickRows, sickWait, roleRows, names] = await Promise.all([
         supabase.from("leave_orgs").select(ORG_COLS).eq("id", orgId).maybeSingle(),
-        supabase.from("leave_members").select(MEMBER_COLS).eq("org_id", orgId).neq("status", "removed").order("created_at", { ascending: true }).limit(500),
+        loadMembers(supabase, orgId),
         supabase.from("leave_holidays").select("id, holiday_date, name, region, source").eq("org_id", orgId).gte("holiday_date", `${year}-01-01`).order("holiday_date", { ascending: true }).limit(800),
         supabase.from("leave_closed_days").select("id, closed_date, part, name").eq("org_id", orgId).gte("closed_date", `${year}-01-01`).order("closed_date", { ascending: true }).limit(400),
         supabase.from("leave_notify_rules").select("id, event, role, member_id").eq("org_id", orgId).limit(200),

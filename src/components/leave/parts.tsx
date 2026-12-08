@@ -33,6 +33,6 @@ const ROLE_TONE: Record<Role, string> = {
   view: "bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-300",
 };
 export const RoleBadge = ({ role, label }: { role: Role; label?: string }) => <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold", ROLE_TONE[role])}>{label ?? ROLE_LABEL[role]}</span>;
-export const Chip = ({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "good" | "warn" }) => (
-  <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold", tone === "good" ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" : tone === "warn" ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100" : "border bg-card text-muted-foreground")}>{children}</span>
+export const Chip = ({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "good" | "warn" | "bad" }) => (
+  <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold", tone === "good" ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" : tone === "warn" ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100" : tone === "bad" ? "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100" : "border bg-card text-muted-foreground")}>{children}</span>
 );
