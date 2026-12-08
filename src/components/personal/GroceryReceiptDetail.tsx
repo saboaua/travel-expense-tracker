@@ -7,12 +7,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BackLink, EditDeleteActions, PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
-import { CloudOff, Image as ImageIcon, ListChecks, MapPin, Pencil, PieChart, Receipt, Trash2 } from "lucide-react";
+import { CloudOff, Image as ImageIcon, ListChecks, MapPin, PieChart, Receipt } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { fetchReceiptBundle, itemsWithWaiting, receiptKey, type ReceiptBundle } from "@/lib/offline-grocery";
 import { effectiveUnit } from "@/lib/personal/grocery";
@@ -92,8 +91,7 @@ export function GroceryReceiptDetail({ id }: { id: string }) {
       <OfflineNotice savedAt={savedAt} writable />
       {waiting && <p className="flex items-center gap-1 text-xs font-medium text-amber-600"><CloudOff className="h-3.5 w-3.5" aria-hidden="true" /> Waiting to sync</p>}
       <PageHeader plain icon={<IconTile tone={receipt.area === "shopping" ? "shopping" : "groceries"} className="h-11 w-11"><Receipt className="h-[22px] w-[22px]" /></IconTile>} title={receipt.store} description={formatDate(receipt.purchase_date)}
-        actions={<><Link href={`${base}/${id}/edit`} aria-label="Edit" className={buttonVariants({ variant: "outline", size: "icon" })}><Pencil className="h-4 w-4" aria-hidden="true" /></Link>
-          <Button variant="outline" size="icon" className="text-red-600" onClick={remove} aria-label="Delete"><Trash2 className="h-4 w-4" /></Button></>} />
+        actions={<EditDeleteActions editHref={`${base}/${id}/edit`} onDelete={remove} />} />
       <Card className="rounded-2xl p-4">
         <div>
           {receipt.needs_check && <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900" data-testid="needs-check">Read from an order email. Check the items and the total, then press Save in Edit.</p>}

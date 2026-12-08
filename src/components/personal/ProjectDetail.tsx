@@ -1,7 +1,7 @@
 "use client";
 
 import { HowYouPaid } from "@/components/personal/HowYouPaid";
-import { BackLink, PageHeader } from "@/components/ui/page-header";
+import { BackLink, EditDeleteActions, PageHeader } from "@/components/ui/page-header";
 import { SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { TileButton } from "@/components/ui/TileButton";
 import { Money } from "@/components/ui/money";
@@ -13,7 +13,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
-import { Plane, BarChart3, Plus, Pencil, Trash2, Receipt, CheckCircle2, RotateCcw, CloudOff, FileSpreadsheet, FileText, Lock, Crown } from "lucide-react";
+import { Plane, BarChart3, Plus, Receipt, CheckCircle2, RotateCcw, CloudOff, FileSpreadsheet, FileText, Lock, Crown } from "lucide-react";
 import { KIND_META, type PersonalExpense, type PersonalKind } from "@/lib/personal/constants";
 import { useUsdRate } from "@/lib/personal/use-rate";
 import { Bars } from "@/components/personal/Bars";
@@ -127,8 +127,7 @@ export function ProjectDetail({ kind, id }: { kind: PersonalKind; id: string }) 
           <Button variant="outline" className="gap-2" onClick={toggleStatus}>
             {project.status === "active" ? <><CheckCircle2 className="h-4 w-4" /> Complete</> : <><RotateCcw className="h-4 w-4" /> Reopen</>}
           </Button>
-          <Link href={`${meta.path}/${id}/edit`}><Button variant="outline" size="icon" aria-label="Edit"><Pencil className="h-4 w-4" /></Button></Link>
-          <Button variant="outline" size="icon" aria-label="Delete" className="text-red-600" onClick={remove}><Trash2 className="h-4 w-4" /></Button>
+          <EditDeleteActions editHref={`${meta.path}/${id}/edit`} onDelete={remove} />
         </div>
       </>} />
       {kind === "home_project" && <div><TypeChip type={resolveType(project)} /></div>}

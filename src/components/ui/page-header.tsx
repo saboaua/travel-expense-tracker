@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
@@ -30,5 +31,15 @@ export function BackLink({ href, children, className }: { href: string; children
     <Link href={href} className={cn("inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground", className)}>
       <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {children}
     </Link>
+  );
+}
+
+/** Edit and Delete for a detail page: two labelled buttons, side by side and equal on a phone, natural width beside the title on a wide screen. */
+export function EditDeleteActions({ editHref, onDelete, busy }: { editHref: string; onDelete: () => void; busy?: boolean }) {
+  return (
+    <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">
+      <Link href={editHref} className={cn(buttonVariants({ variant: "outline" }), "gap-2")} data-testid="detail-edit"><Pencil className="h-4 w-4" aria-hidden="true" />Edit</Link>
+      <Button type="button" variant="outline" className="gap-2 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700" onClick={onDelete} disabled={busy} data-testid="detail-delete"><Trash2 className="h-4 w-4" aria-hidden="true" />Delete</Button>
+    </div>
   );
 }
