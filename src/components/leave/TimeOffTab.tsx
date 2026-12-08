@@ -32,7 +32,7 @@ export function TimeOffTab({ s }: { s: OrgState }) {
   const [kind, setKind] = useState<"vacation" | "sick">("vacation");
   return (
     <div className="space-y-3" data-testid="leave-timeoff-tab">
-      <Tabs label="Kind of time off" value={kind} onChange={(v) => setKind(v as typeof kind)} size="sm" semantics="group" options={[{ id: "vacation", label: "Vacation" }, { id: "sick", label: "Sick" }]} />
+      <Tabs className="lg:max-w-[calc(50%-0.375rem)]" label="Kind of time off" value={kind} onChange={(v) => setKind(v as typeof kind)} size="md" fullWidth semantics="group" options={[{ id: "vacation", label: "Vacation" }, { id: "sick", label: "Sick" }]} />
       {kind === "vacation" ? <VacationPanel s={s} /> : <div className="max-w-2xl"><SickPanel s={s} /></div>}
     </div>
   );
