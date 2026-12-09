@@ -26,7 +26,6 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/session";
 import { TripPlaces } from "@/components/TripPlaces";
 import { PersonalTiles } from "@/components/PersonalTiles";
-import { HolidayCard } from "@/components/holidays/HolidayCard";
 import { LeaveCards } from "@/components/leave/LeaveCards";
 import { summarizePersonal } from "@/lib/personal/summary";
 import { fetchLinkedSpends, withLinkedTotals } from "@/lib/offline-personal";
@@ -247,8 +246,6 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     <>
       {/* The bell lists everything; only an expired or nearly-expired passport also gets a banner */}
       {passportAlert && passportAlert.level !== "renew" && <PassportBalloon alert={passportAlert} />}
-
-      <HolidayCard />
 
       {/* Vacation & sick leave: one card for each business you belong to (only for roles that have it) */}
       <LeaveCards />

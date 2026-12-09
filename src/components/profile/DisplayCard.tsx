@@ -42,7 +42,7 @@ export function DisplayCard() {
         </div>
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1"><b className="block text-sm">Holiday card</b><span className="block text-xs text-muted-foreground">The big card for the next public holiday</span></span>
-          <Switch checked={prefs.holidayCard} onChange={(v) => void change({ holidayCard: v })} label="Show the holiday card" testId="display-holiday" />
+          <Switch checked={prefs.holidayCard} onChange={(v) => void change({ holidayCard: v })} label="Show the holiday card on Personal" testId="display-holiday" />
         </div>
         {saved && <p role="status" className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Saved.</p>}
       </div>
