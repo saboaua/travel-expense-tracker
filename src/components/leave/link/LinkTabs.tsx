@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { CalendarClock, CalendarOff, ChevronDown, ChevronUp, HeartPulse, Info, Palmtree, BookOpen, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 import { SetupCard } from "@/components/ui/setup-card";
 import { PlainCard } from "@/components/leave/link/LinkShell";
@@ -12,7 +11,8 @@ import { useConfirm } from "@/components/ui/confirm";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { RequestEditForm, type EditValues } from "@/components/leave/RequestEditForm";
 import { HelpBody } from "@/components/help/HelpBody";
-import { Chip, Field, MidPartField, Msg, Panel } from "@/components/leave/parts";
+import { Chip, Field, Msg, Panel } from "@/components/leave/parts";
+import { RangePicker } from "@/components/leave/RangePicker";
 import { cancelRequest, cancelSick, editRequest, reportSick, submitRequest, type LinkData, type LinkRequest, type LinkSick } from "@/components/leave/link/api";
 import { fmtDays, isIsoDate, hasMiddle, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
 import { rangeText, STATUS_WORD } from "@/lib/leave/format";
@@ -147,19 +147,7 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
       <form onSubmit={send} className="space-y-3">
         <Panel icon={sick ? HeartPulse : Palmtree} title={sick ? "Report sick" : "Ask for time off"} hint={sick ? "Tell us as soon as you know" : "For yourself only"}>
           <Tabs label="Kind of time off" size="lg" fullWidth semantics="group" value={kind} onChange={(v) => { setKind(v as typeof kind); setError(null); setOkMsg(null); }} options={[{ id: "vacation", label: "Vacation", icon: Palmtree, iconTone: "travel" }, { id: "sick", label: "Sick", icon: HeartPulse, iconTone: "security" }]} />
-          <div className="grid grid-cols-2 gap-2">
-            <Field id="lk-from" label={single ? "Day" : "First day"}><Input id="lk-from" type="date" value={from} min={sick ? undefined : d.today} max={sick ? d.today : undefined} onChange={(e) => { setFrom(e.target.value); if (to && e.target.value > to) setTo(e.target.value); }} className="h-12" data-testid="lk-from" /></Field>
-            <Field id="lk-to" label="Last day (if longer)"><Input id="lk-to" type="date" value={to} min={from || (sick ? undefined : d.today)} max={sick ? d.today : undefined} onChange={(e) => { setTo(e.target.value); }} className="h-12" data-testid="lk-to" /></Field>
-          </div>
-          {single ? (
-            <Field id="lk-part" label="Part of the day"><Select id="lk-part" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="am">Morning</option><option value="pm">Afternoon</option></Select></Field>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <Field id="lk-fpart" label="First day"><Select id="lk-fpart" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
-              <Field id="lk-tpart" label="Last day"><Select id="lk-tpart" value={toPart} onChange={(e) => setToPart(e.target.value as DayPart)} className="h-12"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
-            </div>
-          )}
-          {middle && <MidPartField id="lk-mpart" value={midPart} onChange={setMidPart} testId="lk-mpart" />}
+          <RangePicker idPrefix="lk" testPrefix="lk" from={from} to={to} fromPart={fromPart} toPart={toPart} midPart={midPart} onRange={(f, t) => { setFrom(f); setTo(t); }} onFromPart={setFromPart} onToPart={setToPart} onMidPart={setMidPart} today={d.today} bounds={sick ? { max: d.today } : { min: d.today }} holidays={holidays} closed={closed} lines={lines} showMid={!sick} />
           <Field id="lk-note" label={sick ? "Reason (optional)" : "Note (optional)"}><Input id="lk-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="lk-note" /></Field>
           {sick && <p className="flex items-start gap-2 rounded-xl bg-muted p-3 text-xs text-muted-foreground"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />Sick days do not come off your vacation days. Your approver or HR will confirm it.</p>}
           {ready && (

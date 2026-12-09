@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { Field, MidPartField } from "@/components/leave/parts";
+import { Field } from "@/components/leave/parts";
+import { RangePicker } from "@/components/leave/RangePicker";
 import { fmtDays, isIsoDate, hasMiddle, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
 import { rangeText } from "@/lib/leave/format";
 
@@ -52,19 +52,7 @@ export function RequestEditForm({ initial, holidays, closed, left, minDate, onSa
   return (
     <form onSubmit={save} className="space-y-3" data-testid="request-edit-form">
       {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" data-testid="ed-error">{error}</p>}
-      <div className="grid grid-cols-2 gap-2">
-        <Field id={id("from")} label={single ? "Day" : "First day"}><Input id={id("from")} type="date" value={from} min={minDate} onChange={(e) => { setFrom(e.target.value); if (to && e.target.value > to) setTo(e.target.value); }} className="h-12" data-testid="ed-from" /></Field>
-        <Field id={id("to")} label="Last day (if longer)"><Input id={id("to")} type="date" value={to} min={from || minDate} onChange={(e) => { setTo(e.target.value); }} className="h-12" data-testid="ed-to" /></Field>
-      </div>
-      {single ? (
-        <Field id={id("part")} label="Part of the day"><Select id={id("part")} value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12" data-testid="ed-part"><option value="full">Whole day</option><option value="am">Morning</option><option value="pm">Afternoon</option></Select></Field>
-      ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <Field id={id("fpart")} label="First day"><Select id={id("fpart")} value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12" data-testid="ed-fpart"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
-          <Field id={id("tpart")} label="Last day"><Select id={id("tpart")} value={toPart} onChange={(e) => setToPart(e.target.value as DayPart)} className="h-12" data-testid="ed-tpart"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
-        </div>
-      )}
-      {middle && <MidPartField id={id("mpart")} value={midPart} onChange={setMidPart} testId="ed-mpart" />}
+      <RangePicker idPrefix={idPrefix} testPrefix="ed" from={from} to={to} fromPart={fromPart} toPart={toPart} midPart={midPart} onRange={(f, t) => { setFrom(f); setTo(t); }} onFromPart={setFromPart} onToPart={setToPart} onMidPart={setMidPart} today={minDate ?? from} bounds={minDate ? { min: minDate } : undefined} holidays={holidays} closed={closed} lines={lines} />
       <Field id={id("note")} label="Note (optional)"><Input id={id("note")} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="ed-note" /></Field>
       {ready && (
         <div className="rounded-xl bg-muted p-3 text-sm" aria-live="polite" data-testid="ed-preview">

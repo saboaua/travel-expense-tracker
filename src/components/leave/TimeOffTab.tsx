@@ -11,7 +11,8 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { RequestEditForm, type EditValues } from "@/components/leave/RequestEditForm";
 import { canEditWaiting, canRetract } from "@/lib/leave/request-list";
 import { SickPanel } from "@/components/leave/SickPanel";
-import { Chip, Field, MidPartField, Msg, Panel, RowAction } from "@/components/leave/parts";
+import { Chip, Field, Msg, Panel, RowAction } from "@/components/leave/parts";
+import { RangePicker } from "@/components/leave/RangePicker";
 import { useConfirm } from "@/components/ui/confirm";
 import { balanceOf } from "@/lib/leave/allowance";
 import { fmtDays, isIsoDate, hasMiddle, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
@@ -124,19 +125,7 @@ function VacationPanel({ s }: { s: OrgState }) {
           {staff && people.length > 1 && (
             <Field id="to-for" label="For"><Select id="to-for" value={forId} onChange={(e) => setForId(e.target.value)} className="h-12" data-testid="to-for">{people.map((m) => <option key={m.id} value={m.id}>{m.id === me.id ? `Me (${personName(m)})` : personName(m)}</option>)}</Select></Field>
           )}
-          <div className="grid grid-cols-2 gap-2">
-            <Field id="to-from" label={single ? "Day" : "First day"}><Input id="to-from" type="date" value={from} min={own ? s.today : undefined} onChange={(e) => { setFrom(e.target.value); if (to && e.target.value > to) setTo(e.target.value); }} className="h-12" data-testid="to-from" /></Field>
-            <Field id="to-to" label="Last day (if longer)"><Input id="to-to" type="date" value={to} min={from || (own ? s.today : undefined)} onChange={(e) => { setTo(e.target.value); }} className="h-12" data-testid="to-to" /></Field>
-          </div>
-          {single ? (
-            <Field id="to-part" label="Part of the day"><Select id="to-part" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12" data-testid="to-part"><option value="full">Whole day</option><option value="am">Morning</option><option value="pm">Afternoon</option></Select></Field>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <Field id="to-fpart" label="First day"><Select id="to-fpart" value={fromPart} onChange={(e) => setFromPart(e.target.value as DayPart)} className="h-12" data-testid="to-fpart"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
-              <Field id="to-tpart" label="Last day"><Select id="to-tpart" value={toPart} onChange={(e) => setToPart(e.target.value as DayPart)} className="h-12" data-testid="to-tpart"><option value="full">Whole day</option><option value="am">Morning only</option><option value="pm">Afternoon only</option></Select></Field>
-            </div>
-          )}
-          {middle && <MidPartField id="to-mpart" value={midPart} onChange={setMidPart} testId="to-mpart" />}
+          <RangePicker idPrefix="to" testPrefix="to" from={from} to={to} fromPart={fromPart} toPart={toPart} midPart={midPart} onRange={(f, t) => { setFrom(f); setTo(t); }} onFromPart={setFromPart} onToPart={setToPart} onMidPart={setMidPart} today={s.today} bounds={own ? { min: s.today } : undefined} holidays={holidays} closed={closed} lines={lines} />
           <Field id="to-note" label="Note (optional)"><Input id="to-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="to-note" /></Field>
           {own && offersApproveNow(s.features.self_approve && s.org ? s.org.approval_mode : "approvers", me) && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={approveNow} onChange={(e) => setApproveNow(e.target.checked)} className="h-5 w-5" data-testid="to-approve-now" /> Approve right away</label>}
           {ready && (
