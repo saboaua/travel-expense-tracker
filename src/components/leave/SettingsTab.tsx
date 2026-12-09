@@ -27,6 +27,7 @@ export function SettingsTab({ s }: { s: OrgState }) {
   const [mode, setMode] = useState<string>(org.approval_mode);
   const [days, setDays] = useState(String(org.default_days));
   const [limit, setLimit] = useState(org.carry_limit == null ? "" : String(org.carry_limit));
+  const [carryAll, setCarryAll] = useState(org.carry_all !== false);
   const owner = s.me?.role === "owner";
   const [hr, setHr] = useState<SectionId[]>(cleanSections(org.hr_sections));
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,7 @@ export function SettingsTab({ s }: { s: OrgState }) {
     if (d == null || Number.isNaN(d)) return setError("Default days must be a number from 0 to 100.");
     if (c != null && Number.isNaN(c)) return setError("The carry-forward limit must be a number from 0 to 100, or empty for no limit.");
     setBusy(true); setError(null); setNote(null);
-    const r = await createClient().from("leave_orgs").update({ name: n.slice(0, 80), approval_mode: mode, default_days: d, carry_limit: c, ...(owner ? { hr_sections: hr } : {}) }).eq("id", org.id);
+    const r = await createClient().from("leave_orgs").update({ name: n.slice(0, 80), approval_mode: mode, default_days: d, carry_limit: c, carry_all: carryAll, ...(owner ? { hr_sections: hr } : {}) }).eq("id", org.id);
     setBusy(false);
     if (r.error) return setError(leaveMessage(leaveCode(r.error.message)));
     setNote("Saved.");
@@ -64,7 +65,10 @@ export function SettingsTab({ s }: { s: OrgState }) {
           <Field id="ls-days" label="Days a year"><Input id="ls-days" inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} className="h-12" data-testid="ls-days" /></Field>
           <Field id="ls-limit" label="Carry-forward limit"><Input id="ls-limit" inputMode="decimal" value={limit} placeholder="No limit" onChange={(e) => setLimit(e.target.value)} className="h-12" data-testid="ls-limit" /></Field>
         </div>
-        <p className="text-xs text-muted-foreground">Unused days carry into the new year on 1 January. Leave the limit empty to carry them all.</p>
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/50 p-3">
+          <span className="min-w-0 text-sm"><b className="block">Carry forward every unused day</b><span className="block text-xs text-muted-foreground">On: all unused days carry into the new year on 1 January, and the limit is only a mark and an alert in Overview. Off: only the limit carries over, the rest is lost.</span></span>
+          <Switch checked={carryAll} onChange={setCarryAll} label="Carry forward every unused day" testId="ls-carry-all" />
+        </div>
       </Panel>
       {owner && (
         <Panel icon={ShieldCheck} title="What HR can open" hint="You always have every part. Switch a part off and HR no longer sees it under Manage, and the database refuses what it would change." testId="ls-hr">

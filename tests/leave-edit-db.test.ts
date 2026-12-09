@@ -26,8 +26,8 @@ async function main() {
   }
   await db.exec("alter table public.profiles add column if not exists last_name text");
   await db.exec("create table public.plan_payments (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id), period text, amount numeric, status text default 'pending', kind text default 'pro', business_plan_id uuid, created_at timestamptz default now())");
-  for (let n = 1; n <= 21; n++) await db.exec(readFileSync(`supabase/migration_leave_${n}.sql`, "utf8"));
-  await db.exec(readFileSync("supabase/migration_leave_21.sql", "utf8")); // twice is fine
+  for (let n = 1; n <= 22; n++) await db.exec(readFileSync(`supabase/migration_leave_${n}.sql`, "utf8"));
+  await db.exec(readFileSync("supabase/migration_leave_22.sql", "utf8")); // twice is fine
   await admin("update leave_settings set free_places = 20 where id = 1");
 
   const org = (await as(OWNER, "select public.leave_create_org('Harbor Consulting', 'AW', 'UTC', false) as id")).rows[0].id as string;
@@ -217,6 +217,17 @@ async function main() {
   eq("and is approved when it is ticked", (await admin("select status from leave_requests where id = $1", [h2]))[0].status, "approved");
   const j1 = (await as<{ id: string }>(JON, "select public.leave_submit_request($1, '2036-02-06', 'full', '2036-02-06', 'full', null, null, true) as id", [org])).rows[0].id;
   eq("someone who may not approve their own cannot approve right away", (await admin("select status from leave_requests where id = $1", [j1]))[0].status, "pending");
+
+  // carry-forward: with "carry every unused day" on (the default) the limit does not stop days carrying; off, only the limit carries
+  const carryOf = async () => Number((await admin("select coalesce(sum(days), 0)::float as n from leave_ledger where member_id = $1 and year = 2040 and kind = 'carry'", [jonId]))[0].n);
+  await admin("insert into leave_ledger (org_id, member_id, year, kind, days) values ($1, $2, 2039, 'allowance', 20)", [org, jonId]);
+  await admin("update leave_orgs set carry_limit = 5 where id = $1", [org]);
+  await admin("select public.leave_jobs_for($1, '2040-01-05')", [org]);
+  ok("over the limit still carries everything by default (the 20 days plus the half-year bonus)", (await carryOf()) >= 20);
+  await admin("delete from leave_ledger where member_id = $1 and year = 2040 and kind in ('carry', 'allowance')", [jonId]);
+  await admin("update leave_orgs set carry_all = false where id = $1", [org]);
+  await admin("select public.leave_jobs_for($1, '2040-01-05')", [org]);
+  eq("with it switched off only the limit carries", await carryOf(), 5);
 
   if (fail) { console.error(`${fail} failed`); process.exit(1); }
   console.log("leave edit db ok");
