@@ -7,8 +7,8 @@ const ok = (m: string, cond: unknown) => { if (!cond) { fail++; console.error(`F
 const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
 const db = new PGlite();
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const [OWNER, HR, MARIA, JON, APPR, STRANGER] = [id(1), id(2), id(3), id(4), id(5), id(6)];
-const NAMES: Record<string, string> = { [OWNER]: "owner", [HR]: "ana", [MARIA]: "maria", [JON]: "jon", [APPR]: "pia", [STRANGER]: "stranger" };
+const [OWNER, HR, MARIA, JON, APPR, STRANGER, TESS] = [id(1), id(2), id(3), id(4), id(5), id(6), id(7)];
+const NAMES: Record<string, string> = { [OWNER]: "owner", [HR]: "ana", [MARIA]: "maria", [JON]: "jon", [APPR]: "pia", [STRANGER]: "stranger", [TESS]: "tess" };
 async function as<T = Record<string, unknown>>(uid: string, sql: string, params: unknown[] = []): Promise<{ rows: T[]; error?: string }> {
   await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid}', false); set role authenticated;`);
   try { return { rows: (await db.query<T>(sql, params)).rows }; }
@@ -26,8 +26,8 @@ async function main() {
   }
   await db.exec("alter table public.profiles add column if not exists last_name text");
   await db.exec("create table public.plan_payments (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id), period text, amount numeric, status text default 'pending', kind text default 'pro', business_plan_id uuid, created_at timestamptz default now())");
-  for (let n = 1; n <= 22; n++) await db.exec(readFileSync(`supabase/migration_leave_${n}.sql`, "utf8"));
-  await db.exec(readFileSync("supabase/migration_leave_22.sql", "utf8")); // twice is fine
+  for (let n = 1; n <= 23; n++) await db.exec(readFileSync(`supabase/migration_leave_${n}.sql`, "utf8"));
+  await db.exec(readFileSync("supabase/migration_leave_23.sql", "utf8")); // twice is fine
   await admin("update leave_settings set free_places = 20 where id = 1");
 
   const org = (await as(OWNER, "select public.leave_create_org('Harbor Consulting', 'AW', 'UTC', false) as id")).rows[0].id as string;
@@ -37,8 +37,9 @@ async function main() {
   const mariaId = await add("maria@example.com", "employee", `, false, false, false, true, '${apprId}', current_date, 20, 0, 20`);
   const jonId = await add("jon@example.com", "employee");
   await add("ana@example.com", "hr");
+  const tessId = await add("tess@example.com", "employee", ", false, false, false, true, null, current_date, 3, 0, 3");
   const linkId = await add("lena@example.com", "employee", std, "link");
-  for (const u of [APPR, MARIA, JON, HR]) await as(u, "select public.leave_claim_invites()");
+  for (const u of [APPR, MARIA, JON, HR, TESS]) await as(u, "select public.leave_claim_invites()");
   await as(OWNER, "insert into leave_holidays (org_id, holiday_date, name) values ($1, '2035-03-07', 'Holiday')", [org]);
   await as(HR, "insert into leave_closed_days (org_id, closed_date, part, name) values ($1, '2035-03-09', 'full', 'Company day')", [org]);
 
@@ -217,6 +218,129 @@ async function main() {
   eq("and is approved when it is ticked", (await admin("select status from leave_requests where id = $1", [h2]))[0].status, "approved");
   const j1 = (await as<{ id: string }>(JON, "select public.leave_submit_request($1, '2036-02-06', 'full', '2036-02-06', 'full', null, null, true) as id", [org])).rows[0].id;
   eq("someone who may not approve their own cannot approve right away", (await admin("select status from leave_requests where id = $1", [j1]))[0].status, "pending");
+
+
+  // ---------------------------------------------------------------- move approved time off (migration 23)
+  const mv = (u: string, r: string, a: string, fp: string, b: string, tp: string, now = false) => as<{ id: string }>(u, "select public.leave_move_request($1, $2, $3, $4, $5, null, 'full', $6) as id", [r, a, fp, b, tp, now]);
+  const st = async (r: string) => (await admin("select status, moves_request from leave_requests where id = $1", [r]))[0];
+  const b37 = async (m: string) => Number((await admin("select public.leave_year_balance($1, 2037)::float as n", [m]))[0].n);
+  const lines = async (r: string, kind: string) => Number((await admin("select coalesce(sum(days), 0)::float as n from leave_ledger where ref = $1 and kind = $2", [r, kind]))[0].n);
+  const approveAs = (u: string, r: string, yes = true) => as(u, "select public.leave_decide_request($1, $2)", [r, yes]);
+  const approvedReq = async (who: string, a: string, fp: string, b: string, tp: string) => { const r = (await submit(who, a, fp, b, tp)).rows[0].id; await approveAs(APPR, r); return r; };
+
+  // this afternoon -> Friday afternoon: pending, the original stays approved and keeps its days
+  const orig = await approvedReq(MARIA, "2037-03-04", "pm", "2037-03-04", "pm");
+  eq("an approved afternoon takes half a day", [await b37(mariaId), (await st(orig)).status], [19.5, "approved"]);
+  const m1 = (await mv(MARIA, orig, "2037-03-06", "pm", "2037-03-06", "pm")).rows[0]?.id;
+  ok("the person asks to move it", !!m1);
+  eq("the move waits, linked to the original", await st(m1), { status: "pending", moves_request: orig });
+  eq("the original is still approved, the balance is unchanged, nothing is taken for the move yet", [(await st(orig)).status, await b37(mariaId), await lines(m1, "taken")], ["approved", 19.5, 0]);
+  ok("a second open move is refused", code(await mv(MARIA, orig, "2037-03-09", "pm", "2037-03-09", "pm"), "move_open"));
+  ok("also for HR", code(await mv(HR, orig, "2037-03-09", "pm", "2037-03-09", "pm"), "move_open"));
+  ok("the database refuses two open moves even around the function", !!(await admin("insert into leave_requests (org_id, member_id, from_date, to_date, days, status, moves_request) values ($1, $2, '2037-03-11', '2037-03-11', 1, 'pending', $3)", [org, mariaId, orig]).then(() => null, (e) => String(e))));
+  // approve: the same transaction cancels the original, gives its days back and takes the new ones
+  ok("the approver approves the move", !(await approveAs(APPR, m1)).error);
+  eq("the original is cancelled and the move approved", [(await st(orig)).status, (await st(m1)).status], ["cancelled", "approved"]);
+  eq("the original's days were given back (taken -0.5, giveback +0.5) and the new ones taken", [await lines(orig, "taken"), await lines(orig, "giveback"), await lines(m1, "taken")], [-0.5, 0.5, -0.5]);
+  eq("the balance nets out: still half a day taken", await b37(mariaId), 19.5);
+  ok("the link stays on the approved move (the history reads it as a move)", (await st(m1)).moves_request === orig);
+  ok("the history has the moved row", Number((await admin("select count(*)::int as n from leave_audit where table_name = 'leave_requests' and after->>'moves_request' = $1 and after->>'status' = 'approved'", [orig]))[0].n) > 0);
+  ok("a cancelled original cannot be moved", code(await mv(MARIA, orig, "2037-03-09", "pm", "2037-03-09", "pm"), "not_approved"));
+
+  // declined: the original is untouched, and a new move may be asked
+  const m2 = (await mv(MARIA, m1, "2037-03-09", "pm", "2037-03-09", "pm")).rows[0].id;
+  ok("the approver declines the move", !(await approveAs(APPR, m2, false)).error);
+  eq("the original is untouched, the balance too", [(await st(m1)).status, await b37(mariaId), (await st(m2)).status], ["approved", 19.5, "declined"]);
+  // withdrawn while waiting
+  const m3 = (await mv(MARIA, m1, "2037-03-09", "pm", "2037-03-09", "pm")).rows[0].id;
+  ok("the person withdraws a waiting move with the normal cancel", !(await as(MARIA, "select public.leave_cancel_request($1)", [m3])).error);
+  eq("the original is untouched", [(await st(m1)).status, await b37(mariaId), (await st(m3)).status], ["approved", 19.5, "cancelled"]);
+  // overlap: with the original is fine, with another request is not
+  const m4 = await mv(MARIA, m1, "2037-03-06", "full", "2037-03-06", "full");
+  ok("moving onto its own day (and the free morning next to it) is allowed", !!m4.rows[0]?.id);
+  ok("the waiting move can be changed (to the free morning) and keeps its link", !(await edit(MARIA, m4.rows[0].id, "2037-03-06", "am", "2037-03-06", "am")).error && (await st(m4.rows[0].id)).moves_request === m1);
+  ok("withdraw it", !(await as(MARIA, "select public.leave_cancel_request($1)", [m4.rows[0].id])).error);
+  const other37 = (await submit(MARIA, "2037-03-10", "full", "2037-03-10", "full")).rows[0].id;
+  ok("moving onto another request of the person is refused", code(await mv(MARIA, m1, "2037-03-10", "pm", "2037-03-10", "pm"), "overlap"));
+  ok("and a weekend alone has no days", code(await mv(MARIA, m1, "2037-03-07", "full", "2037-03-08", "full"), "no_days"));
+  ok("take the other request back", !(await as(MARIA, "select public.leave_cancel_request($1)", [other37])).error);
+
+  // balance nets the original: 3 days a year, 3 taken, so only the same number can move
+  const tOrig = await approvedReq(TESS, "2037-03-16", "full", "2037-03-18", "full");
+  eq("nothing is left to spend", await b37(tessId), 0);
+  ok("a new request for a day is refused as usual", code(await submit(TESS, "2037-03-30", "full", "2037-03-30", "full"), "not_enough"));
+  ok("moving to four days is refused (balance 0 + 3 held - 4)", code(await mv(TESS, tOrig, "2037-03-19", "full", "2037-03-24", "full"), "not_enough"));
+  const tMove = (await mv(TESS, tOrig, "2037-03-19", "full", "2037-03-23", "full")).rows[0]?.id;
+  ok("moving to exactly the same number of days is allowed", !!tMove);
+  eq("it waits, the original keeps its days", [(await st(tMove)).status, (await st(tOrig)).status, await b37(tessId)], ["pending", "approved", 0]);
+  ok("editing the waiting move still counts the original out: four days are refused", code(await edit(TESS, tMove, "2037-03-19", "full", "2037-03-24", "full"), "not_enough"));
+  ok("and three days are fine", !(await edit(TESS, tMove, "2037-03-19", "full", "2037-03-23", "full")).error);
+  eq("the edit kept the link", (await st(tMove)).moves_request, tOrig);
+  ok("an approver approves the move", !(await approveAs(APPR, tMove)).error);
+  eq("swapped: the original is cancelled, three days are taken for the move, the balance is still 0", [(await st(tOrig)).status, await lines(tMove, "taken"), await lines(tOrig, "giveback"), await b37(tessId)], ["cancelled", -3, 3, 0]);
+
+  // the original is cancelled while a move waits: approving the move is a normal request, no second give-back
+  const cOrig = await approvedReq(MARIA, "2037-04-14", "full", "2037-04-14", "full");
+  const cMove = (await mv(MARIA, cOrig, "2037-04-15", "full", "2037-04-15", "full")).rows[0].id;
+  ok("the person retracts the original while the move waits", !(await as(MARIA, "select public.leave_cancel_request($1)", [cOrig])).error);
+  const gives = await lines(cOrig, "giveback");
+  ok("the approver approves the move anyway", !(await approveAs(APPR, cMove)).error);
+  eq("it is a normal request now: approved, link cleared, the original given back only once", [(await st(cMove)).status, (await st(cMove)).moves_request, await lines(cOrig, "giveback"), gives, await lines(cMove, "taken")], ["approved", null, 1, 1, -1]);
+
+  // HR moves someone else's: approved straight away, the swap happens now
+  const jOrig = (await as<{ id: string }>(HR, "select public.leave_submit_request($1, '2037-04-07', 'full', '2037-04-07', 'full', null, $2, false) as id", [org, jonId])).rows[0].id;
+  const jBefore = await b37(jonId);
+  const hrMove = (await mv(HR, jOrig, "2037-04-09", "full", "2037-04-09", "full")).rows[0]?.id;
+  ok("HR moves Jon's approved day", !!hrMove);
+  eq("approved at once, the original is cancelled, the balance is the same", [(await st(hrMove)).status, (await st(jOrig)).status, await b37(jonId), jBefore], ["approved", "cancelled", jBefore, jBefore]);
+  eq("entered by HR", (await admin("select entered_by = $2 as hr from leave_requests where id = $1", [hrMove, (await admin("select id from leave_members where email = 'ana@example.com'"))[0].id]))[0], { hr: true });
+  // who may
+  const wOrig = await approvedReq(MARIA, "2037-05-12", "full", "2037-05-12", "full");
+  ok("a colleague cannot move it", code(await mv(JON, wOrig, "2037-05-13", "full", "2037-05-13", "full"), "not_allowed"));
+  ok("an approver cannot either", code(await mv(APPR, wOrig, "2037-05-13", "full", "2037-05-13", "full"), "not_allowed"));
+  ok("a stranger cannot", !!(await mv(STRANGER, wOrig, "2037-05-13", "full", "2037-05-13", "full")).error);
+  ok("not found", code(await mv(MARIA, id(98), "2037-05-13", "full", "2037-05-13", "full"), "not_found"));
+  ok("the owner moves anyone's, approved straight away (entered for someone else)", (await st((await mv(OWNER, wOrig, "2037-05-13", "full", "2037-05-13", "full")).rows[0].id)).status === "approved");
+  // only an approved request that has not started
+  const pend = (await submit(MARIA, "2037-05-19", "full", "2037-05-19", "full")).rows[0].id;
+  ok("a waiting request cannot be moved (edit it instead)", code(await mv(MARIA, pend, "2037-05-20", "full", "2037-05-20", "full"), "not_approved"));
+  const past = (await as<{ id: string }>(HR, "select public.leave_submit_request($1, '2020-02-03', 'full', '2020-02-03', 'full', null, $2, false) as id", [org, jonId])).rows[0].id;
+  ok("a request that already started cannot be moved by the person", code(await mv(JON, past, "2037-05-20", "full", "2037-05-20", "full"), "move_past"));
+  ok("nor by HR", code(await mv(HR, past, "2037-05-20", "full", "2037-05-20", "full"), "move_past"));
+  const yday = (await admin("insert into leave_requests (org_id, member_id, from_date, to_date, days, status) values ($1, $2, current_date - 1, current_date - 1, 1, 'approved') returning id", [org, jonId]))[0].id as string;
+  const tday = (await admin("insert into leave_requests (org_id, member_id, from_date, to_date, days, status) values ($1, $2, current_date, current_date, 1, 'approved') returning id", [org, jonId]))[0].id as string;
+  ok("yesterday cannot be moved", code(await mv(JON, yday, "2037-08-04", "full", "2037-08-04", "full"), "move_past"));
+  ok("a request starting today can", !(await mv(JON, tday, "2037-08-04", "full", "2037-08-04", "full")).error);
+  await admin("update leave_requests set status = 'cancelled' where id = $1", [tday]);
+
+  // link people move their own approved request through the link functions
+  const lOrig = (await admin("select public.leave_link_submit($1, '2037-05-26', 'full', '2037-05-26', 'full', null) as id", [linkId]))[0].id as string;
+  await admin("update leave_requests set status = 'approved' where id = $1", [lOrig]);
+  await admin("select public.leave_apply_request($1)", [lOrig]);
+  const lMove = (await admin("select public.leave_link_move($1, $2, '2037-05-27', 'full', '2037-05-27', 'full', 'later') as id", [linkId, lOrig]))[0].id as string;
+  eq("the link person's move waits, the original stays", [(await st(lMove)).status, (await st(lOrig)).status, (await st(lMove)).moves_request], ["pending", "approved", lOrig]);
+  err = "";
+  try { await admin("select public.leave_link_move($1, $2, '2037-05-28', 'full', '2037-05-28', 'full')", [linkId, wOrig]); } catch (e) { err = String(e); }
+  ok("a link person cannot move someone else's", err.includes("not_allowed"));
+  err = "";
+  try { await admin("select public.leave_link_move($1, $2, '2037-05-28', 'full', '2037-05-28', 'full')", [linkId, lOrig]); } catch (e) { err = String(e); }
+  ok("a second open move for them is refused", err.includes("move_open"));
+  ok("the approver approves it and the swap happens", !(await approveAs(APPR, lMove)).error && (await st(lOrig)).status === "cancelled");
+  ok("signed-in people cannot call the link function, the core or the swap", [
+    await as(MARIA, "select public.leave_link_move($1, $2, '2037-05-28', 'full', '2037-05-28', 'full')", [linkId, lMove]),
+    await as(MARIA, "select public.leave_move_core($1, $2, '2037-05-28', 'full', '2037-05-28', 'full')", [lMove, mariaId]),
+    await as(MARIA, "select public.leave_move_release($1)", [lMove]),
+  ].every((r) => !!r.error));
+
+  // right away: the same self-approve rules as asking (Ana is HR and may approve her own in Mixed mode, set above)
+  const anaOrig = (await hrAsk(true, "2037-06-02")).rows[0].id;
+  const anaWait = (await mv(HR, anaOrig, "2037-06-03", "full", "2037-06-03", "full", false)).rows[0].id;
+  eq("not ticked: her own move waits in Approvals", [(await st(anaWait)).status, (await st(anaOrig)).status], ["pending", "approved"]);
+  await as(OWNER, "select public.leave_cancel_request($1)", [anaWait]);
+  const anaNow = (await mv(HR, anaOrig, "2037-06-03", "full", "2037-06-03", "full", true)).rows[0].id;
+  eq("ticked: approved straight away and swapped", [(await st(anaNow)).status, (await st(anaOrig)).status], ["approved", "cancelled"]);
+  const joOrig = await approvedReq(JON, "2037-06-09", "full", "2037-06-09", "full");
+  eq("someone who may not approve their own cannot approve right away", (await st((await mv(JON, joOrig, "2037-06-10", "full", "2037-06-10", "full", true)).rows[0].id)).status, "pending");
 
   // carry-forward: with "carry every unused day" on (the default) the limit does not stop days carrying; off, only the limit carries
   const carryOf = async () => Number((await admin("select coalesce(sum(days), 0)::float as n from leave_ledger where member_id = $1 and year = 2040 and kind = 'carry'", [jonId]))[0].n);

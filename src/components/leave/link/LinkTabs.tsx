@@ -5,15 +5,17 @@ import { CalendarClock, CalendarOff, ChevronDown, ChevronUp, HeartPulse, Info, P
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs } from "@/components/ui/tabs";
-import { SetupCard } from "@/components/ui/setup-card";
+import { SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { PlainCard } from "@/components/leave/link/LinkShell";
 import { useConfirm } from "@/components/ui/confirm";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { RequestEditForm, type EditValues } from "@/components/leave/RequestEditForm";
+import { MoveSheet } from "@/components/leave/MoveSheet";
+import { daysLeftAfterMove, moveText, openMoveOf } from "@/lib/leave/request-list";
 import { HelpBody } from "@/components/help/HelpBody";
 import { Chip, Field, Msg, Panel } from "@/components/leave/parts";
 import { RangePicker } from "@/components/leave/RangePicker";
-import { cancelRequest, cancelSick, editRequest, reportSick, submitRequest, type LinkData, type LinkRequest, type LinkSick } from "@/components/leave/link/api";
+import { cancelRequest, cancelSick, editRequest, moveRequest, reportSick, submitRequest, type LinkData, type LinkRequest, type LinkSick } from "@/components/leave/link/api";
 import { fmtDays, isIsoDate, hasMiddle, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
 import { rangeText, STATUS_WORD } from "@/lib/leave/format";
 import { longDate } from "@/lib/holidays/format";
@@ -90,6 +92,7 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [editing, setEditing] = useState<LinkRequest | null>(null);
+  const [moving, setMoving] = useState<LinkRequest | null>(null);
   const sick = kind === "sick";
   const single = !!from && (!to || to === from);
   const end = to || from;
@@ -137,6 +140,24 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
     await reload();
     return null;
   }
+  async function sendMove(r: LinkRequest, v: EditValues): Promise<string | null> {
+    const res = await moveRequest(token, r.id, { from: v.from, to: v.to, fromPart: v.fromPart, toPart: v.toPart, midPart: v.midPart, note: v.note || undefined });
+    if (!res.ok) { if (res.status === 401) { onSessionLost(); return null; } return res.error ? humanError(res.error) : "That did not work. Check your connection and try again."; }
+    setMoving(null); setOkMsg("Sent. Your current days stay booked until it is approved. You will get an email when it is answered.");
+    await reload();
+    return null;
+  }
+  /** Take back a move that still waits: the approved days stay booked as they were. */
+  async function cancelMove(move: LinkRequest) {
+    const yes = await confirm({ title: "Cancel this move?", message: `${rangeText(move.from_date, move.from_part, move.to_date, move.to_part, move.mid_part)}. Your current days stay booked.`, confirmLabel: "Cancel move", destructive: true });
+    if (!yes) return;
+    setBusy(true); setError(null); setOkMsg(null);
+    const res = await cancelRequest(token, move.id);
+    setBusy(false);
+    if (!res.ok) { if (res.status === 401) return onSessionLost(); return fail(res); }
+    setOkMsg("Move cancelled. Your current days stay booked.");
+    await reload();
+  }
   const mineReq = d.requests.filter((r) => r.status === "pending" || (r.status === "approved" && r.from_date >= d.today));
   const mineSick = d.sick.filter((r) => r.status === "reported");
   const open: { r: LinkRequest | LinkSick; sick: boolean }[] = [...(sick ? [] : mineReq.map((r) => ({ r, sick: false }))), ...(sick ? mineSick.map((r) => ({ r, sick: true })) : [])];
@@ -166,18 +187,25 @@ export function LinkTimeOff({ token, d, reload, onSessionLost }: { token: string
       <SetupCard icon={CalendarClock} title={sick ? "Your open reports" : "Your requests"} help="What you sent" bodyClassName="p-0" data-testid="link-mine">
         {open.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nothing waiting. Past answers are in Approvals.</p> : (
           <ul className="divide-y">
-            {open.map(({ r, sick: s }) => (
-              <Row key={r.id} icon={s ? HeartPulse : Palmtree} tone={s ? "#7c3aed" : "#0b57ff"} title={rangeText(r.from_date, r.from_part, r.to_date, r.to_part, (r as LinkRequest).mid_part)} sub={`${s ? "Sick" : "Vacation"} · ${dayWord(r.days)}`}
-                end={<Chip tone={s ? SICK_TONE[(r as LinkSick).status] : REQ_TONE[(r as LinkRequest).status]}>{s ? SICK_WORD[(r as LinkSick).status] : STATUS_WORD[(r as LinkRequest).status]}</Chip>}>
+            {open.map(({ r, sick: s }) => {
+              const move = s ? undefined : openMoveOf(d.requests, r.id);
+              const line = s ? null : moveText(r as LinkRequest, d.requests);
+              return (
+              <Row key={r.id} icon={s ? HeartPulse : Palmtree} tone={s ? "#7c3aed" : "#0b57ff"} title={rangeText(r.from_date, r.from_part, r.to_date, r.to_part, (r as LinkRequest).mid_part)} sub={`${s ? "Sick" : "Vacation"} · ${dayWord(r.days)}${line ? ` · ${line}` : ""}`}
+                end={<span className="flex flex-wrap items-center justify-end gap-1.5">{move && <StatusChip soft><span data-testid="lk-move-waiting">Move waiting</span></StatusChip>}<Chip tone={s ? SICK_TONE[(r as LinkSick).status] : REQ_TONE[(r as LinkRequest).status]}>{s ? SICK_WORD[(r as LinkSick).status] : STATUS_WORD[(r as LinkRequest).status]}</Chip></span>}>
                 <div className="mt-2 flex flex-wrap gap-2">
+                  {!s && (r as LinkRequest).status === "approved" && !move && <Button variant="outline" size="sm" disabled={busy} onClick={() => setMoving(r as LinkRequest)} data-testid="lk-move">Move</Button>}
+                  {move && (r as LinkRequest).status === "approved" && <Button variant="outline" size="sm" disabled={busy} onClick={() => void cancelMove(move)} data-testid="lk-cancel-move">Cancel move</Button>}
                   {!s && (r as LinkRequest).status === "pending" && <Button variant="outline" size="sm" disabled={busy} onClick={() => setEditing(r as LinkRequest)} data-testid="lk-edit">Edit</Button>}
                   <Button variant="outline" size="sm" className="text-red-700 dark:text-red-300" disabled={busy} onClick={() => void cancel(r, s)} data-testid="lk-cancel">{s ? "Take back" : (r as LinkRequest).status === "approved" ? "Retract" : "Cancel request"}</Button>
                 </div>
               </Row>
-            ))}
+              );
+            })}
           </ul>
         )}
       </SetupCard>
+      {moving && <MoveSheet request={moving} holidays={holidays} closed={closed} left={d.balance ? daysLeftAfterMove(d.balance.available, moving.days, 0) : null} minDate={d.today} offerApproveNow={false} onSend={(v) => sendMove(moving, v)} onClose={() => setMoving(null)} idPrefix="lk-mv" />}
       {editing && (
         <BottomSheet title="Change request" onClose={() => setEditing(null)} testId="lk-edit-sheet">
           <RequestEditForm initial={editing} holidays={holidays} closed={closed} left={d.balance ? d.balance.available + editing.days : null} minDate={d.today} onSave={(v) => saveEdit(editing, v)} onCancel={() => setEditing(null)} idPrefix="lk-ed" />

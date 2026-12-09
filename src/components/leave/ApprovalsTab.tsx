@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { useConfirm } from "@/components/ui/confirm";
 import { balanceOf } from "@/lib/leave/allowance";
 import { personName } from "@/lib/leave/person";
@@ -12,13 +12,15 @@ import { Tabs } from "@/components/ui/tabs";
 import { Chip, Msg, RowAction } from "@/components/leave/parts";
 import { postRequest } from "@/components/leave/TimeOffTab";
 import { postSick } from "@/components/leave/SickPanel";
-import { can, selfApproves } from "@/lib/leave/permissions";
+import { can, offersApproveNow, selfApproves } from "@/lib/leave/permissions";
+import { MoveSheet } from "@/components/leave/MoveSheet";
+import type { EditValues } from "@/components/leave/RequestEditForm";
 import { createClient } from "@/lib/supabase/client";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { fmtDays } from "@/lib/leave/days";
 import { memberName, rangeText, STATUS_WORD } from "@/lib/leave/format";
 import { initialsOf } from "@/lib/leave/card";
-import { FILTER_WORD, answerLine, canRetract, countByStatus, filterRequests, pageOf, STATUS_FILTERS, type StatusFilter } from "@/lib/leave/request-list";
+import { FILTER_WORD, answerLine, canMove, canRetract, countByStatus, daysLeftAfterMove, filterRequests, moveText, openMoveOf, pageOf, STATUS_FILTERS, type StatusFilter } from "@/lib/leave/request-list";
 import { Ban, BriefcaseMedical, CheckCheck, CircleCheck, Hourglass, LayoutList, ListChecks, CircleX } from "lucide-react";
 import type { OrgState, RequestRow, SickRow } from "@/lib/leave/use-leave";
 
@@ -34,6 +36,9 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [person, setPerson] = useState("all");
   const [pages, setPages] = useState(1);
+  const [moving, setMoving] = useState<RequestRow | null>(null);
+  const holidays = useMemo(() => new Set(s.holidays.map((h) => h.holiday_date)), [s.holidays]);
+  const closed = useMemo(() => new Map(s.closed.map((c) => [c.closed_date, c.part] as const)), [s.closed]);
   const who = (r: { member_id: string }) => memberName(s.members, r.member_id);
   // a person the business lets approve their own requests (Mixed and ticked on their profile, or everyone) answers their own waiting ones too
   const selfOk = me.role === "owner" || (s.features.self_approve && s.org != null && selfApproves(s.org.approval_mode, me)); // the owner can always answer their own request
@@ -95,6 +100,25 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
     await s.reload();
   }
 
+  /** Days a person has to spend now (this year's lines, less their waiting requests); owner and HR see everyone's lines. */
+  const availableOf = (memberId: string) => balanceOf(s.ledger.filter((l) => l.member_id === memberId), s.requests.filter((r) => r.member_id === memberId && r.status === "pending").reduce((n, r) => n + r.days, 0)).available;
+  async function sendMove(r: RequestRow, v: EditValues): Promise<string | null> {
+    const res = await postRequest({ action: "move", requestId: r.id, from: v.from, to: v.to, fromPart: v.fromPart, toPart: v.toPart, midPart: v.midPart, note: v.note || undefined, approveNow: v.approveNow === true });
+    if (!res.ok) return res.error;
+    setMoving(null);
+    await s.reload();
+    return null;
+  }
+  /** Take back a move that still waits: the original stays booked as it was. */
+  async function cancelMove(move: RequestRow) {
+    if (!(await confirm({ title: "Cancel this move?", message: `${who(move)}, ${rangeText(move.from_date, move.from_part, move.to_date, move.to_part, move.mid_part)}. The current days stay booked.`, confirmLabel: "Cancel move", destructive: true }))) return;
+    setBusy(move.id); setError(null);
+    const res = await postRequest({ action: "cancel", requestId: move.id });
+    setBusy(null);
+    if (!res.ok) setError(res.error);
+    await s.reload();
+  }
+
   async function answer(r: RequestRow, approve: boolean, note?: string) {
     setBusy(r.id); setError(null);
     const res = await postRequest({ action: "decide", requestId: r.id, approve, note });
@@ -127,7 +151,7 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
                   <li key={r.id} className="px-4 py-3 text-sm" data-testid="ap-row">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                       <div className="flex min-w-0 flex-1 basis-full items-center justify-between gap-2 sm:basis-0 sm:justify-start">
-                        <span className="min-w-0"><span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}</span>{r.note && <span className="block text-xs text-muted-foreground">{r.note}</span>}</span>
+                        <span className="min-w-0"><span className="block" data-testid="ap-line">{moveText(r, s.requests) ?? rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}</span>{r.note && <span className="block text-xs text-muted-foreground">{r.note}</span>}</span>
                         <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}</span>
                       </div>
                       {!decides(r) ? <Chip tone="warn">Waiting for an approver</Chip> : reason?.id === r.id ? (
@@ -165,17 +189,21 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
               {listed.shown.map((r) => {
                 const by = r.decided_by ? who({ member_id: r.decided_by }) : null;
                 const line = answerLine(r.status, by, r.decision_note);
+                const move = openMoveOf(s.requests, r.id);
                 return (
                   <li key={r.id} className="px-4 py-3 text-sm" data-testid="ap-all-row">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                       <span className="min-w-0 flex-1 basis-56">
                         <b className="block truncate text-[15px]">{who(r)}</b>
-                        <span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}</span>
+                        <span className="block">{moveText(r, s.requests) ?? rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}</span>
                         {line && <span className="block text-xs text-muted-foreground">{line}</span>}
                         {r.note && <span className="block text-xs text-muted-foreground">{r.note}</span>}
                       </span>
                       <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}</span>
                       <Chip tone={TONE[r.status]}>{STATUS_WORD[r.status]}</Chip>
+                      {move && <StatusChip soft><span data-testid="ap-move-waiting">Move waiting</span></StatusChip>}
+                      {canMove(r, me, s.today, s.requests) && <RowAction disabled={busy === r.id} onClick={() => setMoving(r)} aria-label={`Move ${who(r)}, ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}`} data-testid="ap-move">Move</RowAction>}
+                      {move && r.status === "approved" && <RowAction disabled={busy === move.id} onClick={() => void cancelMove(move)} aria-label={`Cancel the move of ${who(r)}, ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}`} data-testid="ap-cancel-move">Cancel move</RowAction>}
                       {canRetract(r, me, s.today) && <RowAction disabled={busy === r.id} onClick={() => void retract(r)} aria-label={`Retract ${who(r)}, ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}`} data-testid="ap-retract">Retract</RowAction>}
                     </div>
                   </li>
@@ -239,6 +267,8 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
           </ul>
         </SetupCard>
       )}
+      {moving && <MoveSheet request={moving} name={moving.member_id === me.id ? null : who(moving)} holidays={holidays} closed={closed} left={daysLeftAfterMove(availableOf(moving.member_id), moving.days, 0)} minDate={s.today}
+        offerApproveNow={moving.member_id === me.id && offersApproveNow(s.features.self_approve && s.org ? s.org.approval_mode : "approvers", me)} onSend={(v) => sendMove(moving, v)} onClose={() => setMoving(null)} idPrefix="ap-mv" />}
     </div>
   );
 }

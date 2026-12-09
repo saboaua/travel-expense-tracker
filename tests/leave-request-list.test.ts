@@ -1,4 +1,4 @@
-import { answerLine, canEditWaiting, canRetract, countByStatus, filterRequests, newestFirst, pageOf } from "../src/lib/leave/request-list";
+import { answerLine, canEditWaiting, canMove, canRetract, countByStatus, daysLeftAfterMove, filterRequests, moveText, newestFirst, openMoveOf, pageOf } from "../src/lib/leave/request-list";
 
 let failed = 0;
 const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { failed++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
@@ -38,5 +38,27 @@ eq(answerLine("approved", "Ana", "enjoy"), "Approved by Ana: enjoy", "approved w
 eq(answerLine("declined", null, null), "Declined", "no name, no note");
 eq(answerLine("cancelled", "Ana", "x"), "Cancelled", "cancelled says only that");
 eq(answerLine("pending", "Ana", "x"), "", "waiting has no answer");
+
+// moving approved time off
+type R = { id: string; member_id: string; status: "pending" | "approved" | "declined" | "cancelled"; from_date: string; from_part: "full" | "am" | "pm"; to_date: string; to_part: "full" | "am" | "pm"; mid_part?: "full" | "am" | "pm"; moves_request?: string | null };
+const q = (id: string, status: R["status"], from: string, part: R["from_part"], moves: string | null = null, member = "m1"): R => ({ id, member_id: member, status, from_date: from, from_part: part, to_date: from, to_part: part, moves_request: moves });
+const orig = q("o", "approved", "2026-12-16", "pm");
+const move = q("mv", "pending", "2026-12-18", "pm", "o");
+const list = [orig, move];
+const mv_staff = { id: "hr", role: "hr" as const }, mv_owner = { id: "ow", role: "owner" as const }, mv_maria = { id: "m1", role: "employee" as const }, mv_jon = { id: "m2", role: "employee" as const }, mv_pia = { id: "ap", role: "approver" as const };
+eq(openMoveOf(list, "o")?.id, "mv", "the waiting move of an original is found");
+eq(openMoveOf([orig, { ...move, status: "declined" as const }], "o"), undefined, "a declined move is not open");
+eq(canMove(orig, mv_maria, "2026-12-10", [orig]), true, "the person moves their own approved, upcoming request");
+eq(canMove(orig, mv_maria, "2026-12-16", [orig]), true, "starting today counts");
+eq(canMove(orig, mv_maria, "2026-12-17", [orig]), false, "not once it started");
+eq([canMove(orig, mv_staff, "2026-12-10", [orig]), canMove(orig, mv_owner, "2026-12-10", [orig])], [true, true], "HR and the owner move anyone's");
+eq([canMove(orig, mv_jon, "2026-12-10", [orig]), canMove(orig, mv_pia, "2026-12-10", [orig])], [false, false], "a colleague or an approver does not");
+eq(canMove(orig, mv_maria, "2026-12-10", list), false, "not while a move is waiting");
+eq([canMove(q("p", "pending", "2026-12-20", "full"), mv_maria, "2026-12-10", []), canMove(q("c", "cancelled", "2026-12-20", "full"), mv_maria, "2026-12-10", []), canMove(q("d", "declined", "2026-12-20", "full"), mv_maria, "2026-12-10", [])], [false, false, false], "only an approved request");
+eq(moveText(move, list), "Move from Wed 16 Dec (afternoon) to Fri 18 Dec (afternoon)", "the move line names the old and the new dates with the part of the day");
+eq(moveText(orig, list), null, "an ordinary request has no move line");
+eq(moveText(move, [move]), null, "a move whose original is not in the list has no move line");
+eq(moveText({ ...move, to_date: "2026-12-23", to_part: "pm", mid_part: "pm" }, list), "Move from Wed 16 Dec (afternoon) to Fri 18 Dec (afternoon) to Wed 23 Dec (afternoon) (every afternoon)", "a longer move shows the part of the days in between");
+eq([daysLeftAfterMove(0, 3, 3), daysLeftAfterMove(10, 1, 0.5), daysLeftAfterMove(2, 1, 4)], [0, 10.5, -1], "days left after a move: available + original - new");
 if (failed) { console.error(`${failed} failed`); process.exit(1); }
 console.log("leave request list ok");

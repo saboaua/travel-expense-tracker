@@ -4,7 +4,7 @@ import { hasSession, loadOrg, openLink } from "@/lib/leave/link/server";
 
 export const dynamic = "force-dynamic";
 
-const REQUEST_COLS = "id, from_date, from_part, to_date, to_part, mid_part, days, status, note, decided_by, decision_note, created_at";
+const REQUEST_COLS = "id, from_date, from_part, to_date, to_part, mid_part, days, status, note, decided_by, decision_note, created_at, moves_request";
 const SICK_COLS = "id, from_date, from_part, to_date, to_part, days, status, note, created_at";
 const day = (d: Date) => d.toISOString().slice(0, 10);
 

@@ -2,14 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { CalendarClock, HeartPulse, Palmtree } from "lucide-react";
-import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { RequestEditForm, type EditValues } from "@/components/leave/RequestEditForm";
-import { canEditWaiting, canRetract } from "@/lib/leave/request-list";
+import { MoveSheet } from "@/components/leave/MoveSheet";
+import { canEditWaiting, canMove, canRetract, daysLeftAfterMove, moveText, openMoveOf } from "@/lib/leave/request-list";
 import { SickPanel } from "@/components/leave/SickPanel";
 import { Chip, Field, Msg, Panel, RowAction } from "@/components/leave/parts";
 import { RangePicker } from "@/components/leave/RangePicker";
@@ -60,6 +61,7 @@ function VacationPanel({ s }: { s: OrgState }) {
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [editing, setEditing] = useState<RequestRow | null>(null);
+  const [moving, setMoving] = useState<RequestRow | null>(null);
   const single = !!from && (!to || to === from);
   const end = to || from;
   const holidays = useMemo(() => new Set(s.holidays.map((h) => h.holiday_date)), [s.holidays]);
@@ -107,6 +109,24 @@ function VacationPanel({ s }: { s: OrgState }) {
     setOkMsg("Retracted. The days are back on your balance.");
     await s.reload();
   }
+  /** Take back a move that still waits: the original stays booked as it was. */
+  async function cancelMove(move: RequestRow) {
+    const yes = await confirm({ title: "Cancel this move?", message: `${rangeText(move.from_date, move.from_part, move.to_date, move.to_part, move.mid_part)}. Your current days stay booked.`, confirmLabel: "Cancel move", destructive: true });
+    if (!yes) return;
+    setBusy(true); setError(null); setOkMsg(null);
+    const res = await postRequest({ action: "cancel", requestId: move.id });
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    setOkMsg("Move cancelled. Your current days stay booked.");
+    await s.reload();
+  }
+  async function sendMove(r: RequestRow, v: EditValues): Promise<string | null> {
+    const res = await postRequest({ action: "move", requestId: r.id, from: v.from, to: v.to, fromPart: v.fromPart, toPart: v.toPart, midPart: v.midPart, note: v.note || undefined, approveNow: v.approveNow === true });
+    if (!res.ok) return res.error;
+    setMoving(null); setOkMsg(res.status === "approved" ? "Moved. Your days are booked on the new dates." : "Sent. Your current days stay booked until it is approved.");
+    await s.reload();
+    return null;
+  }
   async function saveEdit(r: RequestRow, v: EditValues): Promise<string | null> {
     const res = await postRequest({ action: "edit", requestId: r.id, from: v.from, to: v.to, fromPart: v.fromPart, toPart: v.toPart, midPart: v.midPart, note: v.note || undefined });
     if (!res.ok) return res.error;
@@ -140,25 +160,34 @@ function VacationPanel({ s }: { s: OrgState }) {
           <Button type="submit" className="h-11 w-full" disabled={busy || !ready} data-testid="to-send">{own || !staff ? "Send request" : "Save for them"}</Button>
         </Panel>
       </form>
-      <SetupCard icon={CalendarClock} title="Your requests" help="Change or cancel one while it waits. Retract an approved one before it starts." end={<HeaderChip>{mine.length} {mine.length === 1 ? "entry" : "entries"}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid="leave-my-requests">
+      <SetupCard icon={CalendarClock} title="Your requests" help="Change or cancel one while it waits. Move or retract an approved one before it starts." end={<HeaderChip>{mine.length} {mine.length === 1 ? "entry" : "entries"}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid="leave-my-requests">
         {mine.length === 0 ? <p className="p-4 text-sm text-muted-foreground" data-testid="to-empty">Nothing yet. Pick the days above to ask for time off.</p> : (
           <ul className="divide-y">
-            {mine.map((r) => (
+            {mine.map((r) => {
+              const move = openMoveOf(s.requests, r.id);
+              const line = moveText(r, s.requests);
+              return (
               <li key={r.id} className="flex min-h-14 flex-wrap items-center gap-2 px-4 py-2 text-sm" data-testid="to-row">
                 <span className="min-w-0 flex-1">
                   <span className="block">{rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}</span>
                   <span className="block text-xs text-muted-foreground">{fmtDays(r.days)} {r.days === 1 ? "day" : "days"}{r.decision_note ? ` · ${r.decision_note}` : ""}</span>
+                  {line && r.status === "pending" && <span className="block text-xs text-muted-foreground" data-testid="to-move-line">{line}</span>}
                 </span>
                 <Chip tone={TONE[r.status]}>{STATUS_WORD[r.status]}</Chip>
+                {move && <StatusChip soft><span data-testid="to-move-waiting">Move waiting</span></StatusChip>}
                 {canEditWaiting(r, me) && <RowAction disabled={busy} onClick={() => setEditing(r)} aria-label={`Edit ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}`} data-testid="to-edit">Edit</RowAction>}
                 {r.status === "pending" && <RowAction disabled={busy} onClick={() => void cancel(r)} aria-label={`Cancel ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}`} data-testid="to-cancel">Cancel</RowAction>}
+                {canMove(r, me, s.today, s.requests) && <RowAction disabled={busy} onClick={() => setMoving(r)} aria-label={`Move ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}`} data-testid="to-move">Move</RowAction>}
+                {move && r.status === "approved" && <RowAction disabled={busy} onClick={() => void cancelMove(move)} aria-label={`Cancel the move of ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}`} data-testid="to-cancel-move">Cancel move</RowAction>}
                 {canRetract(r, me, s.today) && <RowAction disabled={busy} onClick={() => void retract(r)} aria-label={`Retract ${rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part)}`} data-testid="to-retract">Retract</RowAction>}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </SetupCard>
       </div>
+      {moving && <MoveSheet request={moving} holidays={holidays} closed={closed} left={daysLeftAfterMove(bal.available, moving.days, 0)} minDate={s.today} offerApproveNow={offersApproveNow(s.features.self_approve && s.org ? s.org.approval_mode : "approvers", me)} onSend={(v) => sendMove(moving, v)} onClose={() => setMoving(null)} idPrefix="to-mv" />}
       {editing && (
         <BottomSheet title="Change request" onClose={() => setEditing(null)} testId="to-edit-sheet">
           <RequestEditForm initial={editing} holidays={holidays} closed={closed} left={bal.available + editing.days} minDate={s.today} onSave={(v) => saveEdit(editing, v)} onCancel={() => setEditing(null)} idPrefix="to-ed" />

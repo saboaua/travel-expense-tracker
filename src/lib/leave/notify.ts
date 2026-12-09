@@ -7,8 +7,8 @@ import { decryptToken } from "@/lib/leave/link/crypto";
 import { rangeText } from "@/lib/leave/format";
 import { noticeRecipients, noticeText, onlySickViewers, type NoticeKind, type NoticeMember, type NoticeRuleRow } from "@/lib/leave/notices";
 
-// A changed or retracted request tells the people who hear about new requests
-const EVENT = { requested: "vacation_requested", edited: "vacation_requested", retracted: "vacation_requested", approved: "vacation_approved", sick_reported: "sick_reported", sick_confirmed: "sick_confirmed" } as const;
+// A changed, retracted or moved request tells the people who hear about new requests (a move reuses the request / approval events: no new rule events)
+const EVENT = { requested: "vacation_requested", edited: "vacation_requested", retracted: "vacation_requested", move_requested: "vacation_requested", moved: "vacation_approved", approved: "vacation_approved", sick_reported: "sick_reported", sick_confirmed: "sick_confirmed" } as const;
 
 /**
  * Tells the right people, by email and by phone alert, as the business chose. The text carries no dates, amounts or reasons; sick leave goes only to the owner, HR and approvers.
@@ -28,7 +28,7 @@ export async function notifyLeave(kind: NoticeKind, orgId: string, memberId: str
     const list = (members ?? []) as (NoticeMember & { access?: string; first_name?: string | null })[];
     const who = list.find((m) => m.id === memberId);
     // A person on a private link has no app alerts: their answer is always emailed (it is about their own request, so it carries the dates)
-    const linkAnswer = who?.access === "link" && (kind === "approved" || kind === "declined");
+    const linkAnswer = who?.access === "link" && (kind === "approved" || kind === "declined" || kind === "moved");
     if (linkAnswer && who && requestId) await mailLinkAnswer(svc, who, o.name, requestId, list, origin);
     // HR or the owner retracted a link person's approved time off: they are emailed, because they have no app alerts and it is about their own days
     if (kind === "retracted" && opts.byStaff && who?.access === "link" && requestId) await mailLinkRetract(svc, who, o.name, requestId, actorName, origin);

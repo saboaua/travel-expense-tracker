@@ -36,10 +36,13 @@ export function HistoryTab({ s }: { s: OrgState }) {
   }, [orgId, full]);
   useEffect(() => { void load(0); }, [load]);
 
+  // the stored values of every request seen in the log, so a move can say which dates it replaced
+  const requests = useMemo(() => { const m = new Map<string, Record<string, unknown>>(); for (const r of rows) { const v = r.after ?? r.before; if (r.table_name === "leave_requests" && v && typeof v.id === "string" && !m.has(v.id)) m.set(v.id, v); } return m; }, [rows]);
   const ctx = useMemo(() => ({
     member: (id: unknown) => nameOf(s.members.find((m) => m.id === id)?.email),
     actor: (u: string | null) => (u ? nameOf(s.members.find((m) => m.user_id === u)?.email ?? "someone") : "The system"),
-  }), [s.members]);
+    request: (rid: unknown) => (typeof rid === "string" ? requests.get(rid) ?? null : null),
+  }), [s.members, requests]);
   const shown = useMemo(() => {
     const items = rows.filter((r) => full || !isLedgerNoise(r)).map((r) => ({ r, d: describeAudit(r, ctx) })).filter((x) => group === "all" || x.d.group === group);
     return full ? items : items.slice(0, BASIC);

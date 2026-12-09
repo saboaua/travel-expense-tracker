@@ -21,5 +21,13 @@ eq(isLedgerNoise(row("leave_ledger", "INSERT", null, { kind: "adjust" })), false
 for (const r of [row("leave_sick", "INSERT", null, { member_id: "m1", from_date: "2026-03-05", to_date: "2026-03-05", status: "reported", note: "flu and fever" }), row("leave_requests", "INSERT", null, { member_id: "m1", from_date: "2026-03-05", to_date: "2026-03-05", days: 1, status: "pending", note: "dentist" })]) {
   eq(/flu|fever|dentist/.test(d(r).text), false, "notes never appear in the history");
 }
+const oldReq = { id: "o1", member_id: "m1", from_date: "2026-03-04", from_part: "pm", to_date: "2026-03-04", to_part: "pm", status: "approved" };
+const newReq = { id: "n1", member_id: "m1", from_date: "2026-03-06", from_part: "pm", to_date: "2026-03-06", to_part: "pm", days: 0.5, moves_request: "o1" };
+const mctx = { ...ctx, request: (id: unknown) => (id === "o1" ? oldReq : null) };
+eq(describeAudit(row("leave_requests", "UPDATE", { ...newReq, status: "pending" }, { ...newReq, status: "approved" }), mctx).text, "Ana moved Maria's vacation from Wed 4 Mar (afternoon) to Fri 6 Mar (afternoon)", "a move that was approved names the old and the new dates");
+eq(describeAudit(row("leave_requests", "INSERT", null, { ...newReq, status: "approved" }), mctx).text, "Ana moved Maria's vacation from Wed 4 Mar (afternoon) to Fri 6 Mar (afternoon)", "a move approved at once reads the same");
+eq(d(row("leave_requests", "UPDATE", { ...newReq, status: "pending" }, { ...newReq, status: "approved" })).text, "Ana moved Maria's vacation to Fri 6 Mar (afternoon)", "without the original the text names the new dates only");
+eq(d(row("leave_requests", "INSERT", null, { ...newReq, status: "pending" }, null)).text, "Maria asked to move vacation to Fri 6 Mar (afternoon) (0.5 days)", "a waiting move");
+eq(d(row("leave_requests", "UPDATE", { ...newReq, status: "pending" }, { ...newReq, status: "declined" })).text, "Fri 6 Mar (afternoon) for Maria: declined by Ana", "a declined move is an ordinary decline");
 if (failed) { console.error(`${failed} failed`); process.exit(1); }
 console.log("leave audit ok");

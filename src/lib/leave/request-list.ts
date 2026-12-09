@@ -1,5 +1,7 @@
-/** Filtering, paging and the Edit / Retract rules for lists of leave requests. Pure, so the screens and the tests share them. The database repeats every rule. */
+/** Filtering, paging and the Edit / Retract / Move rules for lists of leave requests. Pure, so the screens and the tests share them. The database repeats every rule. */
 import type { Role } from "@/lib/leave/permissions";
+import { rangeText } from "@/lib/leave/format";
+import type { DayPart } from "@/lib/leave/days";
 
 export type RequestStatus = "pending" | "approved" | "declined" | "cancelled";
 export type StatusFilter = "all" | RequestStatus;
@@ -40,6 +42,26 @@ export const canRetract = (r: { status: RequestStatus; member_id: string; from_d
 /** Change a request that is still waiting: the person who asked, or the owner / HR for anyone. */
 export const canEditWaiting = (r: { status: RequestStatus; member_id: string }, me: Actor): boolean =>
   r.status === "pending" && (isStaff(me) || r.member_id === me.id);
+
+type Ranged = { id: string; status: RequestStatus; from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; mid_part?: DayPart; moves_request?: string | null };
+const range = (r: Ranged) => rangeText(r.from_date, r.from_part, r.to_date, r.to_part, r.mid_part ?? "full");
+
+/** The waiting move of an approved request, if it has one (a request has at most one). */
+export const openMoveOf = <T extends Ranged>(rows: readonly T[], originalId: string): T | undefined => rows.find((x) => x.moves_request === originalId && x.status === "pending");
+
+/** Move an approved request whose first day is today or later, when it has no move waiting: the person who asked, or the owner / HR for anyone. */
+export const canMove = (r: Ranged & { member_id: string }, me: Actor, today: string, rows: readonly Ranged[]): boolean =>
+  r.status === "approved" && r.from_date >= today && (isStaff(me) || r.member_id === me.id) && !openMoveOf(rows, r.id);
+
+/** "Move from Wed 4 Mar (afternoon) to Fri 6 Mar (afternoon)" for a waiting move, or null for any other request (or when the original is not in the list). */
+export function moveText(r: Ranged, rows: readonly Ranged[]): string | null {
+  if (!r.moves_request) return null;
+  const from = rows.find((x) => x.id === r.moves_request);
+  return from ? `Move from ${range(from)} to ${range(r)}` : null;
+}
+
+/** The days a person has left after a move: what they have now, plus the days the original holds, less the days of the new dates. */
+export const daysLeftAfterMove = (available: number, originalDays: number, newDays: number): number => available + originalDays - newDays;
 
 /** Who answered and what they said, in one line: "Approved by Ana: enjoy". A cancelled request does not record who cancelled it, so it says only "Cancelled". */
 export function answerLine(status: RequestStatus, by: string | null, note: string | null): string {

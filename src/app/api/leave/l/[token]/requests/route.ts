@@ -7,7 +7,7 @@ import { hasSession, linkDbError, openLink } from "@/lib/leave/link/server";
 
 export const dynamic = "force-dynamic";
 
-/** Ask for vacation, change a waiting request, or take a request back (cancel a waiting one, retract an approved one that has not started). Only this person's own; the database applies the same rules as for signed-in people. */
+/** Ask for vacation, change a waiting request, move an approved one, or take a request back (cancel a waiting one, retract an approved one that has not started). Only this person's own; the database applies the same rules as for signed-in people. */
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const ctx = await openLink(request, token, "requests", { ip: 60, token: 60 }, 3600);
@@ -37,6 +37,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       if (r.error) return linkDbError(r.error.message);
       await notifyLeave("edited", member.org_id, member.id, "", origin, b.requestId);
       return linkJson({ ok: true });
+    }
+    if (b.action === "move") {
+      if (!isUuid(b.requestId) || !isIsoDate(b.from) || !isIsoDate(b.to) || !isDayPart(b.fromPart) || !isDayPart(b.toPart)) return badInput("Check the dates.");
+      if (b.midPart !== undefined && !isDayPart(b.midPart)) return badInput("Check the dates.");
+      const r = await db.rpc("leave_link_move", { p_member: member.id, p_request: b.requestId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_mid: b.midPart ?? "full", p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null });
+      if (r.error) return linkDbError(r.error.message);
+      const id = String(r.data);
+      await notifyLeave("move_requested", member.org_id, member.id, "", origin, id); // a link person's move always waits for an answer
+      return linkJson({ ok: true, id });
     }
     if (b.action === "cancel") {
       if (!isUuid(b.requestId)) return badInput();

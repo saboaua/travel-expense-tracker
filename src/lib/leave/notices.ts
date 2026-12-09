@@ -24,7 +24,7 @@ export function noticeRecipients(event: NoticeEvent, rules: readonly NoticeRuleR
   return [...out.values()];
 }
 
-export type NoticeKind = "requested" | "approved" | "declined" | "edited" | "retracted" | "sick_reported" | "sick_confirmed";
+export type NoticeKind = "requested" | "approved" | "declined" | "edited" | "retracted" | "move_requested" | "moved" | "sick_reported" | "sick_confirmed";
 /** Sick leave detail goes only to the owner, HR and approvers, whoever the rules name. */
 export const onlySickViewers = (people: NoticeMember[]) => people.filter((m) => m.role === "owner" || m.role === "hr" || m.role === "approver");
 
@@ -33,12 +33,14 @@ export function noticeText(kind: NoticeKind, who: string, org: string, app: stri
   const text = kind === "requested" ? `${who} asked for time off in ${org}. Open ${app} to answer it.`
     : kind === "approved" ? `${who}'s time off in ${org} was approved. Open ${app} to see it.`
     : kind === "edited" ? `${who} changed a request for time off in ${org}. Open ${app} to answer it.`
+    : kind === "move_requested" ? `${who} asked to move approved time off in ${org}. Open ${app} to answer it. The old days stay booked until you do.`
+    : kind === "moved" ? `${who}'s approved time off in ${org} was moved to other days. Open ${app} to see it.`
     : kind === "retracted" ? `${who}'s approved time off in ${org} was retracted. Open ${app} to see it.`
     : kind === "sick_reported" ? `${who} reported sick in ${org}. Open ${app} to confirm it.`
     : kind === "sick_confirmed" ? `${who}'s sick leave in ${org} was confirmed. Open ${app} to see it.`
     : `Your request for time off in ${org} was declined. Open ${app} to see the reason.`;
   const subject = kind === "requested" ? `${org}: a request is waiting` : kind === "approved" ? `${org}: time off approved`
-    : kind === "edited" ? `${org}: a request changed` : kind === "retracted" ? `${org}: time off retracted`
+    : kind === "edited" ? `${org}: a request changed` : kind === "move_requested" ? `${org}: a move is waiting` : kind === "moved" ? `${org}: time off moved` : kind === "retracted" ? `${org}: time off retracted`
     : kind === "sick_reported" ? `${org}: someone reported sick` : kind === "sick_confirmed" ? `${org}: sick leave confirmed` : `${org}: request declined`;
   return { subject, text };
 }

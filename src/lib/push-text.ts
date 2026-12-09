@@ -165,7 +165,7 @@ function detailed(kind: PushKind, d: PushData, today?: string): string | null {
       if (!month) return null;
       return `Your ${month} recap is ready.${d.item === "under" ? " You finished under budget." : d.item === "over" ? " You went over budget." : ""}`;
     }
-    case "leave": return ({ requested: "A request for time off is waiting for your answer.", approved: "A request for time off was approved.", declined: "Your request for time off was declined.", edited: "A request for time off was changed and is waiting for your answer.", retracted: "Approved time off was retracted.", sick_reported: "Someone reported sick. Open the app to confirm it.", sick_confirmed: "Sick leave was confirmed." } as Record<string, string>)[d.item ?? ""] ?? null;
+    case "leave": return ({ requested: "A request for time off is waiting for your answer.", approved: "A request for time off was approved.", declined: "Your request for time off was declined.", edited: "A request for time off was changed and is waiting for your answer.", retracted: "Approved time off was retracted.", move_requested: "A request to move approved time off is waiting for your answer.", moved: "Approved time off was moved to other days.", sick_reported: "Someone reported sick. Open the app to confirm it.", sick_confirmed: "Sick leave was confirmed." } as Record<string, string>)[d.item ?? ""] ?? null;
     case "householdList": { const who = clean(d.item, 40); return who ? `${who} added to the shared list.` : null; }
     case "priceDrop": {
       const n = d.count ?? 0;

@@ -3,7 +3,8 @@ import { rangeText } from "@/lib/leave/format";
 import type { DayPart } from "@/lib/leave/days";
 
 export type AuditRow = { id: string; actor_id: string | null; table_name: string; action: "INSERT" | "UPDATE" | "DELETE" | string; before: Record<string, unknown> | null; after: Record<string, unknown> | null; created_at: string };
-export type AuditCtx = { member: (memberId: unknown) => string; actor: (userId: string | null) => string };
+/** `request` finds a vacation request by id (its stored values) so a move can name the old dates; leave it out and the text names only the new ones. */
+export type AuditCtx = { member: (memberId: unknown) => string; actor: (userId: string | null) => string; request?: (requestId: unknown) => Record<string, unknown> | null };
 export type AuditGroup = "people" | "vacation" | "sick" | "calendar" | "settings" | "days";
 export const AUDIT_GROUPS: { id: AuditGroup | "all"; label: string }[] = [
   { id: "all", label: "Everything" }, { id: "people", label: "People" }, { id: "vacation", label: "Vacation" }, { id: "sick", label: "Sick" },
@@ -34,6 +35,12 @@ export function describeAudit(r: AuditRow, c: AuditCtx): { text: string; group: 
     }
     case "leave_requests": {
       const who = c.member(row.member_id);
+      // a move that became approved: the old days were swapped for the new ones
+      if (a.moves_request && a.status === "approved" && (r.action === "INSERT" || b.status !== "approved")) {
+        const old = c.request?.(a.moves_request);
+        return { group: "vacation", text: `${by} moved ${who}'s vacation ${old ? `from ${span(old)} ` : ""}to ${span(a)}` };
+      }
+      if (r.action === "INSERT" && a.moves_request) return { group: "vacation", text: `${who} asked to move vacation to ${span(a)} (${days(num(a.days))})` };
       if (r.action === "INSERT") return { group: "vacation", text: a.status === "approved" ? `${by} entered ${span(a)} for ${who}, approved` : `${who} asked for ${span(a)} (${days(num(a.days))})` };
       if (b.status !== a.status) return { group: "vacation", text: `${span(a)} for ${who}: ${str(a.status)} by ${by}` };
       if (["from_date", "from_part", "to_date", "to_part", "mid_part"].some((k) => b[k] !== a[k])) return { group: "vacation", text: `${by} changed ${who}'s request to ${span(a)} (${days(num(a.days))})` };

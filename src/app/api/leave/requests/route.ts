@@ -10,7 +10,7 @@ type Body = { action?: unknown; orgId?: unknown; from?: unknown; fromPart?: unkn
 type Req = { id: string; org_id: string; member_id: string; status: string };
 type Me = { id: string; role: string };
 
-/** Ask for time off, change a waiting request, answer one, or cancel / retract one. The database checks who may, counts the days and keeps the balance; this route only adds the notices. */
+/** Ask for time off, change a waiting request, move an approved one, answer one, or cancel / retract one. The database checks who may, counts the days and keeps the balance; this route only adds the notices. */
 export async function POST(request: Request) {
   return withLeaveUser(request, "requests", 120, async ({ supabase, userId }) => {
     const b = (await request.json().catch(() => null)) as Body | null;
@@ -46,6 +46,16 @@ export async function POST(request: Request) {
       const req = await fetchReq(b.requestId);
       if (req) await notifyLeave("edited", req.org_id, req.member_id, actor, origin, req.id);
       return ok();
+    }
+    if (b.action === "move") {
+      // move approved time off: a new request linked to the original. The original keeps its days until the move is approved.
+      if (!isUuid(b.requestId) || !isIsoDate(b.from) || !isIsoDate(b.to) || !isDayPart(b.fromPart) || !isDayPart(b.toPart)) return leaveError("bad_dates");
+      if (b.midPart !== undefined && !isDayPart(b.midPart)) return leaveError("bad_dates");
+      const r = await supabase.rpc("leave_move_request", { p_request: b.requestId, p_from: b.from, p_fp: b.fromPart, p_to: b.to, p_tp: b.toPart, p_mid: b.midPart ?? "full", p_note: typeof b.note === "string" ? b.note.slice(0, 300) : null, p_approve_now: b.approveNow === true });
+      if (r.error) return dbError(r.error.message);
+      const req = await fetchReq(String(r.data));
+      if (req) await notifyLeave(req.status === "pending" ? "move_requested" : "moved", req.org_id, req.member_id, actor, origin, req.id);
+      return ok({ id: r.data, status: req?.status ?? "pending" });
     }
     if (b.action === "cancel") {
       if (!isUuid(b.requestId)) return leaveError("not_found");
