@@ -26,7 +26,7 @@ export function RequestEditForm({ initial, holidays, closed, left, minDate, onSa
 }) {
   const oneDay = initial.from_date === initial.to_date;
   const [from, setFrom] = useState(initial.from_date);
-  const [to, setTo] = useState(oneDay ? "" : initial.to_date);
+  const [to, setTo] = useState(initial.to_date);
   const [fromPart, setFromPart] = useState<DayPart>(oneDay ? (initial.from_part === "full" ? initial.to_part : initial.from_part) : initial.from_part);
   const [toPart, setToPart] = useState<DayPart>(oneDay ? "full" : initial.to_part);
   const [midPart, setMidPart] = useState<DayPart>(initial.mid_part ?? "full");
