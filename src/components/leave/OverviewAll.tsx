@@ -1,24 +1,51 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarRange, ChevronRight, Users } from "lucide-react";
+import { BarChart3, CalendarRange, ChevronRight } from "lucide-react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
-import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
+import { HeaderChip, SetupCard, StatusChip } from "@/components/ui/setup-card";
 import { Chip, Field } from "@/components/leave/parts";
 import { LedgerHistory } from "@/components/leave/LedgerHistory";
 import { fmtDays } from "@/lib/leave/days";
 import { rangeText } from "@/lib/leave/format";
 import { personName } from "@/lib/leave/person";
 import { pageOf } from "@/lib/leave/request-list";
-import { buildLog, employeeBalance, filterLog, logMonths, LOG_TYPES, LOG_TYPE_WORD, monthLabel, spanNote, type BalanceTone, type LogRow, type LogType } from "@/lib/leave/overview-all";
+import { alertStage, balanceRow, barScale, buildLog, businessToday, employeeBalance, filterLog, initials, logMonths, LOG_TYPES, LOG_TYPE_WORD, monthLabel, rankByLeft, spanNote, STAGE_LEFT, summaryLine, type AlertStage, type BalanceRow, type LogRow, type LogType, type RowLevel } from "@/lib/leave/overview-all";
 import type { OrgState } from "@/lib/leave/use-leave";
 import { cn } from "@/lib/utils";
 
-const BAR: Record<BalanceTone, string> = { good: "bg-emerald-500", warn: "bg-amber-500", bad: "bg-red-600" };
-const NUMBER: Record<BalanceTone, string> = { good: "", warn: "text-amber-700 dark:text-amber-400", bad: "text-red-700 dark:text-red-400" };
+/** The stage colours of the approved mockup (text, tint, ring, bar), as CSS variables a row, chip and bar read; slightly lifted for dark mode. */
+const STAGE_VARS: Record<"quiet" | "oct" | "nov" | "dec", string> = {
+  quiet: "[--t:#475569] [--tb:#eef2f7] [--tl:#cbd5e1] [--tx:#94a3b8] dark:[--t:#cbd5e1] dark:[--tb:#1e293b] dark:[--tl:#475569] dark:[--tx:#64748b]",
+  oct: "[--t:#8a6a00] [--tb:#fff7d6] [--tl:#f5d96b] [--tx:#e8c13a] dark:[--t:#facc15] dark:[--tb:#3b2f05] dark:[--tl:#854d0e] dark:[--tx:#ca8a04]",
+  nov: "[--t:#b45309] [--tb:#ffedd5] [--tl:#fdba74] [--tx:#f59e0b] dark:[--t:#fdba74] dark:[--tb:#3a1d07] dark:[--tl:#9a3412] dark:[--tx:#ea580c]",
+  dec: "[--t:#b91c1c] [--tb:#fee2e2] [--tl:#fca5a5] [--tx:#dc2626] dark:[--t:#fca5a5] dark:[--tb:#3b0d0d] dark:[--tl:#991b1b] dark:[--tx:#ef4444]",
+};
+const varsOf = (level: RowLevel | AlertStage): string => (level === "quiet" || level === "oct" || level === "nov" || level === "dec" ? STAGE_VARS[level] : "");
+const isStage = (l: RowLevel) => l === "oct" || l === "nov" || l === "dec";
+const GOOD_CHIP = "border-transparent bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100";
+const BAD_CHIP = "border-transparent bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100";
+const STAGE_CHIP = "border-transparent bg-[var(--tb)] text-[var(--t)]";
+const chipClass = (l: RowLevel) => (l === "within" ? GOOD_CHIP : l === "neg" ? BAD_CHIP : cn(STAGE_CHIP, l === "dec" && "border-[var(--tl)]"));
+const TICK = "absolute -bottom-1 -top-1 w-0.5 rounded-sm bg-slate-900 dark:bg-slate-100";
+
+/** The bar: green up to the limit tick, the stage colour past it; a negative balance is a full red bar. */
+function BalanceBar({ r, label }: { r: BalanceRow; label: string }) {
+  const stage = r.level !== "within" && r.level !== "plain" && r.level !== "neg";
+  return (
+    <span className="relative my-1.5 block h-[9px] rounded-full bg-muted" role="img" aria-label={label}>
+      <span className={cn("absolute inset-y-0 left-0 rounded-l-full", r.level === "neg" ? "rounded-full bg-red-600" : stage ? "bg-[var(--tx)] opacity-55" : "bg-emerald-600")} style={{ width: `${r.base}%` }} />
+      {r.past > 0 && <span className="absolute inset-y-0 rounded-r-full bg-[var(--tx)]" style={{ left: `${r.base}%`, width: `${r.past}%` }} />}
+      {r.tick != null && <span className={TICK} style={{ left: `${r.tick}%` }} aria-hidden="true" />}
+    </span>
+  );
+}
+
+/** The five columns on a tablet and a computer (a phone stacks them): employee, taken / pool, bar, left, status */
+const COLS = "md:grid-cols-[minmax(150px,1.4fr)_90px_minmax(110px,1.6fr)_58px_150px] lg:grid-cols-[minmax(190px,1.6fr)_110px_minmax(150px,2fr)_70px_170px]";
 const days = (n: number) => `${fmtDays(n)} ${n === 1 ? "day" : "days"}`;
 
 /** Vacation blue, sick leave amber, waiting dashed */
@@ -42,7 +69,16 @@ export function OverviewAll({ s }: { s: OrgState }) {
   const name = (id: string) => { const m = s.members.find((x) => x.id === id); return m ? personName(m) : "Someone"; };
 
   const people = useMemo(() => s.members.filter((m) => m.status !== "removed" && m.on_schedule && m.role !== "view").sort((a, b) => personName(a).localeCompare(personName(b))), [s.members]);
-  const balances = useMemo(() => new Map(people.map((m) => [m.id, employeeBalance(s.ledger.filter((l) => l.member_id === m.id))] as const)), [people, s.ledger]);
+  const limit = s.org?.carry_limit ?? null;
+  const today = useMemo(() => businessToday(s.org?.timezone, s.today), [s.org?.timezone, s.today]);
+  const stage = alertStage(today, Number(year));
+  const ranked = useMemo(() => {
+    const rows = people.map((m) => ({ m, name: personName(m), b: employeeBalance(s.ledger.filter((l) => l.member_id === m.id)) })).map((x) => ({ ...x, left: x.b.left }));
+    const scale = barScale(rows.map((x) => x.left));
+    return rankByLeft(rows).map((x) => ({ ...x, r: balanceRow(x.left, limit, stage, scale) }));
+  }, [people, s.ledger, limit, stage]);
+  const summary = useMemo(() => summaryLine(ranked.map((x) => x.r), limit, stage), [ranked, limit, stage]);
+  const helpLine = limit == null || stage === "none" ? "Ranked highest to lowest" : `Ranked highest to lowest · ${STAGE_LEFT[stage]} before the Dec 31 cutoff`;
   const everyone = useMemo(() => s.members.filter((m) => m.status !== "removed").sort((a, b) => personName(a).localeCompare(personName(b))), [s.members]);
 
   const log = useMemo(() => buildLog(s.requests, s.sick), [s.requests, s.sick]);
@@ -59,28 +95,36 @@ export function OverviewAll({ s }: { s: OrgState }) {
 
   return (
     <div className="space-y-3" data-testid="ov-all">
-      <SetupCard icon={Users} title="Per employee" help={`Balance for ${year}, the whole year, not just this period`} end={<HeaderChip>{people.length}</HeaderChip>} data-testid="ov-all-people">
-        {people.length === 0 ? <p className="text-sm text-muted-foreground">Nobody is on the vacation schedule yet.</p> : (
-          <ul className="grid gap-x-9 gap-y-1 md:grid-cols-2" data-testid="ov-all-list">
-            {people.map((m) => {
-              const b = balances.get(m.id)!;
-              return (
-                <li key={m.id}>
-                  <Button type="button" variant="ghost" onClick={() => setOpen(m.id)} className="h-auto w-full flex-col items-stretch gap-1.5 whitespace-normal rounded-xl px-2 py-2.5 text-left font-normal md:h-auto" data-testid="ov-all-row" data-tone={b.tone}>
-                    <span className="flex items-start justify-between gap-3">
-                      <b className="min-w-0 text-[13px] leading-tight">{personName(m)}</b>
-                      <span className="flex shrink-0 items-center gap-1 text-right">
-                        <span><b className={cn("block font-mono text-lg leading-none tabular-nums", NUMBER[b.tone])} data-testid="ov-all-left">{fmtDays(b.left)}</b><span className="text-[11px] text-muted-foreground">left of {fmtDays(b.total)}</span></span>
-                        <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      </span>
+      <SetupCard icon={BarChart3} title="Remaining balance by employee" help={helpLine} end={<HeaderChip>{people.length}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid="ov-all-people">
+        {people.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nobody is on the vacation schedule yet.</p> : (
+          <>
+            {summary && (
+              <div className={cn("flex flex-col gap-1 border-b px-4 py-2.5 text-xs font-semibold md:flex-row md:justify-between md:gap-3", summary.stage === "none" ? "bg-muted/50 text-muted-foreground" : cn("bg-[var(--tb)] text-[var(--t)]", varsOf(summary.stage)))} data-testid="ov-all-summary">
+                <span>{summary.text}</span>
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-muted-foreground"><span className="inline-block h-3 w-0.5 bg-slate-900 dark:bg-slate-100" aria-hidden="true" />{fmtDays(limit!)}d limit</span>
+              </div>
+            )}
+            <div className={cn("hidden h-[38px] items-center gap-2.5 border-b px-4 text-[11px] font-bold uppercase tracking-wide text-muted-foreground md:grid lg:gap-3.5", COLS)} aria-hidden="true"><span>Employee</span><span className="text-right">Taken / pool</span><span>{limit == null ? "Remaining" : `Remaining vs. ${fmtDays(limit)}d`}</span><span className="text-right">Left</span><span className="text-right">Status</span></div>
+            <ul data-testid="ov-all-list">
+              {ranked.map(({ m, name: nm, b, r }) => (
+                <li key={m.id} className="border-t first:border-t-0 md:first:border-t">
+                  <Button type="button" variant="ghost" onClick={() => setOpen(m.id)} className={cn("grid h-auto min-h-[52px] w-full grid-cols-[minmax(0,1fr)_auto] items-center justify-normal gap-x-2.5 gap-y-0 whitespace-normal rounded-none px-4 py-3 text-left font-normal md:h-auto md:gap-x-2.5 md:py-1.5 lg:gap-x-3.5", COLS, varsOf(r.level), isStage(r.level) && "bg-[linear-gradient(90deg,var(--tb),transparent_70%)]")} data-testid="ov-all-row" data-level={r.level} data-tone={b.tone}>
+                    <span className="order-1 flex min-w-0 items-center gap-2.5 md:order-none">
+                      <span className={cn("grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full text-[11px] font-bold", r.level === "neg" ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-200" : isStage(r.level) ? "bg-card text-[var(--t)] ring-1 ring-inset ring-[var(--tl)]" : "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-200")} aria-hidden="true">{initials(nm)}</span>
+                      <b className="min-w-0 whitespace-normal text-[13px] leading-tight md:truncate md:text-sm">{nm}</b>
                     </span>
-                    <span className="h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${fmtDays(b.left)} of ${fmtDays(b.total)} days left`}><span className={cn("block h-full rounded-full", BAR[b.tone])} style={{ width: `${b.share}%` }} /></span>
-                    <span className="text-[11px] text-muted-foreground">{fmtDays(b.taken)} taken</span>
+                    <span className="order-4 font-mono text-xs font-medium text-muted-foreground md:order-none md:text-right"><span data-testid="ov-all-taken">{fmtDays(b.taken)} / {fmtDays(b.total)}d</span><span className="md:hidden"> taken</span></span>
+                    <span className="order-3 col-span-2 md:order-none md:col-span-1"><BalanceBar r={r} label={`${fmtDays(b.left)} of ${fmtDays(b.total)} days left`} /></span>
+                    <span className="order-2 flex items-center justify-end gap-1 md:order-none">
+                      <b className={cn("font-mono text-sm tabular-nums", r.level === "neg" ? "text-red-700 dark:text-red-400" : isStage(r.level) && "text-[var(--t)]")} data-testid="ov-all-left">{fmtDays(b.left)}d</b>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground md:hidden" aria-hidden="true" />
+                    </span>
+                    <span className="order-5 justify-self-end md:order-none">{r.chip && <StatusChip className={cn("px-2.5 py-1 font-bold", chipClass(r.level))}><span data-testid="ov-all-status">{r.chip}</span></StatusChip>}</span>
                   </Button>
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ul>
+          </>
         )}
       </SetupCard>
 
