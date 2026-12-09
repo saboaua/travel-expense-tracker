@@ -1,4 +1,4 @@
-import { answerLine, canEditWaiting, canMove, canRetract, countByStatus, daysLeftAfterMove, filterRequests, moveText, newestFirst, openMoveOf, pageOf } from "../src/lib/leave/request-list";
+import { answerLine, canEditWaiting, canMove, canRetract, countByStatus, daysLeftAfterMove, filterRequests, moveText, newestFirst, openMoveOf, pageOf, waitingNeed } from "../src/lib/leave/request-list";
 
 let failed = 0;
 const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { failed++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
@@ -60,5 +60,16 @@ eq(moveText(orig, list), null, "an ordinary request has no move line");
 eq(moveText(move, [move]), null, "a move whose original is not in the list has no move line");
 eq(moveText({ ...move, to_date: "2026-12-23", to_part: "pm", mid_part: "pm" }, list), "Move from Wed 16 Dec (afternoon) to Fri 18 Dec (afternoon) to Wed 23 Dec (afternoon) (every afternoon)", "a longer move shows the part of the days in between");
 eq([daysLeftAfterMove(0, 3, 3), daysLeftAfterMove(10, 1, 0.5), daysLeftAfterMove(2, 1, 4)], [0, 10.5, -1], "days left after a move: available + original - new");
+{
+  const rows = [
+    { id: "o", member_id: "m", status: "approved" as const, days: 0.5, moves_request: null },
+    { id: "mv", member_id: "m", status: "pending" as const, days: 0.5, moves_request: "o" },
+    { id: "n", member_id: "m", status: "pending" as const, days: 2, moves_request: null },
+    { id: "x", member_id: "z", status: "pending" as const, days: 1, moves_request: null },
+  ];
+  eq(waitingNeed(rows, "m"), 2, "a waiting move of the same size adds nothing; a new request counts in full");
+  eq(waitingNeed([rows[0], { ...rows[1], days: 2 }], "m"), 1.5, "a longer move only counts the extra days");
+  eq(waitingNeed([rows[0], { ...rows[1], days: 0.25 }], "m"), 0, "a shorter move never counts below 0");
+}
 if (failed) { console.error(`${failed} failed`); process.exit(1); }
 console.log("leave request list ok");

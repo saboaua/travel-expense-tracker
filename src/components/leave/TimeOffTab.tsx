@@ -10,7 +10,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { RequestEditForm, type EditValues } from "@/components/leave/RequestEditForm";
 import { MoveSheet } from "@/components/leave/MoveSheet";
-import { canEditWaiting, canMove, canRetract, daysLeftAfterMove, moveText, openMoveOf } from "@/lib/leave/request-list";
+import { canEditWaiting, canMove, canRetract, daysLeftAfterMove, moveText, openMoveOf, waitingNeed } from "@/lib/leave/request-list";
 import { SickPanel } from "@/components/leave/SickPanel";
 import { Chip, Field, Msg, Panel, RowAction } from "@/components/leave/parts";
 import { RangePicker } from "@/components/leave/RangePicker";
@@ -66,7 +66,7 @@ function VacationPanel({ s }: { s: OrgState }) {
   const end = to || from;
   const holidays = useMemo(() => new Set(s.holidays.map((h) => h.holiday_date)), [s.holidays]);
   const closed = useMemo(() => new Map(s.closed.map((c) => [c.closed_date, c.part] as const)), [s.closed]);
-  const pendingDays = s.requests.filter((r) => r.member_id === me.id && r.status === "pending").reduce((n, r) => n + r.days, 0);
+  const pendingDays = waitingNeed(s.requests, me.id);
   const bal = balanceOf(s.mine, pendingDays);
   const middle = hasMiddle(from, end);
   const mid: DayPart = middle ? midPart : "full";
