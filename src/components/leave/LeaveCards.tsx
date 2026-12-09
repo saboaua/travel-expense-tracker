@@ -46,7 +46,7 @@ function OrgCard({ o: { org, me, left, used, total, next, waiting } }: { o: MyOr
   const first = firstNameOf(me);
   const year = today.slice(0, 4);
   return (
-    <Link href={`/business/leave/${org.id}?from=home&tab=${waiting > 0 ? "approvals" : "timeoff"}`} className="block rounded-2xl border bg-card p-4 transition-colors hover:border-primary/50" data-testid="leave-card" aria-label={`${org.name}, vacation and sick leave`}>
+    <Link href={`/business/leave/${org.id}?from=home&tab=overview`} className="block rounded-2xl border bg-card p-4 transition-colors hover:border-primary/50" data-testid="leave-card" aria-label={`${org.name}, vacation and sick leave`}>
       <div className="flex items-center gap-3">
         <OrgLogo logo={org.logo} />
         <span className="min-w-0 flex-1"><b className="block truncate text-base">{org.name}</b><span className="block truncate text-xs text-muted-foreground" data-testid="leave-card-sub">{[first, ROLE_LABEL[me.role], year].filter(Boolean).join(" · ")}</span></span>

@@ -98,6 +98,7 @@ export function OverviewAll({ s }: { s: OrgState }) {
       <SetupCard icon={BarChart3} title="Remaining balance by employee" help={helpLine} end={<HeaderChip>{people.length}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid="ov-all-people">
         {people.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nobody is on the vacation schedule yet.</p> : (
           <>
+            {limit == null && <p className="border-b bg-muted/50 px-4 py-2.5 text-xs text-muted-foreground" data-testid="ov-all-nolimit">No carry-forward limit is set, so there is no limit mark or alert. Set it under Manage, Settings (for example 10).</p>}
             {summary && (
               <div className={cn("flex flex-col gap-1 border-b px-4 py-2.5 text-xs font-semibold md:flex-row md:justify-between md:gap-3", summary.stage === "none" ? "bg-muted/50 text-muted-foreground" : cn("bg-[var(--tb)] text-[var(--t)]", varsOf(summary.stage)))} data-testid="ov-all-summary">
                 <span>{summary.text}</span>
