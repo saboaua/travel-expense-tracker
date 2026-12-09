@@ -113,23 +113,27 @@ export function FindReceipt() {
         <Button type="submit" className="h-12 px-5" disabled={busy} data-testid="find-go"><Search className="mr-2 h-4 w-4" aria-hidden="true" />{busy ? "Searching…" : "Search"}</Button>
       </form>
       </SetupCard>
-      <SetupCard icon={CalendarDays} title="Added on" help="What you added on one day" bodyClassName="space-y-2 p-4" data-testid="find-day" end={
-          <Input type="date" value={day} max={todayISO()} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Day" className="h-11 w-44" data-testid="find-day-input" />}>
+      <SetupCard icon={CalendarDays} title="Added on" help="What you added on one day" bodyClassName="space-y-3 p-4" data-testid="find-day">
+        <Input type="date" value={day} max={todayISO()} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Day" className="h-12 w-full" data-testid="find-day-input" />
         {added && added.length === 0 && <p className="text-sm text-muted-foreground" data-testid="find-day-empty">Nothing was added on this day.</p>}
         {added && added.length > 0 && (
           <ul className="divide-y" data-testid="find-day-list">
             {added.map((h) => (
-              <li key={h.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2" data-testid="find-day-row">
-                <Link href={h.href} className="min-w-0 flex-1 py-1"><b className="block truncate text-sm">{h.title}</b><span className="block truncate text-xs text-muted-foreground">{h.date} · {h.where}</span></Link>
-                {h.amount != null && <span className="text-sm font-semibold tabular-nums">{formatCurrency(h.amount, h.currency)}</span>}
-                {h.move && (
-                  <Select aria-label={`Move ${h.title} to`} value={h.move.value} onChange={(e) => void moveTo(h, e.target.value)} className="h-10 w-40 text-sm" data-testid="find-move">
-                    <option value="groceries">Groceries</option>
-                    <option value="shopping">Shopping</option>
-                    {types.map((t) => <option key={t.id} value={`type:${t.id}`}>{t.name}</option>)}
-                  </Select>
-                )}
-                <Link href={h.edit} className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-primary">Edit</Link>
+              <li key={h.key} className="space-y-2 py-3 first:pt-0 last:pb-0" data-testid="find-day-row">
+                <div className="flex items-start justify-between gap-3">
+                  <Link href={h.href} className="min-w-0 flex-1"><b className="block break-words text-sm">{h.title}</b><span className="block text-xs text-muted-foreground">{h.date} · {h.where}</span></Link>
+                  {h.amount != null && <span className="shrink-0 text-sm font-semibold tabular-nums">{formatCurrency(h.amount, h.currency)}</span>}
+                </div>
+                <div className="flex items-center gap-3">
+                  {h.move && (
+                    <Select aria-label={`Move ${h.title} to`} value={h.move.value} onChange={(e) => void moveTo(h, e.target.value)} className="h-10 min-w-0 flex-1 text-sm" data-testid="find-move">
+                      <option value="groceries">Groceries</option>
+                      <option value="shopping">Shopping</option>
+                      {types.map((t) => <option key={t.id} value={`type:${t.id}`}>{t.name}</option>)}
+                    </Select>
+                  )}
+                  <Link href={h.edit} className="ml-auto inline-flex min-h-10 shrink-0 items-center px-2 text-sm font-semibold text-primary">Edit</Link>
+                </div>
               </li>
             ))}
           </ul>
