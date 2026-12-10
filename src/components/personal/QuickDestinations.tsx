@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ToggleChip } from "@/components/ui/chip";
 import Link from "next/link";
-import { Armchair, Bell, Bot, CheckCircle2, Coins, Fuel, Hammer, Lock, Package, PawPrint, Pill, Plus, ShoppingBasket, ShoppingBag, ShoppingCart, Shirt, Smartphone, Store, Tags, Truck, Utensils, Zap } from "lucide-react";
+import { Armchair, Bell, Bot, CheckCircle2, Coins, Fuel, Hammer, Lock, Package, PawPrint, Pill, Plus, Search, ShoppingBasket, ShoppingBag, ShoppingCart, Shirt, Smartphone, Store, Tags, Truck, Utensils, Zap } from "lucide-react";
 import { shopIcon, type ShopIcon } from "@/lib/personal/shop-icon";
 import { useReceiptTypes } from "@/lib/use-receipt-types";
 import { createClient } from "@/lib/supabase/client";
@@ -111,6 +111,42 @@ const SHAPES = {
   other: { title: "Other total", help: "Pick the type, then the amount and the shop", icon: Tags, id: "quick-other", table: "grocery_receipts", summary: "Total only", href: "/personal/types", see: "See your types", ask: "Which shop or place?", name: "Shop or place", type: "Type the name", more: "Somewhere else…" },
 } as const;
 
+/**
+ * Pick a place you used before, or add a new one: a search box that also takes a new name, the places you used (filtered as you type),
+ * and an "Add another" row that jumps to the box. The typed text is the name when no chip is chosen.
+ */
+function PlacePicker({ id, question, hint, names, value, onChange, glyph, placeholder, noun, inputTestId, addTestId }: {
+  id: string; question: string; hint?: string; names: string[]; value: string; onChange: (v: string) => void; glyph: (name: string) => React.ReactNode;
+  placeholder: string; /** "shop" or "station", for the Add row */ noun: string; inputTestId?: string; addTestId?: string;
+}) {
+  const box = useRef<HTMLInputElement>(null);
+  const q = value.trim().toLowerCase();
+  const shown = names.filter((n) => !q || n.toLowerCase().includes(q) || n.toLowerCase() === q);
+  const exact = names.some((n) => n.toLowerCase() === q);
+  const adding = q.length > 0 && !exact;
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+        <span className="text-[13px] font-bold text-foreground/80" id={id}>{question}{hint && <span className="font-normal text-muted-foreground"> {hint}</span>}</span>
+        {names.length > 0 && <span className="text-xs text-muted-foreground">Recent picks</span>}
+      </div>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input ref={box} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={120} className="h-12 pl-10 text-base" aria-label={placeholder} data-testid={inputTestId} />
+      </div>
+      {shown.length > 0 && (
+        <div className="mt-2.5 flex flex-wrap gap-2" role="group" aria-labelledby={id}>
+          {shown.map((n) => <ToggleChip key={n} onClick={() => onChange(n)} on={n.toLowerCase() === q}>{glyph(n)}{n}</ToggleChip>)}
+        </div>
+      )}
+      <Button type="button" variant="ghost" onClick={() => box.current?.focus()} data-testid={addTestId}
+        className="mt-2.5 h-12 w-full gap-2 rounded-xl border border-dashed bg-muted/30 text-sm font-semibold text-primary hover:bg-muted/50">
+        <Plus className="h-4 w-4" aria-hidden="true" />{adding ? `Add “${value.trim()}” as a new ${noun}` : `Add another ${noun}`}
+      </Button>
+    </div>
+  );
+}
+
 /** One amount and a store, saved as a total-only receipt where a scanned one would go: Groceries, Shopping, or one of your own types under Other. */
 function QuickTotal({ area }: { area: keyof typeof SHAPES }) {
   const shape = SHAPES[area];
@@ -119,7 +155,6 @@ function QuickTotal({ area }: { area: keyof typeof SHAPES }) {
   const m = useMoney();
   const stores = useRecent("grocery_receipts", "store", "purchase_date", area === "groceries" ? undefined : area);
   const [store, setStore] = useState("");
-  const [other, setOther] = useState(false);
   const [date, setDate] = useState(todayISO());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,7 +172,7 @@ function QuickTotal({ area }: { area: keyof typeof SHAPES }) {
       const supabase = createClient();
       await saveRow({ api: makeRowApi(supabase), store: browserOutbox, userId: await userId(), table: shape.table, row, label: row.store, summary: shape.summary });
       setDone(`Saved: ${formatCurrency(amt, m.currency)} at ${row.store}`);
-      m.setAmount(""); setStore(""); setOther(false); setDate(todayISO()); setTypeId("");
+      m.setAmount(""); setStore(""); setDate(todayISO()); setTypeId("");
     } catch (err) { setError(err instanceof Error ? err.message : "Could not save."); } finally { setSaving(false); }
   };
 
@@ -155,14 +190,7 @@ function QuickTotal({ area }: { area: keyof typeof SHAPES }) {
         </div>
       )}
       <div><label htmlFor="qg-amount" className={label}>Amount</label><AmountField id="qg-amount" amount={m.amount} onAmount={m.setAmount} currency={m.currency} onCurrency={m.setCurrency} choices={m.choices} others={[]} rate={m.rate} onRate={m.setRate} /></div>
-      <div>
-        <span className={label} id="qg-store">{shape.ask}</span>
-        <div className="flex flex-wrap gap-2" role="group" aria-labelledby="qg-store">
-          {stores.map((s) => <ToggleChip key={s} onClick={() => { setStore(s); setOther(false); }} on={store === s && !other}><ShopGlyph name={s} />{s}</ToggleChip>)}
-          <ToggleChip onClick={() => { setOther(true); setStore(""); }} on={other || stores.length === 0} data-testid="store-other">{stores.length ? shape.more : shape.type}</ToggleChip>
-        </div>
-        {(other || stores.length === 0) && <Input value={store} onChange={(e) => setStore(e.target.value)} placeholder={shape.name} maxLength={120} className="mt-2 h-12 text-base" aria-label={shape.name} data-testid="store-name" />}
-      </div>
+      <PlacePicker id="qg-store" question={shape.ask} names={stores} value={store} onChange={setStore} glyph={(n) => <ShopGlyph name={n} />} placeholder="Search or type a shop…" noun="shop" inputTestId="store-name" addTestId="store-other" />
       <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[13px] leading-relaxed text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-50">
         <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <span>Saved as a total with the {area === "groceries" ? "store" : "shop"}. No receipt needed. It is private and never goes to community prices.</span>
@@ -184,7 +212,6 @@ export function QuickFuel() {
   const m = useMoney();
   const stations = useRecent("fuel_fillups", "station", "fill_date");
   const [station, setStation] = useState("");
-  const [other, setOther] = useState(false);
   const [litres, setLitres] = useState("");
   const [date, setDate] = useState(todayISO());
   const [saving, setSaving] = useState(false);
@@ -203,7 +230,7 @@ export function QuickFuel() {
     try {
       await saveRow({ api: makeRowApi(createClient()), store: browserOutbox, userId: await userId(), table: "fuel_fillups", row, label: station.trim() || "Fuel fill-up", summary: "Fuel · new" });
       setDone(`Saved: ${formatCurrency(amt, m.currency)}${station.trim() ? ` at ${station.trim()}` : ""}`);
-      m.setAmount(""); setStation(""); setOther(false); setLitres(""); setDate(todayISO());
+      m.setAmount(""); setStation(""); setLitres(""); setDate(todayISO());
     } catch (err) { setError(err instanceof Error ? err.message : "Could not save."); } finally { setSaving(false); }
   };
 
@@ -211,14 +238,7 @@ export function QuickFuel() {
     <form onSubmit={submit} data-testid="quick-fuel">
     <SetupCard icon={Fuel} title="Fuel fill-up" help="Amount, station and litres" bodyClassName="space-y-4">
       <div><label htmlFor="qf-amount" className={label}>Amount</label><AmountField id="qf-amount" amount={m.amount} onAmount={m.setAmount} currency={m.currency} onCurrency={m.setCurrency} choices={m.choices} others={[]} rate={m.rate} onRate={m.setRate} /></div>
-      <div>
-        <span className={label} id="qf-station">Which station? <span className="font-normal text-muted-foreground">(optional)</span></span>
-        <div className="flex flex-wrap gap-2" role="group" aria-labelledby="qf-station">
-          {stations.map((s) => <ToggleChip key={s} onClick={() => { setStation(s); setOther(false); }} on={station === s && !other}><Fuel className="h-4 w-4" aria-hidden="true" />{s}</ToggleChip>)}
-          <ToggleChip onClick={() => { setOther(true); setStation(""); }} on={other || stations.length === 0}>{stations.length ? "Other station…" : "Type the station"}</ToggleChip>
-        </div>
-        {(other || stations.length === 0) && <Input value={station} onChange={(e) => setStation(e.target.value)} placeholder="Station name" maxLength={120} className="mt-2 h-12 text-base" aria-label="Station name" />}
-      </div>
+      <PlacePicker id="qf-station" question="Which station?" hint="(optional)" names={stations} value={station} onChange={setStation} glyph={() => <Fuel className="h-4 w-4 shrink-0" aria-hidden="true" />} placeholder="Search or type a station…" noun="station" />
       <div><label htmlFor="qf-litres" className={label}>Litres <span className="font-normal text-muted-foreground">(optional, to track price and use)</span></label><Input id="qf-litres" inputMode="decimal" value={litres} onChange={(e) => setLitres(e.target.value)} placeholder="Add litres" className="h-12 text-base" /></div>
       <DateRow date={date} setDate={setDate} />
       {error && <Alert>{error}</Alert>}
