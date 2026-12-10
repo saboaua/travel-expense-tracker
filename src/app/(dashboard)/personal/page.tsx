@@ -218,13 +218,13 @@ export default function PersonalHubPage() {
         <span className="text-xs text-muted-foreground">Auto-synced to Dashboard</span>
       </div>
 
-      {/* Money and Coming up start on the same line and are the same height; the other lists follow in the same column. */}
-      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-stretch lg:gap-x-8 lg:gap-y-4 lg:space-y-0">
-        <div className="min-w-0 [&>section]:h-full">{group("Money", money, "org-money")}</div>
+      {/* Money and Coming up start on the same line; Coming up is only as tall as its list. The other lists follow in the left column. */}
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-8 lg:gap-y-4 lg:space-y-0">
+        <div className="min-w-0">{group("Money", money, "org-money")}</div>
 
         {/* Desktop only: what is coming up soonest. Phones and tablets keep the page as it is. */}
-        <aside className="hidden lg:flex lg:flex-col lg:gap-3" aria-label="Coming up" data-testid="coming-up">
-          <SetupCard icon={Clock} title="Coming up" help="The next few weeks" className="flex flex-1 flex-col" bodyClassName="flex-1 space-y-0 px-5 py-1">
+        <aside className="hidden space-y-3 lg:block" aria-label="Coming up" data-testid="coming-up">
+          <SetupCard icon={Clock} title="Coming up" help="The next few weeks" bodyClassName="space-y-0 px-5 py-1">
             {comingUp === null ? (
               <p className="py-5 text-sm text-muted-foreground">&nbsp;</p>
             ) : comingUp.length === 0 ? (
