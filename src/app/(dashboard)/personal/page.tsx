@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { SetupCard, HeaderChip } from "@/components/ui/setup-card";
 import { IconTile } from "@/components/ui/icon-tile";
 import type { IconTone } from "@/lib/icon-tones";
-import { Fuel, PiggyBank, ShoppingCart, Hammer, Home, Plane, ChevronRight, FolderOpen, CreditCard, TrendingUp, Repeat, Coins, Zap, Landmark, Mail, Plus, Send, Wallet, ShoppingBag, Tag, BellRing, Search, Clock, ListChecks, Bot } from "lucide-react";
+import { Fuel, PiggyBank, ShoppingCart, Hammer, Home, Plane, ChevronRight, FolderOpen, CreditCard, TrendingUp, Repeat, Coins, Zap, Landmark, Mail, Plus, Send, Wallet, ShoppingBag, Tag, BellRing, Search, Clock, ListChecks, Bot, RefreshCw } from "lucide-react";
 import { PersonalTabs } from "@/components/layout/PersonalTabs";
 import { useAccess } from "@/lib/use-access";
 import { useSharing } from "@/lib/use-sharing";
@@ -211,44 +211,45 @@ export default function PersonalHubPage() {
       <PersonalTabs />
       <h2 className="sr-only">Organizer</h2>
 
-      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8 lg:space-y-0">
-      <div className="min-w-0 space-y-4">
-      <p className="rounded-xl bg-blue-50 px-3 py-2 text-[13px] leading-snug text-blue-900 dark:bg-blue-950 dark:text-blue-100" data-testid="organizer-note">
-        Your dashboard reads from these lists. Add a project and it appears there. Remove the last one and it hides itself.
-      </p>
-      {stats && stats.converted > 0 && (
-        <p className="flex gap-2 rounded-xl bg-blue-50 px-3 py-2 text-[13px] leading-snug text-blue-900 dark:bg-blue-950 dark:text-blue-100" data-testid="hub-currency-note">
-          Amounts in {stats.currency === "AWG" ? "USD" : "AWG"} are shown in {stats.currency} at the fixed rate, 1 USD = 1.79 AWG.
-        </p>
-      )}
-      {group("Money", money, "org-money")}
-      {group("Things you track", track, "org-track")}
-      {group("Reminders", reminderRows, "org-reminders")}
-      {group("Automatic", auto, "org-auto")}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-testid="organizer-note">
+        <span className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-xs font-semibold tabular-nums shadow-sm" data-testid="hub-currency-note" title="Amounts in the other currency are shown at this fixed rate">
+          <RefreshCw className="h-3.5 w-3.5 text-primary" aria-hidden="true" />1 USD = 1.79 AWG
+        </span>
+        <span className="text-xs text-muted-foreground">Auto-synced to Dashboard</span>
       </div>
 
-      {/* Desktop only: what is coming up soonest. Phones and tablets keep the page as it is. */}
-      <aside className="hidden space-y-4 lg:block" aria-label="Coming up" data-testid="coming-up">
-        <SetupCard icon={Clock} title="Coming up" help="The next few weeks" bodyClassName="space-y-0 px-5 py-1">
-          {comingUp === null ? (
-            <p className="py-5 text-sm text-muted-foreground">&nbsp;</p>
-          ) : comingUp.length === 0 ? (
-            <p className="py-5 text-sm text-muted-foreground">Nothing in the next few weeks.</p>
-          ) : (
-            <ul className="divide-y">
-              {comingUp.map((i) => (
-                <li key={i.key}>
-                  <Link href={i.href} className="flex min-h-11 items-center gap-3 py-4 hover:opacity-80">
-                    <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{i.title}</span><span className="block truncate text-[13px] text-muted-foreground">{i.subtitle}</span></span>
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${i.tone === "red" ? "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200" : i.tone === "amber" ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200" : "bg-muted text-muted-foreground"}`}>{i.label}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </SetupCard>
-        <p className="text-[13px] leading-relaxed text-muted-foreground">The soonest few payments, IPTV clients ending (admins) and trips.</p>
-      </aside>
+      {/* Money and Coming up start on the same line and are the same height; the other lists follow in the same column. */}
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-stretch lg:gap-x-8 lg:gap-y-4 lg:space-y-0">
+        <div className="min-w-0 [&>section]:h-full">{group("Money", money, "org-money")}</div>
+
+        {/* Desktop only: what is coming up soonest. Phones and tablets keep the page as it is. */}
+        <aside className="hidden lg:flex lg:flex-col lg:gap-3" aria-label="Coming up" data-testid="coming-up">
+          <SetupCard icon={Clock} title="Coming up" help="The next few weeks" className="flex flex-1 flex-col" bodyClassName="flex-1 space-y-0 px-5 py-1">
+            {comingUp === null ? (
+              <p className="py-5 text-sm text-muted-foreground">&nbsp;</p>
+            ) : comingUp.length === 0 ? (
+              <p className="py-5 text-sm text-muted-foreground">Nothing in the next few weeks.</p>
+            ) : (
+              <ul className="divide-y">
+                {comingUp.map((i) => (
+                  <li key={i.key}>
+                    <Link href={i.href} className="flex min-h-11 items-center gap-3 py-4 hover:opacity-80">
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{i.title}</span><span className="block truncate text-[13px] text-muted-foreground">{i.subtitle}</span></span>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${i.tone === "red" ? "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200" : i.tone === "amber" ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200" : "bg-muted text-muted-foreground"}`}>{i.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SetupCard>
+          <p className="text-[13px] leading-relaxed text-muted-foreground">The soonest few payments, IPTV clients ending (admins) and trips.</p>
+        </aside>
+
+        <div className="min-w-0 space-y-4 lg:col-start-1">
+          {group("Things you track", track, "org-track")}
+          {group("Reminders", reminderRows, "org-reminders")}
+          {group("Automatic", auto, "org-auto")}
+        </div>
       </div>
     </PageShell>
   );

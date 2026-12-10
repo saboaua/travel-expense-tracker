@@ -35,7 +35,7 @@ export function CreditCardCard() {
   const owing = cc.view.balance.awg > 0.005;
   const pct = thisMonth.charged.awg > 0 ? Math.min(100, Math.round((cc.view.paid.awg / Math.max(cc.view.charged.awg, 0.01)) * 100)) : 0;
   return (
-    <SetupCard icon={CreditCard} title="Credit card" help="This month on your card" data-testid="cc-card" end={<span className="flex items-center gap-1"><HeaderChip tone={owing ? "plain" : "good"}><span data-testid="cc-status">{owing ? "Open" : "Cleared"}</span></HeaderChip><Link href="/personal/fixed/credit-card" aria-label="Open credit card" className="text-primary-foreground"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Link></span>}>
+    <SetupCard icon={CreditCard} title="Credit card" help="This month on your card" data-testid="cc-card" end={<span className="flex items-center gap-1"><HeaderChip tone={owing ? "plain" : "good"}><span data-testid="cc-status">{owing ? "Open" : "Cleared"}</span></HeaderChip><Link href="/personal/fixed/credit-card" aria-label="Open credit card" className="text-muted-foreground"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Link></span>}>
       <Link href="/personal/fixed/credit-card" className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg">
         <span className="block text-sm text-muted-foreground">Charged in {monthLabel(thisMonth.month)}</span>
         <span className="block text-2xl font-semibold" data-testid="cc-charged">{formatCurrency(pick(thisMonth.charged, lead), lead)}</span>
