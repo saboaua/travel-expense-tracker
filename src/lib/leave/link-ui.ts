@@ -50,7 +50,6 @@ export function classifyFailure(status: number, body: unknown): CodeFailure {
 export type LinkStep = "setup" | "code" | "locked" | "ready" | "gone";
 export type LinkScreen = "loading" | "setup" | "backup" | "code" | "locked" | "ready" | "gone" | "throttled" | "error";
 
-export const isLinkStep = (v: unknown): v is LinkStep => v === "setup" || v === "code" || v === "locked" || v === "ready" || v === "gone";
 
 /**
  * One place that decides the screen. The backup codes are shown right after the code is set up and before anything else,

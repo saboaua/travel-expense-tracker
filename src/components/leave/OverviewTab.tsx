@@ -7,6 +7,7 @@ import { LedgerHistory } from "@/components/leave/LedgerHistory";
 import { CalendarDays, CalendarOff, Hourglass, User, Users, type LucideIcon } from "lucide-react";
 import { Chip, RoleBadge } from "@/components/leave/parts";
 import { balanceOf } from "@/lib/leave/allowance";
+import { waitingNeed } from "@/lib/leave/request-list";
 import { longDate } from "@/lib/holidays/format";
 import { fmtDays } from "@/lib/leave/days";
 import { rangeText } from "@/lib/leave/format";
@@ -48,7 +49,7 @@ function MyOverview({ s }: { s: OrgState; go?: (tab: string) => void }) {
   const [history, setHistory] = useState(false);
   const [histYear, setHistYear] = useState(Number(s.today.slice(0, 4)));
   const onSchedule = me.on_schedule && me.role !== "view";
-  const pending = s.requests.filter((r) => r.member_id === me.id && r.status === "pending").reduce((n, r) => n + r.days, 0);
+  const pending = waitingNeed(s.requests, me.id);
   const b = balanceOf(s.mine, pending);
   const year = s.today.slice(0, 4);
   const sickDays = s.sick.filter((r) => r.member_id === me.id && r.status === "confirmed" && r.from_date.startsWith(year)).reduce((n, r) => n + r.days, 0);

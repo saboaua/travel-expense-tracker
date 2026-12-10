@@ -247,8 +247,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       {/* The bell lists everything; only an expired or nearly-expired passport also gets a banner */}
       {passportAlert && passportAlert.level !== "renew" && <PassportBalloon alert={passportAlert} />}
 
-      {/* Vacation & sick leave: one card for each business you belong to (only for roles that have it) */}
-      <LeaveCards />
+      {/* Vacation & sick leave: a banner for waiting requests, then one card for each business you belong to (only for roles that have it), with Documents next to it */}
+      <LeaveCards beside={myPerms.has("documents") ? <DocumentTiles tiles={docTiles} total={accountDocs.length} /> : null} />
 
       {/* Active Trips: hidden when there are none */}
       {activeTripsList.length > 0 && <SetupCard icon={Plane} title="Active Trips" help="Your ongoing and upcoming travels. Completed trips are in Trips." end={<Link href="/trips"><HeaderAction>See all</HeaderAction></Link>}>
@@ -327,9 +327,6 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
 
       {/* Top 10 things to do and places to eat for the trip that is on now or next; hidden with no trip or destination */}
       {myPerms.has("trips") && <TripPlaces today={today} trips={activeTripsList.map((t) => ({ id: t.id, name: t.name, destination: t.destination, start: t.start_date, end: t.end_date }))} />}
-
-      {/* Documents: one tile per saved document, soonest to expire first */}
-      {myPerms.has("documents") && <DocumentTiles tiles={docTiles} total={accountDocs.length} />}
 
       {/* Without the Personal dashboard option the tiles stay here, so nobody loses the links */}
       {!dashRows && personalSummary && <PersonalTiles summary={personalSummary} />}

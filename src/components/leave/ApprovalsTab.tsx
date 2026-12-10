@@ -20,7 +20,7 @@ import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { fmtDays } from "@/lib/leave/days";
 import { memberName, rangeText, STATUS_WORD } from "@/lib/leave/format";
 import { initialsOf } from "@/lib/leave/card";
-import { FILTER_WORD, answerLine, canMove, canRetract, countByStatus, daysLeftAfterMove, filterRequests, moveText, openMoveOf, pageOf, STATUS_FILTERS, type StatusFilter } from "@/lib/leave/request-list";
+import { FILTER_WORD, answerLine, canMove, canRetract, countByStatus, daysLeftAfterMove, filterRequests, moveText, openMoveOf, pageOf, STATUS_FILTERS, waitingNeed, type StatusFilter } from "@/lib/leave/request-list";
 import { Ban, BriefcaseMedical, CheckCheck, CircleCheck, Hourglass, LayoutList, ListChecks, CircleX } from "lucide-react";
 import type { OrgState, RequestRow, SickRow } from "@/lib/leave/use-leave";
 
@@ -51,7 +51,7 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
 
   // one card for each person, the earliest request first
   const groups = (() => { const m = new Map<string, RequestRow[]>(); for (const r of waiting) m.set(r.member_id, [...(m.get(r.member_id) ?? []), r]); return [...m.entries()].map(([id, rows]) => ({ id, rows })); })();
-  const myBalance = balanceOf(s.mine, s.requests.filter((r) => r.member_id === me.id && r.status === "pending").reduce((n, r) => n + r.days, 0));
+  const myBalance = balanceOf(s.mine, waitingNeed(s.requests, me.id));
   const confirm = useConfirm();
 
   // may this person answer this request? (the database decides for real; this only hides buttons that would be refused)
@@ -101,7 +101,7 @@ export function ApprovalsTab({ s }: { s: OrgState }) {
   }
 
   /** Days a person has to spend now (this year's lines, less their waiting requests); owner and HR see everyone's lines. */
-  const availableOf = (memberId: string) => balanceOf(s.ledger.filter((l) => l.member_id === memberId), s.requests.filter((r) => r.member_id === memberId && r.status === "pending").reduce((n, r) => n + r.days, 0)).available;
+  const availableOf = (memberId: string) => balanceOf(s.ledger.filter((l) => l.member_id === memberId), waitingNeed(s.requests, memberId)).available;
   async function sendMove(r: RequestRow, v: EditValues): Promise<string | null> {
     const res = await postRequest({ action: "move", requestId: r.id, from: v.from, to: v.to, fromPart: v.fromPart, toPart: v.toPart, midPart: v.midPart, note: v.note || undefined, approveNow: v.approveNow === true });
     if (!res.ok) return res.error;

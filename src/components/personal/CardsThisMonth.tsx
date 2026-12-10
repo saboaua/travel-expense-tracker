@@ -8,6 +8,7 @@ import { SUBSCRIPTION_COLS, SUBSCRIPTION_COLS_PAY, isMissingColumn } from "@/lib
 import { paidTotals, type PaidWith } from "@/lib/paid-with";
 import { subsOnCards, type Sub } from "@/lib/subscriptions";
 import { Money } from "@/components/ui/money";
+import { SetupCard } from "@/components/ui/setup-card";
 
 type Rcpt = { total: number | string; currency: string; paid_with?: PaidWith | null; prices_only?: boolean | null };
 const LINES = [
@@ -49,10 +50,8 @@ export function CardsThisMonth({ receipts, month, currency, label, withSubs }: {
   const creditSubs = sub.items.filter((i) => i.paid === "credit");
 
   return (
-    <section data-testid="cards-this-month" className="rounded-2xl border bg-card p-4 shadow-sm">
-      <h2 className="text-base font-bold">On your cards this month</h2>
-      <p className="text-sm text-muted-foreground">{withSubs ? `${label} and subscriptions, by how you paid.` : `${label}, by how you paid.`}</p>
-      <div className="mt-3 flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+    <SetupCard icon={CreditCard} title="On your cards this month" help={withSubs ? `${label} and subscriptions, by how you paid.` : `${label}, by how you paid.`} data-testid="cards-this-month" bodyClassName="space-y-0 p-4">
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
         {shown.map((l) => <div key={l.k} className={l.bar} style={{ width: `${(amount(l.k) / total) * 100}%` }} />)}
       </div>
       <div className="mt-2">
@@ -82,6 +81,6 @@ export function CardsThisMonth({ receipts, month, currency, label, withSubs }: {
         </Link>
       )}
       {withSubs && sub.items.length > 0 && <p className="mt-1 text-xs text-muted-foreground">Subscriptions are counted in the month they are charged, as they are set now.</p>}
-    </section>
+    </SetupCard>
   );
 }

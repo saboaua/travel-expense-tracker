@@ -7,16 +7,16 @@ import { cn } from "@/lib/utils";
  * and the fields below. Every page that sets something up uses it, so they all look the same.
  * The header tint is the brand colour (`bg-primary/10`), never red, amber or green; the page stays calm, with one solid blue tile per card.
  */
-export function SetupCard({ icon: Icon, title, help, end, children, className, bodyClassName, id, ...rest }: {
-  icon?: LucideIcon; title: React.ReactNode; help?: React.ReactNode; /** A HeaderChip or a small button, shown on the right of the header */ end?: React.ReactNode;
+export function SetupCard({ icon: Icon, iconNode, headingId, title, help, end, children, className, bodyClassName, id, ...rest }: {
+  icon?: LucideIcon; /** Instead of the icon tile: a business logo, say */ iconNode?: React.ReactNode; /** Id for the title, so the card can be labelled by it */ headingId?: string; title: React.ReactNode; help?: React.ReactNode; /** A HeaderChip or a small button, shown on the right of the header */ end?: React.ReactNode;
   children?: React.ReactNode; className?: string; bodyClassName?: string; id?: string; "data-testid"?: string;
 }) {
   return (
-    <section id={id} className={cn("overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm", className)} {...rest}>
+    <section id={id} aria-labelledby={headingId} className={cn("overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm", className)} {...rest}>
       <header className="flex items-center gap-3 border-b bg-primary/10 px-4 py-3.5">
-        {Icon && <span aria-hidden="true" className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-foreground"><Icon className="h-[18px] w-[18px]" /></span>}
+        {iconNode ?? (Icon && <span aria-hidden="true" className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-foreground"><Icon className="h-[18px] w-[18px]" /></span>)}
         <span className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-bold leading-tight text-foreground">{title}</h2>
+          <h2 id={headingId} className="text-[15px] font-bold leading-tight text-foreground">{title}</h2>
           {help && <span className="mt-0.5 block text-xs leading-tight text-muted-foreground">{help}</span>}
         </span>
         {end && <span className="shrink-0">{end}</span>}

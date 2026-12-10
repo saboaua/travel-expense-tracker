@@ -13,6 +13,7 @@ import { needsRefresh, nextFlight, sortFlights, type TripFlight } from "@/lib/fl
 import { FlightPanel } from "./FlightPanel";
 import { AddFlightSheet } from "./AddFlightSheet";
 import { FlightCalendarSheet } from "./FlightCalendarSheet";
+import { SetupCard } from "@/components/ui/setup-card";
 
 const LEG_LABEL = { outbound: "Outbound", return: "Return", connection: "Connection" } as const;
 const ghost = "inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -92,15 +93,12 @@ export function TripFlights({
   const missingLeg = merged.length === 1 ? (merged[0].leg === "outbound" ? "return" : "outbound") : undefined;
 
   return (
-    <section id="flights" aria-labelledby="flights-h" className="scroll-mt-20 rounded-xl border bg-card p-3 shadow-sm md:p-4" data-testid="trip-flights">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 id="flights-h" className="flex items-center gap-2 text-lg font-bold"><Plane className="h-5 w-5 text-primary" aria-hidden="true" />Flights</h2>
-        {merged.length > 0 && (
-          <button type="button" data-testid="flight-add" onClick={() => setSheet({ leg: missingLeg })} className={cn(ghost, "text-primary")}>
-            <Plus className="h-4 w-4" aria-hidden="true" />Add flight
-          </button>
-        )}
-      </div>
+    <SetupCard id="flights" icon={Plane} title="Flights" headingId="flights-h" className="scroll-mt-20" bodyClassName="space-y-0 p-3 md:p-4" data-testid="trip-flights"
+      end={merged.length > 0 ? (
+        <button type="button" data-testid="flight-add" onClick={() => setSheet({ leg: missingLeg })} className={cn(ghost, "text-primary")}>
+          <Plus className="h-4 w-4" aria-hidden="true" />Add flight
+        </button>
+      ) : undefined}>
 
       {merged.length === 0 ? (
         <div className="rounded-xl border border-dashed p-5 text-center">
@@ -153,6 +151,6 @@ export function TripFlights({
           onClose={() => setSheet(null)} onSaved={() => { setPicked(null); router.refresh(); }}
         />
       )}
-    </section>
+    </SetupCard>
   );
 }

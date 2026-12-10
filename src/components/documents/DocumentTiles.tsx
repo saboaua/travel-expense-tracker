@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { IconTile } from "@/components/ui/icon-tile";
-import { BadgeCheck, Car, FileText, IdCard, Plane, ShieldCheck, Stamp, Syringe, Hotel, Loader2 } from "lucide-react";
+import { BadgeCheck, Car, FileText, FolderOpen, IdCard, Plane, ShieldCheck, Stamp, Syringe, Hotel, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyTile, SectionCard } from "@/components/ui/section-card";
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
@@ -67,7 +67,7 @@ export function DocumentTiles({ tiles, total, idPrefix = "doc-tiles" }: { tiles:
   };
 
   return (
-    <SectionCard id={`${idPrefix}-heading`} testId={idPrefix} title="Documents" href="/documents" seeAll={total > tiles.length ? `See all (${total})` : "See all"}>
+    <SectionCard id={`${idPrefix}-heading`} testId={idPrefix} title="Documents" icon={FolderOpen} help="Travel & ID compliance" href="/documents" seeAll={total > tiles.length ? `See all (${total})` : "See all"}>
       {error && <p role="alert" className="mb-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">{error}</p>}
 
       {tiles.length === 0 ? (
