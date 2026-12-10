@@ -96,7 +96,7 @@ export function TeamCalendar({ s }: { s: OrgState }) {
             <div className="grid grid-cols-7 gap-px text-center text-xs text-muted-foreground md:gap-1 md:text-left md:font-medium" aria-hidden="true">{WEEK.map((w) => <span key={w} className="py-1 md:px-2">{w}</span>)}</div>
             <div className="grid grid-cols-7 gap-1 md:gap-1.5" role="grid" aria-label={`${MONTHS[cur.m]} ${cur.y}`}>
               {cells.map((d, i) => {
-                if (!d) return <span key={`b${i}`} className="hidden rounded-lg bg-muted/30 md:block" aria-hidden="true" />;
+                if (!d) return <span key={`b${i}`} className="rounded-lg md:bg-muted/30" aria-hidden="true" />;
                 const away = byDay.get(d) ?? [];
                 const hol = holidays.get(d), shut = closed.get(d), off = i % 7 >= 5;
                 const day = Number(d.slice(8));
