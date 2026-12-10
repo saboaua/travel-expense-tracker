@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ToggleChip } from "@/components/ui/chip";
 import Link from "next/link";
-import { Bell, CheckCircle2, Coins, Fuel, Lock, Plus, ShoppingBag, ShoppingCart, Store, Tags, Zap } from "lucide-react";
+import { Armchair, Bell, Bot, CheckCircle2, Coins, Fuel, Hammer, Lock, Package, PawPrint, Pill, Plus, ShoppingBasket, ShoppingBag, ShoppingCart, Shirt, Smartphone, Store, Tags, Truck, Utensils, Zap } from "lucide-react";
+import { shopIcon, type ShopIcon } from "@/lib/personal/shop-icon";
 import { useReceiptTypes } from "@/lib/use-receipt-types";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
@@ -25,6 +26,13 @@ import { UTILITY_KINDS, defaultBillMonth, dueBills, dueLabel, kindLabel, lastPro
 import { browserOutbox } from "@/lib/outbox";
 import { makeRowApi, saveRow } from "@/lib/row-outbox";
 import { addDaysISO, cn, formatCurrency, todayISO } from "@/lib/utils";
+
+const SHOP_GLYPH: Record<ShopIcon, typeof Store> = { package: Package, truck: Truck, bot: Bot, hammer: Hammer, sofa: Armchair, basket: ShoppingBasket, pill: Pill, fuel: Fuel, utensils: Utensils, paw: PawPrint, shirt: Shirt, phone: Smartphone, store: Store };
+/** The small icon on a shop chip: what kind of place it is, from its name. */
+function ShopGlyph({ name }: { name: string }) {
+  const Icon = SHOP_GLYPH[shopIcon(name)];
+  return <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />;
+}
 
 const label = "mb-1.5 block text-[13px] font-bold text-foreground/80";
 
@@ -150,7 +158,7 @@ function QuickTotal({ area }: { area: keyof typeof SHAPES }) {
       <div>
         <span className={label} id="qg-store">{shape.ask}</span>
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby="qg-store">
-          {stores.map((s) => <ToggleChip key={s} onClick={() => { setStore(s); setOther(false); }} on={store === s && !other}><Store className="h-4 w-4" aria-hidden="true" />{s}</ToggleChip>)}
+          {stores.map((s) => <ToggleChip key={s} onClick={() => { setStore(s); setOther(false); }} on={store === s && !other}><ShopGlyph name={s} />{s}</ToggleChip>)}
           <ToggleChip onClick={() => { setOther(true); setStore(""); }} on={other || stores.length === 0} data-testid="store-other">{stores.length ? shape.more : shape.type}</ToggleChip>
         </div>
         {(other || stores.length === 0) && <Input value={store} onChange={(e) => setStore(e.target.value)} placeholder={shape.name} maxLength={120} className="mt-2 h-12 text-base" aria-label={shape.name} data-testid="store-name" />}

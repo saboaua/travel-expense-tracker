@@ -10,7 +10,7 @@ export function ToggleChip({ on, className, ...props }: { on: boolean } & Omit<R
     <button
       type="button"
       aria-pressed={on}
-      className={cn("min-h-11 rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50", on ? "border-primary bg-primary font-semibold text-primary-foreground" : "bg-card hover:bg-accent", className)}
+      className={cn("inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50", on ? "border-primary bg-primary font-semibold text-primary-foreground" : "bg-card hover:bg-accent", className)}
       {...props}
     />
   );
