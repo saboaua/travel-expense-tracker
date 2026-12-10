@@ -50,6 +50,7 @@ function MyOverview({ s }: { s: OrgState; go?: (tab: string) => void }) {
   const [histYear, setHistYear] = useState(Number(s.today.slice(0, 4)));
   const onSchedule = me.on_schedule && me.role !== "view";
   const pending = waitingNeed(s.requests, me.id);
+  const waitingMine = s.requests.filter((r) => r.member_id === me.id && r.status === "pending");
   const b = balanceOf(s.mine, pending);
   const year = s.today.slice(0, 4);
   const sickDays = s.sick.filter((r) => r.member_id === me.id && r.status === "confirmed" && r.from_date.startsWith(year)).reduce((n, r) => n + r.days, 0);
@@ -83,7 +84,7 @@ function MyOverview({ s }: { s: OrgState; go?: (tab: string) => void }) {
               </div>
               <div className="flex items-center gap-2.5 rounded-xl bg-muted/60 px-3.5 py-2.5" data-testid="ov-waiting">
                 <Hourglass className="h-5 w-5 text-primary" aria-hidden="true" />
-                <div><p className="text-[11px] text-muted-foreground">Waiting for an answer</p><p className="text-sm font-semibold tabular-nums" data-testid="ov-pending">{fmtDays(pending)}</p></div>
+                <div><p className="text-[11px] text-muted-foreground">Waiting for an answer</p><p className="text-sm font-semibold tabular-nums" data-testid="ov-pending">{waitingMine.length} {waitingMine.length === 1 ? "request" : "requests"}<span className="ml-1.5 text-xs font-normal text-muted-foreground">{fmtDays(waitingMine.reduce((n, r) => n + r.days, 0))} {waitingMine.reduce((n, r) => n + r.days, 0) === 1 ? "day" : "days"}</span></p></div>
               </div>
             </div>
             <div className="space-y-2">
