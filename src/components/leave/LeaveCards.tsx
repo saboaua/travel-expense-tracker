@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Briefcase, ChevronRight, Clock, History, Plus } from "lucide-react";
+import { Briefcase, Building2, ChevronRight, Clock, History, Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { SetupCard } from "@/components/ui/setup-card";
 import { useAccess } from "@/lib/use-access";
@@ -76,7 +76,8 @@ function OrgCard({ o: { org, me, left, used, total, next, pending } }: { o: MyOr
   const waitPct = pending > 0 && total ? Math.min(100 - usedPct, usedShare(pending, total)) : 0;
   return (
     <SetupCard
-      iconNode={<OrgLogo logo={org.logo} className="h-[30px] w-[30px] border-0 p-0.5" />}
+      icon={org.logo ? undefined : Building2}
+      iconNode={org.logo ? <OrgLogo logo={org.logo} className="h-[30px] w-[30px] border-0 p-0.5" /> : undefined}
       title={`My Time Off \u00b7 ${org.name}`}
       help={<span data-testid="leave-card-sub">{[first, ROLE_LABEL[me.role], year].filter(Boolean).join(" \u00b7 ")}</span>}
       end={<Link href={`${base}&tab=overview`} aria-label={`${org.name}, vacation and sick leave`} className="flex items-center gap-2 rounded-lg after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="leave-card">
