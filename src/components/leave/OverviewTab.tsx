@@ -79,7 +79,7 @@ function MyOverview({ s, go }: { s: OrgState; go?: (tab: string) => void }) {
           <Button variant="outline" className="h-11 shrink-0 gap-2" onClick={() => setHistory(true)} data-testid="ov-history-open"><History className="h-4 w-4" aria-hidden="true" />See the history of your days</Button>
         </div>
         {rights.length > 0 && (
-          <details open className="group rounded-xl border bg-primary/5" data-testid="ov-rights">
+          <details className="group rounded-xl border bg-primary/5" data-testid="ov-rights">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 text-sm font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden">
               <Shield className="h-4 w-4" aria-hidden="true" />Your rights <span className="font-normal">({rights.length} active)</span>
               <ChevronDown className="ml-auto h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
