@@ -4,12 +4,12 @@ import { useState } from "react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { roleOf } from "@/components/leave/RolesPanel";
 import { LedgerHistory } from "@/components/leave/LedgerHistory";
-import { CalendarDays, CalendarOff, Hourglass, User, Users, type LucideIcon } from "lucide-react";
-import { Chip, RoleBadge } from "@/components/leave/parts";
+import { CalendarDays, CalendarOff, Check, ChevronDown, ChevronRight, History, Shield, User, Users, type LucideIcon } from "lucide-react";
 import { balanceOf } from "@/lib/leave/allowance";
 import { waitingNeed } from "@/lib/leave/request-list";
 import { longDate } from "@/lib/holidays/format";
 import { fmtDays } from "@/lib/leave/days";
+import { ROLE_LABEL } from "@/lib/leave/permissions";
 import { rangeText } from "@/lib/leave/format";
 import { balanceShares } from "@/lib/leave/overview";
 import { seesEveryone } from "@/lib/leave/overview-all";
@@ -44,7 +44,7 @@ export function OverviewTab({ s, go }: { s: OrgState; go?: (tab: string) => void
 }
 
 /** Your days this year, your next time off, who is away today, and where your requests go. */
-function MyOverview({ s }: { s: OrgState; go?: (tab: string) => void }) {
+function MyOverview({ s, go }: { s: OrgState; go?: (tab: string) => void }) {
   const me = s.me!;
   const [history, setHistory] = useState(false);
   const [histYear, setHistYear] = useState(Number(s.today.slice(0, 4)));
@@ -62,19 +62,38 @@ function MyOverview({ s }: { s: OrgState; go?: (tab: string) => void }) {
   const modeText = s.org!.approval_mode === "approvers" ? "Approvers answer every request." : s.org!.approval_mode === "self" ? "Everyone approves their own requests." : "Some people approve their own requests.";
   const share = balanceShares({ left: b.left, taken: b.taken, closed: b.closed, pending });
   const who = personName(me);
+  const rights = [
+    me.can_approve ? ["Can approve", "Review and approve time-off requests"] : null,
+    me.can_export ? ["Can export", "Download team balances and history"] : null,
+    me.approves_own ? ["Approves own requests", "Your own requests need no one else's answer"] : null,
+  ].filter((r): r is string[] => r !== null);
   return (
     <div className="grid gap-3 lg:grid-cols-12" data-testid="leave-overview">
       <section className="space-y-5 rounded-2xl border bg-card p-4 md:p-6 lg:col-span-7" aria-label="Your days" data-testid="ov-hero">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary" aria-hidden="true">{initialsOf(who)}</span>
-            <div className="min-w-0 space-y-1.5">
-              <h2 className="truncate text-base font-bold">{who}</h2>
-              <div className="flex flex-wrap items-center gap-1.5"><RoleBadge role={me.role} label={roleOf(s.roles, me)?.name} />{me.can_approve && <Chip>Can approve</Chip>}{me.can_export && <Chip>Can export</Chip>}{me.approves_own && <Chip>Approves own requests</Chip>}</div>
-            </div>
+            <h2 className="truncate text-base font-bold">{who}</h2>
+            <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground" data-testid="ov-role">{roleOf(s.roles, me)?.name ?? ROLE_LABEL[me.role]}</span>
           </div>
-          <Button variant="outline" className="h-11 shrink-0" onClick={() => setHistory(true)} data-testid="ov-history-open">See the history of your days</Button>
+          <Button variant="outline" className="h-11 shrink-0 gap-2" onClick={() => setHistory(true)} data-testid="ov-history-open"><History className="h-4 w-4" aria-hidden="true" />See the history of your days</Button>
         </div>
+        {rights.length > 0 && (
+          <details open className="group rounded-xl border bg-primary/5" data-testid="ov-rights">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 text-sm font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden">
+              <Shield className="h-4 w-4" aria-hidden="true" />Your rights <span className="font-normal">({rights.length} active)</span>
+              <ChevronDown className="ml-auto h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <ul className="space-y-2.5 border-t px-3.5 py-3">
+              {rights.map(([name, text]) => (
+                <li key={name} className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm">
+                  <span className="flex items-center gap-2 font-semibold"><Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />{name}</span>
+                  <span className="text-muted-foreground sm:ml-auto">{text}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {onSchedule ? (
           <>
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -82,10 +101,11 @@ function MyOverview({ s }: { s: OrgState; go?: (tab: string) => void }) {
                 <p className="text-xs text-muted-foreground">Left this year</p>
                 <p className="flex items-baseline gap-2"><span className="text-5xl font-bold leading-none tabular-nums" data-testid="ov-left">{fmtDays(b.left)}</span><span className="text-sm text-muted-foreground">days available</span></p>
               </div>
-              <div className="flex items-center gap-2.5 rounded-xl bg-muted/60 px-3.5 py-2.5" data-testid="ov-waiting">
-                <Hourglass className="h-5 w-5 text-primary" aria-hidden="true" />
-                <div><p className="text-[11px] text-muted-foreground">Waiting for an answer</p><p className="text-sm font-semibold tabular-nums" data-testid="ov-pending">{waitingMine.length} {waitingMine.length === 1 ? "request" : "requests"}<span className="ml-1.5 text-xs font-normal text-muted-foreground">{fmtDays(waitingMine.reduce((n, r) => n + r.days, 0))} {waitingMine.reduce((n, r) => n + r.days, 0) === 1 ? "day" : "days"}</span></p></div>
-              </div>
+              <Button variant="outline" className="h-auto min-h-14 justify-start gap-3 rounded-xl px-3.5 py-2.5 text-left" onClick={go ? () => go(me.can_approve ? "approvals" : "timeoff") : undefined} disabled={!go} data-testid="ov-waiting">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-sky-400 text-sm font-bold tabular-nums text-sky-700 dark:text-sky-300" data-testid="ov-pending">{waitingMine.length}</span>
+                <span className="min-w-0"><span className="block text-sm font-semibold">Waiting for an answer</span><span className="block text-xs font-normal text-muted-foreground">{waitingMine.length === 0 ? "Nothing is waiting" : "View pending requests"}</span></span>
+                <ChevronRight className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </Button>
             </div>
             <div className="space-y-2">
               <div className="flex h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${fmtDays(b.taken)} taken, ${fmtDays(pending)} waiting, ${fmtDays(b.closed)} company closed, of ${fmtDays(share.pool)} days`} data-testid="ov-bar">
