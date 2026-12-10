@@ -1,19 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { sameOrigin } from "@/lib/same-origin";
 import { sharingErrorCode, sharingMessage, statusForCode } from "@/lib/sharing";
 
-/** Refuses a request that a page on another site sent (a browser always sends Origin on a cross-site POST). */
-export function sameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return true;
-  try {
-    const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || new URL(request.url).host;
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
-}
+export { sameOrigin };
 
 export const jsonError = (code: string | null, status = statusForCode(code)) =>
   NextResponse.json({ error: sharingMessage(code), code }, { status, headers: { "Cache-Control": "no-store" } });

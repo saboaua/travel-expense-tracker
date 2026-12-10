@@ -6,7 +6,11 @@ import { canAccessPath, clientRedirect, ruleForPath } from "@/lib/access";
 import { loadPermissions } from "@/lib/access-server";
 import { cachedPermissions, cachedRole, rememberPermissions, rememberRole } from "@/lib/role-cache";
 import { metaFromRequest, writeSecurityEvent } from "@/lib/security-log";
+import { sameOrigin } from "@/lib/same-origin";
 import { buildCsp, cspHeaderName, makeNonce } from "@/lib/csp";
+
+/** API paths other servers call, with their own secret. */
+const CROSS_SITE_OK = ["/api/telegram/", "/api/email/inbound", "/api/email/gmail", "/api/csp-report", "/api/cron/"];
 
 async function handle(request: NextRequest) {
   // First refresh the session
@@ -18,6 +22,12 @@ async function handle(request: NextRequest) {
   }
 
   const path = request.nextUrl.pathname;
+
+  // A page on another site must not be able to make this browser change anything through the API (a browser always sends Origin on a cross-site POST).
+  // Callers that are not browsers (Telegram, inbound email, scheduled jobs, CSP reports) are left out; they carry their own secret.
+  if (path.startsWith("/api/") && !["GET", "HEAD", "OPTIONS"].includes(request.method) && !CROSS_SITE_OK.some((p) => path.startsWith(p)) && !sameOrigin(request)) {
+    return NextResponse.json({ error: "Not allowed" }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
 
   // Public routes that don't need further checks
   const publicPaths = ["/login", "/forgot-password", "/reset-password", "/auth", "/privacy", "/contact", "/api/support", "/api/request-account", "/invite/", "/api/auth/login", "/api/csp-report", "/api/version", "/s/", "/l/", "/api/leave/l/"];
