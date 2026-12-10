@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { Money } from "@/components/ui/money";
 import { useEffect, useState } from "react";
-import { Coins, Tag, CreditCard, Repeat, Tv, UserCheck } from "lucide-react";
+import { Coins, Tag, CreditCard, Repeat, Tv, UserCheck, type LucideIcon } from "lucide-react";
+import { toneStyle, type IconTone } from "@/lib/icon-tones";
 import { createClient } from "@/lib/supabase/client";
 import { useAccess } from "@/lib/use-access";
 import { SUBSCRIPTION_COLS } from "@/lib/columns";
@@ -48,23 +49,25 @@ function duePill(days: number): { text: string; cls: string } {
 /** Quick doors, only the ones this role has. */
 function KeepHandy({ testId }: { testId: string }) {
   const { perms } = useAccess();
-  const tile = "press flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-1.5 py-2 text-center text-xs font-semibold shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-[56px] md:flex-row md:justify-start md:gap-2.5 md:rounded-xl md:px-3.5 md:py-0 md:text-left md:text-sm md:shadow-none";
+  const tile = "press flex min-h-[92px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border px-1 py-2.5 text-center text-[11.5px] font-semibold leading-tight shadow-sm transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-[64px] md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-left md:text-[13px]";
   const items = [
     // Scan and Upload already sit at the top of the home page, so the first door here is Quick spend and the receipt door is Add a price
-    { href: "/personal/spend", label: "Quick spend", icon: Coins, show: perms.has("personal") },
-    { href: "/personal/groceries/price-check", label: "Add a price", icon: Tag, show: perms.has("personal") },
-    { href: "/personal/subscriptions", label: "Add subscription", icon: Repeat, show: perms.has("subscriptions") },
-    { href: "/personal/loyalty", label: "Loyalty cards", icon: CreditCard, show: perms.has("loyalty") },
-  ].filter((i) => i.show);
-  if (items.length === 0) return null;
+    { href: "/personal/spend", label: "Quick spend", icon: Coins, tone: "home", show: perms.has("personal") },
+    { href: "/personal/groceries/price-check", label: "Add a price", icon: Tag, tone: "spend", show: perms.has("personal") },
+    { href: "/personal/subscriptions", label: "Add subscription", icon: Repeat, tone: "house", show: perms.has("subscriptions") },
+    { href: "/personal/loyalty", label: "Loyalty cards", icon: CreditCard, tone: "travel", show: perms.has("loyalty") },
+  ] as { href: string; label: string; icon: LucideIcon; tone: IconTone; show: boolean }[];
+  const shown = items.filter((i) => i.show);
+  if (shown.length === 0) return null;
   return (
     <section aria-label="Keep handy" data-testid={testId} className="space-y-2">
       <h2 className="text-[15px] font-bold">Keep handy</h2>
       <div className="grid grid-flow-col auto-cols-fr gap-2.5 md:grid-flow-row md:grid-cols-4">
-        {items.map((i) => (
-          <Link key={i.href + i.label} href={i.href} className={tile}>
-            <i.icon className="h-6 w-6 shrink-0 text-primary md:h-5 md:w-5" aria-hidden="true" />
-            <span className="min-w-0 leading-tight md:flex-1 md:text-left">{i.label}</span>
+        {shown.map((i) => (
+          <Link key={i.href + i.label} href={i.href} className={tile}
+            style={{ ...toneStyle(i.tone), background: "color-mix(in srgb, var(--tone) 9%, transparent)", borderColor: "color-mix(in srgb, var(--tone) 24%, transparent)" }}>
+            <IconTile tone={i.tone} className="h-9 w-9 rounded-xl"><i.icon className="h-5 w-5" /></IconTile>
+            <span className="min-w-0 md:flex-1">{i.label}</span>
           </Link>
         ))}
       </div>
