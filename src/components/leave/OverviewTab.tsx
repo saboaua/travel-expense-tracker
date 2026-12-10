@@ -46,7 +46,7 @@ export function OverviewTab({ s, go }: { s: OrgState; go?: (tab: string) => void
 /** Your days this year, your next time off, who is away today, and where your requests go. */
 function MyOverview({ s, go }: { s: OrgState; go?: (tab: string) => void }) {
   const me = s.me!;
-  const [history, setHistory] = useState(false);
+  const [history, setHistory] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("history") === "1");
   const [histYear, setHistYear] = useState(Number(s.today.slice(0, 4)));
   const onSchedule = me.on_schedule && me.role !== "view";
   const pending = waitingNeed(s.requests, me.id);

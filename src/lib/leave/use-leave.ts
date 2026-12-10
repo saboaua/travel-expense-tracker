@@ -8,6 +8,8 @@ import type { Role } from "@/lib/leave/permissions";
 import { FREE_PLACES, placesLimit, placesUsed, resolveFeatures, type FeatureKey, type PlanRow } from "@/lib/leave/plan";
 import { NO_PLAN, type MyBusinessPlan } from "@/lib/leave/business-plans";
 import { todayISO } from "@/lib/utils";
+import type { DayPart } from "@/lib/leave/days";
+import { waitingNeed, type RequestStatus } from "@/lib/leave/request-list";
 
 export type OrgRow = { id: string; owner_id: string; name: string; country: string; timezone: string; approval_mode: "approvers" | "self" | "mixed"; default_days: number; carry_limit: number | null; carry_all?: boolean; notify_push: boolean; notify_email: boolean; logo?: string | null; hr_sections?: string[] };
 export type MemberRow = {
@@ -56,8 +58,8 @@ async function runJobs(orgId: string) {
 }
 
 /** The next vacation you have booked, as dates and days */
-export type NextOff = { from: string; to: string; days: number };
-export type MyOrg = { org: OrgRow; me: MemberRow; left: number | null; /** days used this year (taken and company closed) and the year's total, for the balance bar */ used: number | null; total: number | null; next: NextOff | null; plan: PlanRow | null; waiting: number };
+export type NextOff = { from: string; to: string; days: number; /** how much of the first and last day, and the days between */ from_part?: DayPart; to_part?: DayPart };
+export type MyOrg = { org: OrgRow; me: MemberRow; left: number | null; /** days used this year (taken and company closed) and the year's total, for the balance bar */ used: number | null; total: number | null; next: NextOff | null; plan: PlanRow | null; waiting: number; /** days of your own requests waiting for an answer (a waiting move counts only what it adds) */ pending: number };
 
 /** The businesses the signed-in person belongs to, with their days left this year. `setup` is true when the migration has not been run. */
 export function useMyOrgs() {
@@ -76,15 +78,20 @@ export function useMyOrgs() {
       const ids = members.map((m) => m.org_id);
       const year = Number(todayISO().slice(0, 4));
       const today = todayISO();
-      const [orgs, plans, ledger, booked, prof] = await Promise.all([
+      const [orgs, plans, ledger, booked, prof, waitingRows] = await Promise.all([
         supabase.from("leave_orgs").select(ORG_COLS).in("id", ids),
         supabase.from("leave_org_plans").select("org_id, plan, tier, seat_limit, source, ends_on").in("org_id", ids),
         supabase.from("leave_ledger").select("member_id, kind, days").in("member_id", members.map((m) => m.id)).eq("year", year).limit(2000),
-        supabase.from("leave_requests").select("member_id, from_date, to_date, days").in("member_id", members.map((m) => m.id)).eq("status", "approved").gte("to_date", today).order("from_date", { ascending: true }).limit(200),
+        supabase.from("leave_requests").select("member_id, from_date, from_part, to_date, to_part, days").in("member_id", members.map((m) => m.id)).eq("status", "approved").gte("to_date", today).order("from_date", { ascending: true }).limit(200),
         supabase.from("profiles").select("first_name, last_name").eq("id", uid).maybeSingle(),
+        supabase.from("leave_requests").select("id, member_id, status, days, moves_request").in("member_id", members.map((m) => m.id)).eq("status", "pending").limit(200),
       ]);
+      const waitingList = (waitingRows.data ?? []) as unknown as { id: string; member_id: string; status: RequestStatus; days: number; moves_request: string | null }[];
+      const moveIds = waitingList.map((r) => r.moves_request).filter((x): x is string => !!x);
+      const originals = moveIds.length ? (((await supabase.from("leave_requests").select("id, member_id, status, days, moves_request").in("id", moveIds)).data ?? []) as unknown as typeof waitingList) : [];
+      const waitingAll = [...waitingList, ...originals];
       const own = (prof.data ?? {}) as { first_name?: string | null; last_name?: string | null };
-      const bookedRows = (booked.data ?? []) as unknown as { member_id: string; from_date: string; to_date: string; days: number }[];
+      const bookedRows = (booked.data ?? []) as unknown as { member_id: string; from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; days: number }[];
       const orgRows = (orgs.data ?? []) as unknown as OrgRow[];
       const planRows = (plans.data ?? []) as unknown as (PlanRow & { org_id: string })[];
       const lines = (ledger.data ?? []) as unknown as (LedgerLine & { member_id: string })[];
@@ -96,7 +103,7 @@ export function useMyOrgs() {
         const mine = lines.filter((l) => l.member_id === me.id).map((l) => ({ kind: l.kind, days: Number(l.days) }));
         const b = me.on_schedule && me.role !== "view" ? balanceOf(mine) : null;
         const nx = bookedRows.find((r) => r.member_id === me.id);
-        return [{ org, me: { ...me, profile_first: own.first_name ?? null, profile_last: own.last_name ?? null }, left: b ? b.left : null, used: b ? b.taken + b.closed : null, total: b ? b.left + b.taken + b.closed : null, next: nx ? { from: nx.from_date, to: nx.to_date, days: Number(nx.days) } : null, plan: planRows.find((p) => p.org_id === org.id) ?? null, waiting: waits.get(org.id) ?? 0 }];
+        return [{ org, me: { ...me, profile_first: own.first_name ?? null, profile_last: own.last_name ?? null }, left: b ? b.left : null, used: b ? b.taken + b.closed : null, total: b ? b.left + b.taken + b.closed : null, next: nx ? { from: nx.from_date, to: nx.to_date, days: Number(nx.days), from_part: nx.from_part, to_part: nx.to_part } : null, pending: waitingNeed(waitingAll, me.id), plan: planRows.find((p) => p.org_id === org.id) ?? null, waiting: waits.get(org.id) ?? 0 }];
       });
       setState({ loading: false, setup: false, orgs: out.sort((a, b) => a.org.name.localeCompare(b.org.name)) });
     } catch { setState({ loading: false, setup: false, orgs: [] }); }

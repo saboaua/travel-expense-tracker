@@ -1,16 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
-import { Briefcase, CalendarDays, ChevronRight, Clock, Users } from "lucide-react";
+import { Briefcase, ChevronRight, Clock, History, Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { SetupCard } from "@/components/ui/setup-card";
 import { useAccess } from "@/lib/use-access";
 import { fmtDays } from "@/lib/leave/days";
 import { ROLE_LABEL } from "@/lib/leave/permissions";
 import { OrgLogo } from "@/components/leave/OrgLogo";
-import { awayText, firstNameOf, initialsOf, nextOffText, usedShare } from "@/lib/leave/card";
-import { useTeam } from "@/lib/leave/use-team";
+import { firstNameOf, initialsOf, nextOffText, partWord, usedShare } from "@/lib/leave/card";
+import { shortDate } from "@/lib/holidays/format";
 import { useMyOrgs, type MyOrg } from "@/lib/leave/use-leave";
 import { todayISO } from "@/lib/utils";
 
@@ -25,7 +24,7 @@ export function LeaveCards({ beside }: { /** Another Home card to show next to t
   return <Cards beside={beside} />;
 }
 
-const GRID = "grid gap-4 lg:grid-cols-2 lg:items-start";
+const GRID = "grid gap-4 lg:grid-cols-2 lg:items-stretch";
 
 function Cards({ beside }: { beside?: React.ReactNode }) {
   const { loading, setup, orgs } = useMyOrgs();
@@ -64,48 +63,56 @@ function WaitingBanner({ o: { org, waiting } }: { o: MyOrg }) {
   );
 }
 
-/** One business on Home: its balance for the year, who is away today, and your next time off. */
-function OrgCard({ o: { org, me, left, used, total, next } }: { o: MyOrg }) {
+/** One business on Home: your balance for the year, what you have booked, and the way to ask for more. */
+function OrgCard({ o: { org, me, left, used, total, next, pending } }: { o: MyOrg }) {
   const today = todayISO();
-  const team = useTeam(org.id, today, today);
-  const away = useMemo(() => {
-    const seen = new Map<string, string>();
-    for (const r of team.rows) if (r.status === "approved" && r.from_date <= today && r.to_date >= today) seen.set(r.member_id, r.who);
-    return [...seen.values()];
-  }, [team.rows, today]);
   const first = firstNameOf(me);
   const year = today.slice(0, 4);
+  const base = `/business/leave/${org.id}?from=home`;
+  const active = !!next && next.from <= today && next.to >= today;
+  const oneDay = !!next && next.from === next.to;
+  const sub = !next ? "" : oneDay ? [partWord(next.from_part === "full" ? next.to_part : next.from_part), `${fmtDays(next.days)} ${next.days === 1 ? "day" : "days"}`].filter(Boolean).join(" · ") : nextOffText(next);
+  const usedPct = used != null && total ? usedShare(used, total) : 0;
+  const waitPct = pending > 0 && total ? Math.min(100 - usedPct, usedShare(pending, total)) : 0;
   return (
-    <Link href={`/business/leave/${org.id}?from=home&tab=overview`} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="leave-card" aria-label={`${org.name}, vacation and sick leave`}>
-      <SetupCard
-        iconNode={<OrgLogo logo={org.logo} className="h-[30px] w-[30px] border-0 p-0.5" />}
-        title={org.name}
-        help={<span data-testid="leave-card-sub">{[first, ROLE_LABEL[me.role], year].filter(Boolean).join(" · ")}</span>}
-        end={<span className="flex items-center gap-2">
-          {left != null && <span className="text-right"><b className="block text-xl leading-none tabular-nums text-primary" data-testid="leave-card-left">{fmtDays(left)}</b><span className="text-xs text-muted-foreground">days left</span></span>}
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </span>}
-        bodyClassName="space-y-0 p-4"
-      >
-        {used != null && total != null && total > 0 && (
-          <div data-testid="leave-card-bar">
-            <div className="h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${fmtDays(used)} of ${fmtDays(total)} days used`}><div className="h-full rounded-full bg-primary" style={{ width: `${usedShare(used, total)}%` }} /></div>
-            <p className="mt-1 flex justify-between text-xs text-muted-foreground"><span>{fmtDays(used)} {used === 1 ? "day" : "days"} used</span><span>of {fmtDays(total)}</span></p>
+    <SetupCard
+      iconNode={<OrgLogo logo={org.logo} className="h-[30px] w-[30px] border-0 p-0.5" />}
+      title={`My Time Off \u00b7 ${org.name}`}
+      help={<span data-testid="leave-card-sub">{[first, ROLE_LABEL[me.role], year].filter(Boolean).join(" \u00b7 ")}</span>}
+      end={<Link href={`${base}&tab=overview`} aria-label={`${org.name}, vacation and sick leave`} className="flex items-center gap-2 rounded-lg after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="leave-card">
+        {left != null && <span className="text-right"><b className="block text-xl leading-none tabular-nums text-primary" data-testid="leave-card-left">{fmtDays(left)}</b><span className="text-xs text-muted-foreground">days left</span></span>}
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </Link>}
+      className="relative h-full"
+      bodyClassName="flex flex-1 flex-col space-y-0 p-4"
+    >
+      {used != null && total != null && total > 0 && (
+        <div data-testid="leave-card-bar">
+          <div className="flex h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${fmtDays(used)} used and ${fmtDays(pending)} waiting, of ${fmtDays(total)} days`}>
+            <div className="h-full bg-primary" style={{ width: `${usedPct}%` }} />
+            <div className="h-full bg-sky-400" style={{ width: `${waitPct}%` }} />
           </div>
-        )}
-        <div className="mt-3 flex items-center gap-2.5 border-t pt-3" data-testid="leave-card-away">
-          {away.length > 0 ? (
-            <span className="flex shrink-0">{away.slice(0, 3).map((n, i) => <span key={n} className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-primary/15 text-[11px] font-semibold text-primary ${i ? "-ml-2" : ""}`} aria-hidden="true">{initialsOf(n)}</span>)}</span>
-          ) : <Users className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />}
-          <span className={`min-w-0 flex-1 text-sm ${away.length ? "" : "text-muted-foreground"}`}>{awayText(away)}</span>
+          <p className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 text-xs text-muted-foreground">
+            <span className="flex gap-3"><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" /><b className="text-foreground">{fmtDays(used)}</b> used</span>{pending > 0 && <span className="inline-flex items-center gap-1.5" data-testid="leave-card-waiting-days"><i className="h-2 w-2 rounded-full bg-sky-400" aria-hidden="true" /><b className="text-foreground">{fmtDays(pending)}</b> waiting</span>}</span>
+            <span>of {fmtDays(total)} days</span>
+          </p>
         </div>
-        {left != null && (
-          <div className="mt-2.5 flex items-center gap-2.5 border-t pt-2.5" data-testid="leave-card-next">
-            <CalendarDays className={`h-[18px] w-[18px] shrink-0 ${next ? "text-muted-foreground" : "text-primary"}`} aria-hidden="true" />
-            <span className={`min-w-0 flex-1 text-sm ${next ? "" : "text-primary"}`}>{next ? `Your next time off: ${nextOffText(next)}` : "Request time off"}</span>
-          </div>
-        )}
-      </SetupCard>
-    </Link>
+      )}
+      {left != null && (
+        <div className="mt-4 flex items-center gap-3 border-t pt-4" data-testid="leave-card-next">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary" aria-hidden="true">{initialsOf(first || me.email)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">{next ? `${active ? "Away today" : "Next time off"} \u2014 ${shortDate(active ? today : next.from)}` : "No time off booked"}</span>
+            <span className="block text-xs text-muted-foreground">{next ? sub : "Ask for some days when you need them"}</span>
+          </span>
+          {next && <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${active ? "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200" : "bg-muted text-muted-foreground"}`}>{active ? "Active" : "Upcoming"}</span>}
+        </div>
+      )}
+      <div className="min-h-4 flex-1" />
+      <div className="relative z-10 flex items-center justify-between gap-3 border-t pt-3 mt-4">
+        <Link href={`${base}&tab=overview&history=1`} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="leave-card-history"><History className="h-4 w-4" aria-hidden="true" />See history</Link>
+        <Link href={`${base}&tab=timeoff`} className={buttonVariants({ size: "sm", className: "h-11 gap-1.5" })} data-testid="leave-card-request"><Plus className="h-4 w-4" aria-hidden="true" />Request time off</Link>
+      </div>
+    </SetupCard>
   );
 }

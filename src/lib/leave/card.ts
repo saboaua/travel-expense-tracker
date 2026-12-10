@@ -33,3 +33,6 @@ export function firstNameOf(m: { email: string; first_name?: string | null; prof
   const e = m.email.split("@")[0] ?? "";
   return e ? e[0]!.toUpperCase() + e.slice(1) : "";
 }
+
+/** "Morning", "Afternoon" or nothing for a full day. */
+export const partWord = (part: "full" | "am" | "pm" | undefined) => (part === "am" ? "Morning" : part === "pm" ? "Afternoon" : "");
