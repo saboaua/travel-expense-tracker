@@ -33,7 +33,7 @@ import { addDaysISO, formatCurrency, formatDate, todayISO } from "@/lib/utils";
 import { browserOutbox } from "@/lib/outbox";
 import { browserBlobs } from "@/lib/offline-store";
 import { deleteRow, isRowSave, makeRowApi, saveRow } from "@/lib/row-outbox";
-import { DestinationTiles, QuickFuel, QuickGroceries, QuickUtilities } from "@/components/personal/QuickDestinations";
+import { DestinationTiles, QuickFuel, QuickGroceries, QuickOther, QuickShopping, QuickUtilities } from "@/components/personal/QuickDestinations";
 import { DEST_KEY, isDest, type Dest } from "@/lib/personal/quick-targets";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
 
@@ -371,7 +371,7 @@ export function QuickSpend() {
       </div>
       </>
       ) : (
-        <div className="mt-4 lg:col-start-1" data-testid="quick-panel">{dest === "groceries" ? <QuickGroceries /> : dest === "fuel" ? <QuickFuel /> : <QuickUtilities />}</div>
+        <div className="mt-4 lg:col-start-1" data-testid="quick-panel">{dest === "groceries" ? <QuickGroceries /> : dest === "shopping" ? <QuickShopping /> : dest === "other" ? <QuickOther /> : dest === "fuel" ? <QuickFuel /> : <QuickUtilities />}</div>
       )}
     </div>
   );

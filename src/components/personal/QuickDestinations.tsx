@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ToggleChip } from "@/components/ui/chip";
 import Link from "next/link";
-import { Bell, CheckCircle2, Coins, Fuel, Lock, Plus, ShoppingCart, Store, Zap } from "lucide-react";
+import { Bell, CheckCircle2, Coins, Fuel, Lock, Plus, ShoppingBag, ShoppingCart, Store, Tags, Zap } from "lucide-react";
+import { useReceiptTypes } from "@/lib/use-receipt-types";
 import { createClient } from "@/lib/supabase/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -27,14 +28,15 @@ import { addDaysISO, cn, formatCurrency, todayISO } from "@/lib/utils";
 
 const label = "mb-1.5 block text-[13px] font-bold text-foreground/80";
 
-const TILES: { id: Dest; icon: typeof Coins; tone: "groceries" | "projects" | "utilities" | "spend" }[] = [
-  { id: "groceries", icon: ShoppingCart, tone: "groceries" }, { id: "fuel", icon: Fuel, tone: "projects" }, { id: "utilities", icon: Zap, tone: "utilities" }, { id: "everyday", icon: Coins, tone: "spend" },
+const TILES: { id: Dest; icon: typeof Coins; tone: "groceries" | "shopping" | "projects" | "utilities" | "documents" | "spend" }[] = [
+  { id: "groceries", icon: ShoppingCart, tone: "groceries" }, { id: "shopping", icon: ShoppingBag, tone: "shopping" }, { id: "fuel", icon: Fuel, tone: "projects" },
+  { id: "utilities", icon: Zap, tone: "utilities" }, { id: "other", icon: Tags, tone: "documents" }, { id: "everyday", icon: Coins, tone: "spend" },
 ];
 
 /** Where the amount goes. The group is the tile you pick. */
 export function DestinationTiles({ value, onChange }: { value: Dest; onChange: (d: Dest) => void }) {
   return (
-    <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Where did it go?" data-testid="quick-dests">
+    <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Where did it go?" data-testid="quick-dests">
       {TILES.map((t) => {
         const on = value === t.id;
         const Icon = t.icon;
@@ -78,12 +80,14 @@ function useMoney() {
 }
 
 /** Names you used before, newest first. Reads one column; nothing when the table is empty or missing. */
-function useRecent(table: string, nameCol: string, dateCol: string): string[] {
+function useRecent(table: string, nameCol: string, dateCol: string, area?: string): string[] {
   const [names, setNames] = useState<string[]>([]);
   useEffect(() => {
-    createClient().from(table).select(nameCol).order(dateCol, { ascending: false }).limit(200)
+    let q = createClient().from(table).select(nameCol);
+    if (area) q = q.eq("area", area);
+    q.order(dateCol, { ascending: false }).limit(200)
       .then(({ data }) => setNames(topNames(((data ?? []) as unknown as Record<string, string | null>[]).map((r) => r[nameCol]))));
-  }, [table, nameCol, dateCol]);
+  }, [table, nameCol, dateCol, area]);
   return names;
 }
 
@@ -93,9 +97,19 @@ async function userId(): Promise<string> {
   return session.user.id;
 }
 
-export function QuickGroceries() {
+const SHAPES = {
+  groceries: { title: "Groceries total", help: "Just the amount and the store", icon: ShoppingCart, id: "quick-groceries", table: "grocery_receipts", summary: "Groceries · total only", href: "/personal/groceries", see: "See Groceries", ask: "Which store?", name: "Store name", type: "Type the store", more: "Other store…" },
+  shopping: { title: "Shopping total", help: "Just the amount and the shop", icon: ShoppingBag, id: "quick-shopping", table: "grocery_receipts", summary: "Shopping · total only", href: "/personal/shopping", see: "See Shopping", ask: "Which shop?", name: "Shop name", type: "Type the shop", more: "Other shop…" },
+  other: { title: "Other total", help: "Pick the type, then the amount and the shop", icon: Tags, id: "quick-other", table: "grocery_receipts", summary: "Total only", href: "/personal/types", see: "See your types", ask: "Which shop or place?", name: "Shop or place", type: "Type the name", more: "Somewhere else…" },
+} as const;
+
+/** One amount and a store, saved as a total-only receipt where a scanned one would go: Groceries, Shopping, or one of your own types under Other. */
+function QuickTotal({ area }: { area: keyof typeof SHAPES }) {
+  const shape = SHAPES[area];
+  const types = useReceiptTypes();
+  const [typeId, setTypeId] = useState("");
   const m = useMoney();
-  const stores = useRecent("grocery_receipts", "store", "purchase_date");
+  const stores = useRecent("grocery_receipts", "store", "purchase_date", area === "groceries" ? undefined : area);
   const [store, setStore] = useState("");
   const [other, setOther] = useState(false);
   const [date, setDate] = useState(todayISO());
@@ -107,41 +121,56 @@ export function QuickGroceries() {
     e.preventDefault(); setError(null); setDone(null);
     const amt = parseAmount(m.amount);
     if (amt == null) return setError("Enter the amount you spent.");
-    const row = groceryTotalRow({ store, date, amount: amt, currency: m.currency });
+    if (area === "other" && !typeId) return setError("Choose the type first.");
+    const row = groceryTotalRow({ store, date, amount: amt, currency: m.currency, area, typeId });
     if (!row) return setError("Choose the store, or type its name.");
     setSaving(true);
     try {
       const supabase = createClient();
-      await saveRow({ api: makeRowApi(supabase), store: browserOutbox, userId: await userId(), table: "grocery_receipts", row, label: row.store, summary: "Groceries · total only" });
+      await saveRow({ api: makeRowApi(supabase), store: browserOutbox, userId: await userId(), table: shape.table, row, label: row.store, summary: shape.summary });
       setDone(`Saved: ${formatCurrency(amt, m.currency)} at ${row.store}`);
-      m.setAmount(""); setStore(""); setOther(false); setDate(todayISO());
+      m.setAmount(""); setStore(""); setOther(false); setDate(todayISO()); setTypeId("");
     } catch (err) { setError(err instanceof Error ? err.message : "Could not save."); } finally { setSaving(false); }
   };
 
   return (
-    <form onSubmit={submit} data-testid="quick-groceries">
-    <SetupCard icon={ShoppingCart} title="Groceries total" help="Just the amount and the store" bodyClassName="space-y-4">
+    <form onSubmit={submit} data-testid={shape.id}>
+    <SetupCard icon={shape.icon} title={shape.title} help={shape.help} bodyClassName="space-y-4">
+      {area === "other" && (
+        <div>
+          <span className={label} id="qo-type">What kind?</span>
+          {types.types.length === 0 ? <p className="text-sm text-muted-foreground">You have no types yet. <Link href="/personal/types" className="font-semibold text-primary underline">Add one under Other</Link>.</p> : (
+            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="qo-type" data-testid="qo-types">
+              {types.types.map((t) => <ToggleChip key={t.id} onClick={() => setTypeId(t.id)} on={typeId === t.id} data-testid="qo-type">{t.name}</ToggleChip>)}
+            </div>
+          )}
+        </div>
+      )}
       <div><label htmlFor="qg-amount" className={label}>Amount</label><AmountField id="qg-amount" amount={m.amount} onAmount={m.setAmount} currency={m.currency} onCurrency={m.setCurrency} choices={m.choices} others={[]} rate={m.rate} onRate={m.setRate} /></div>
       <div>
-        <span className={label} id="qg-store">Which store?</span>
+        <span className={label} id="qg-store">{shape.ask}</span>
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby="qg-store">
           {stores.map((s) => <ToggleChip key={s} onClick={() => { setStore(s); setOther(false); }} on={store === s && !other}><Store className="h-4 w-4" aria-hidden="true" />{s}</ToggleChip>)}
-          <ToggleChip onClick={() => { setOther(true); setStore(""); }} on={other || stores.length === 0} data-testid="store-other">{stores.length ? "Other store…" : "Type the store"}</ToggleChip>
+          <ToggleChip onClick={() => { setOther(true); setStore(""); }} on={other || stores.length === 0} data-testid="store-other">{stores.length ? shape.more : shape.type}</ToggleChip>
         </div>
-        {(other || stores.length === 0) && <Input value={store} onChange={(e) => setStore(e.target.value)} placeholder="Store name" maxLength={120} className="mt-2 h-12 text-base" aria-label="Store name" data-testid="store-name" />}
+        {(other || stores.length === 0) && <Input value={store} onChange={(e) => setStore(e.target.value)} placeholder={shape.name} maxLength={120} className="mt-2 h-12 text-base" aria-label={shape.name} data-testid="store-name" />}
       </div>
       <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[13px] leading-relaxed text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-50">
         <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>Saved as a total with the store. No receipt needed. It is private and never goes to community prices.</span>
+        <span>Saved as a total with the {area === "groceries" ? "store" : "shop"}. No receipt needed. It is private and never goes to community prices.</span>
       </div>
       <DateRow date={date} setDate={setDate} />
       {error && <Alert>{error}</Alert>}
-      {done && <Alert variant="success" data-testid="quick-dest-done">{done}. <Link href="/personal/groceries" className="font-semibold underline">See Groceries</Link></Alert>}
+      {done && <Alert variant="success" data-testid="quick-dest-done">{done}. <Link href={area === "other" && typeId ? `/personal/types/${typeId}` : shape.href} className="font-semibold underline">{shape.see}</Link></Alert>}
       <Button type="submit" disabled={saving} className="h-12 w-full text-base" data-testid="quick-dest-save">{saving ? "Saving..." : "Save"}</Button>
     </SetupCard>
     </form>
   );
 }
+
+export const QuickGroceries = () => <QuickTotal area="groceries" />;
+export const QuickShopping = () => <QuickTotal area="shopping" />;
+export const QuickOther = () => <QuickTotal area="other" />;
 
 export function QuickFuel() {
   const m = useMoney();
