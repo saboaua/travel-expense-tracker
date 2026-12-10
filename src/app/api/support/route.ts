@@ -4,6 +4,7 @@ import { metaFromRequest, writeSecurityEvent } from "@/lib/security-log";
 import { notifySupportRequest } from "@/lib/telegram-alerts";
 import { CATEGORY_LABEL, PRIORITY_LABEL, summarizeSupport, supportAiConfigured } from "@/lib/support-ai";
 import { sendPush } from "@/lib/push";
+import { rateLimit } from "@/lib/rate-limit";
 import { scanFields } from "@/lib/suspicious-input";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,10 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ success: true });
   }
+
+  // Anyone can reach this form, and each message can notify the admins: a few per hour from one address, and a ceiling for the whole site
+  const caller = metaFromRequest(request).ip;
+  if (!(await rateLimit(`support:${caller}`, 5, 3600)) || !(await rateLimit("support:all", 120, 3600))) return NextResponse.json({ error: "Too many messages just now. Please try again in a while." }, { status: 429 });
 
   const name = String(body.name ?? "").trim();
   const email = String(body.email ?? "").trim();
