@@ -89,3 +89,14 @@ export function weekHours(shifts: readonly Shift[]): Map<string, number> {
   return m;
 }
 export const unpublishedCount = (shifts: readonly Shift[]) => shifts.filter((s) => !s.published).length;
+
+/** What the dashboard shows one person: their shifts today, their next ones, and how many people work today. Only the shifts given are used (the published ones, for an employee). */
+export function myGlance<T extends Pick<Shift, "member_id" | "shift_date" | "start_time" | "end_time">>(shifts: readonly T[], memberId: string, today: string, now: string, limit = 3) {
+  const mine = shifts.filter((s) => s.member_id === memberId).sort((a, b) => (a.shift_date + a.start_time < b.shift_date + b.start_time ? -1 : 1));
+  const todays = mine.filter((s) => s.shift_date === today);
+  // a shift that ended earlier today is done: it is not "next"
+  const next = mine.filter((s) => s.shift_date > today).slice(0, limit);
+  const working = new Set(shifts.filter((s) => s.shift_date === today).map((s) => s.member_id)).size;
+  const ended = (s: T) => s.end_time > s.start_time && s.end_time.slice(0, 5) <= now;
+  return { today: todays, next, working, allDone: todays.length > 0 && todays.every(ended) };
+}

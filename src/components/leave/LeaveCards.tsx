@@ -7,6 +7,7 @@ import { SetupCard } from "@/components/ui/setup-card";
 import { useAccess } from "@/lib/use-access";
 import { fmtDays } from "@/lib/leave/days";
 import { ROLE_LABEL } from "@/lib/leave/permissions";
+import { MyScheduleCard } from "@/components/schedule/MyScheduleCard";
 import { OrgLogo } from "@/components/leave/OrgLogo";
 import { firstNameOf, initialsOf, nextOffText, partWord, usedShare } from "@/lib/leave/card";
 import { shortDate } from "@/lib/holidays/format";
@@ -46,6 +47,7 @@ function Cards({ beside }: { beside?: React.ReactNode }) {
       {orgs.filter((o) => o.waiting > 0).map((o) => <WaitingBanner key={o.org.id} o={o} />)}
       <div className={GRID}>
         {orgs.map((o) => <OrgCard key={o.org.id} o={o} />)}
+        {orgs.map((o) => <MyScheduleCard key={o.org.id} o={o} />)}
         {beside}
       </div>
     </>
