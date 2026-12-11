@@ -1,25 +1,31 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ImagePlus, Plus, Users, Wrench } from "lucide-react";
+import { ImagePlus, Lock, Plus, Users, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Tabs } from "@/components/ui/tabs";
 import { Msg } from "@/components/leave/parts";
 import { ClientsSheet } from "@/components/jobs/ClientsSheet";
+import { InvoicesPanel } from "@/components/jobs/InvoicesPanel";
+import type { InvoiceStart } from "@/components/jobs/InvoiceSheet";
 import { JobSheet } from "@/components/jobs/JobSheet";
+import { MaterialsPanel } from "@/components/jobs/MaterialsPanel";
 import { JobCard } from "@/components/jobs/job-ui";
 import { createClient } from "@/lib/supabase/client";
 import { shortDate } from "@/lib/holidays/format";
-import { canManageJobs, clientRoom, jobsMessage, type Job } from "@/lib/jobs/jobs";
-import { TRADES, tradeOf } from "@/lib/jobs/trades";
+import { canManageJobs, clientRoom, endAfter, jobsMessage, minutesBetween, type Job } from "@/lib/jobs/jobs";
+import { round2 } from "@/lib/jobs/invoice";
+import { useInvoices, useMaterials } from "@/lib/jobs/use-invoices";
+import { TRADES, tradeOf, typeOf } from "@/lib/jobs/trades";
 import { useClients, useJobs, usePeople } from "@/lib/jobs/use-jobs";
 import { FREE_CLIENTS } from "@/lib/leave/plan";
 import type { OrgState } from "@/lib/leave/use-leave";
 import { addDaysISO } from "@/lib/utils";
 
 type Range = "today" | "upcoming" | "past";
+type Section = "jobs" | "invoices" | "materials";
 
 /**
  * The jobs of a business: what is booked, for which client, and who does it. Owners, HR and approvers keep the clients and the jobs; everyone else sees the jobs given to them.
@@ -31,6 +37,8 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   const manager = canManageJobs(me.role);
   const owner = me.role === "owner";
   const trade = tradeOf(org.trade);
+  const [section, setSection] = useState<Section>("jobs");
+  const [invoiceStart, setInvoiceStart] = useState<InvoiceStart | null>(null);
   const [range, setRange] = useState<Range>("today");
   const [open, setOpen] = useState<{ job?: Job } | null>(null);
   const [clientsOpen, setClientsOpen] = useState(false);
@@ -41,6 +49,9 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   const clients = useClients(org.id, manager);
   const people = usePeople(org.id, manager);
   const unlimited = s.features.jobs_unlimited;
+  const pro = s.features.invoicing;
+  const invoices = useInvoices(org.id, manager && pro);
+  const materials = useMaterials(org.id, manager && pro);
   const active = clients.clients.filter((c) => !c.archived).length;
   const room = clientRoom(active, unlimited);
 
@@ -54,6 +65,14 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
     return [...m.entries()];
   }, [shown]);
   const count = (r: Range) => jobs.jobs.filter((j) => (r === "today" ? j.job_date === s.today : r === "upcoming" ? j.job_date > s.today : j.job_date < s.today)).length;
+
+  function invoiceFromJob(j: Job) {
+    const hours = round2(minutesBetween(j.start_time.slice(0, 5), j.end_time.slice(0, 5) || endAfter(j.start_time.slice(0, 5), 60)) / 60);
+    setOpen(null);
+    setInvoiceStart({ client_id: j.client_id, job_id: j.id, lines: [{ kind: "labor", description: `${typeOf(org.trade, j.kind).label}, ${shortDate(j.job_date)}`, qty: String(hours), unit_price: "" }] });
+    setSection("invoices");
+  }
+  const changed = (n?: string) => { if (n) { setNote(n); setError(null); } void invoices.reload(); void materials.reload(); };
 
   async function pickTrade(id: string) {
     setBusy(true); setError(null);
@@ -83,11 +102,22 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   }
 
   const add = () => setOpen({});
+  const lockedPanel = (
+    <EmptyState icon={Lock} tone="spend" title="Invoices are part of Business Pro" testId="jobs-pro">
+      Business Pro adds invoices and receipts, your materials list, sending to clients on WhatsApp or email, and unlimited clients.
+    </EmptyState>
+  );
   return (
     <div className="space-y-3" data-testid="leave-jobs-tab">
       <Msg error={error} note={note} testId="jobs" />
       <SetupCard icon={Wrench} title="Jobs" help={trade.label} data-testid="jobs-card"
         end={manager ? <HeaderChip>{unlimited ? `${active} clients` : `${active} of ${FREE_CLIENTS} clients`}</HeaderChip> : undefined} bodyClassName="space-y-3">
+        {manager && (
+          <Tabs label="Jobs section" semantics="group" size="sm" fullWidth value={section} onChange={(v) => setSection(v as Section)} testIdPrefix="jobs-section"
+            options={[{ id: "jobs", label: "Jobs" }, { id: "invoices", label: "Invoices" }, { id: "materials", label: "Materials" }]} />
+        )}
+        {section === "invoices" && manager ? (pro ? <InvoicesPanel key={invoiceStart ? "start" : "plain"} org={org} owner={owner} clients={clients.clients} materials={materials.materials} invoices={invoices.invoices} start={invoiceStart} onStartUsed={() => setInvoiceStart(null)} onChanged={changed} /> : lockedPanel)
+          : section === "materials" && manager ? (pro ? <MaterialsPanel orgId={org.id} currency={org.currency ?? "AWG"} materials={materials.materials} onChanged={changed} /> : lockedPanel) : <>
         {manager && (
           <div className="flex flex-wrap gap-2">
             <Button type="button" className="h-11 gap-2" onClick={add} data-testid="jobs-new"><Plus className="h-4 w-4" aria-hidden="true" />New job</Button>
@@ -117,9 +147,10 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
             </p>
           )}
         </div>
+        </>}
       </SetupCard>
       {open && (
-        <JobSheet orgId={org.id} orgName={org.name} timezone={org.timezone} trade={org.trade ?? null} clients={clients.clients} people={people} job={open.job} date={range === "past" ? s.today : range === "upcoming" ? addDaysISO(s.today, 1) : s.today}
+        <JobSheet orgId={org.id} orgName={org.name} timezone={org.timezone} trade={org.trade ?? null} clients={clients.clients} people={people} job={open.job} canInvoice={pro} onInvoice={invoiceFromJob} date={range === "past" ? s.today : range === "upcoming" ? addDaysISO(s.today, 1) : s.today}
           onClose={() => setOpen(null)} onSaved={(n) => { setOpen(null); setNote(n); setError(null); void jobs.reload(); void clients.reload(); }} />
       )}
       {clientsOpen && <ClientsSheet orgId={org.id} clients={clients.clients} unlimited={unlimited} onClose={() => setClientsOpen(false)} onChanged={() => void clients.reload()} />}

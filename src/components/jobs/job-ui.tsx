@@ -21,7 +21,7 @@ const STATUS_TONE: Record<JobStatus, string> = {
   cancelled: "bg-muted text-muted-foreground",
 };
 export const Pill = ({ className, children }: { className: string; children: React.ReactNode }) => <span className={cn("inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", className)}>{children}</span>;
-export const StatusPill = ({ status }: { status: JobStatus }) => <Pill className={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Pill>;
+export const StatusPill = ({ status, label }: { status: JobStatus; label?: string }) => <Pill className={STATUS_TONE[status]}>{label ?? STATUS_LABEL[status]}</Pill>;
 
 /** A job in the list. Managers tap it to change it. */
 export function JobCard({ j, trade, onOpen }: { j: Job; trade: string | null | undefined; onOpen?: () => void }) {

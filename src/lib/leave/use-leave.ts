@@ -11,7 +11,7 @@ import { todayISO } from "@/lib/utils";
 import type { DayPart } from "@/lib/leave/days";
 import { waitingNeed, type RequestStatus } from "@/lib/leave/request-list";
 
-export type OrgRow = { id: string; owner_id: string; name: string; country: string; timezone: string; approval_mode: "approvers" | "self" | "mixed"; default_days: number; carry_limit: number | null; carry_all?: boolean; notify_push: boolean; notify_email: boolean; logo?: string | null; hr_sections?: string[]; /** the kind of work (ac, pool...), which picks the job types */ trade?: string | null };
+export type OrgRow = { id: string; owner_id: string; name: string; country: string; timezone: string; approval_mode: "approvers" | "self" | "mixed"; default_days: number; carry_limit: number | null; carry_all?: boolean; notify_push: boolean; notify_email: boolean; logo?: string | null; hr_sections?: string[]; /** the kind of work (ac, pool...), which picks the job types */ trade?: string | null; contact_phone?: string | null; contact_email?: string | null; contact_address?: string | null; /** how clients pay, printed on invoices */ pay_instructions?: string | null; currency?: string };
 export type MemberRow = {
   id: string; org_id: string; user_id: string | null; email: string; role: Role; can_approve: boolean; can_export: boolean; approves_own: boolean; on_schedule: boolean;
   approver_id: string | null; start_date: string; days_per_year: number | null; status: "invited" | "joined" | "removed"; invite_expires_at: string; joined_at: string | null; extra_days?: number; extra_from?: number | null;
@@ -34,7 +34,7 @@ export type SickRow = { id: string; member_id: string; from_date: string; from_p
 export const SICK_COLS = "id, member_id, from_date, from_part, to_date, to_part, days, status, note, created_at";
 export type NoticeRule = { id: string; event: string; role: "approver" | "hr" | "owner" | null; member_id: string | null };
 
-export const ORG_COLS = "id, owner_id, name, country, timezone, approval_mode, default_days, carry_limit, carry_all, notify_push, notify_email, hr_sections, logo, trade";
+export const ORG_COLS = "id, owner_id, name, country, timezone, approval_mode, default_days, carry_limit, carry_all, notify_push, notify_email, hr_sections, logo, trade, contact_phone, contact_email, contact_address, pay_instructions, currency";
 export const MEMBER_COLS = "id, org_id, user_id, email, role, can_approve, can_export, approves_own, on_schedule, approver_id, start_date, days_per_year, status, invite_expires_at, joined_at, extra_days, extra_from, first_name, last_name, company_number, role_id";
 
 export const MEMBER_COLS_LINK = `${MEMBER_COLS}, access, link_state`;
@@ -116,7 +116,7 @@ export type OrgState = {
   loading: boolean; setup: boolean; missing: boolean; today: string; org: OrgRow | null; me: MemberRow | null; members: MemberRow[]; holidays: HolidayRow[]; closed: ClosedRow[]; rules: NoticeRule[]; roles: RoleRow[];
   plan: PlanRow | null; features: Record<FeatureKey, boolean>; requests: RequestRow[]; waiting: number; sick: SickRow[]; sickWaiting: number; mine: LedgerLine[]; /** every person's lines for this year (owner and HR get everyone's, others their own) */ ledger: (LedgerLine & { member_id: string })[]; used: number; limit: number; allowance: Map<string, number>; carried: Map<string, number>; reload: () => Promise<void>;
 };
-const NO_FEATURES: Record<FeatureKey, boolean> = { export: false, ai_scans: false, self_approve: false, audit_full: false, schedule_tools: false, jobs_unlimited: false };
+const NO_FEATURES: Record<FeatureKey, boolean> = { export: false, ai_scans: false, self_approve: false, audit_full: false, schedule_tools: false, jobs_unlimited: false, invoicing: false };
 
 /** Everything one business page needs. People, notices and balances come back only for the owner and HR; the database decides. */
 export function useLeaveOrg(orgId: string): OrgState {
