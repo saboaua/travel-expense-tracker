@@ -21,6 +21,9 @@ type PlanForm = { plan: "free" | "paid"; tier: string; seats: string; ends: stri
 type Choice = "plan" | "on" | "off";
 
 /** Every business that uses vacation and sick leave: its plan, its places, and the features an admin switches on for it alone. */
+/** Every feature left to the plan, taken from the one list so a new feature needs no change here. */
+const allPlan = () => Object.fromEntries(FEATURES.map((f) => [f.key, "plan"])) as Record<FeatureKey, Choice>;
+
 export function AdminLeave() {
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [owners, setOwners] = useState<Map<string, string>>(new Map());
@@ -31,7 +34,7 @@ export function AdminLeave() {
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<PlanForm>({ plan: "free", tier: "", seats: "", ends: "" });
-  const [choices, setChoices] = useState<Record<FeatureKey, Choice>>({ export: "plan", ai_scans: "plan", self_approve: "plan", audit_full: "plan" });
+  const [choices, setChoices] = useState<Record<FeatureKey, Choice>>(allPlan());
   const [freePlaces, setFreePlaces] = useState(String(FREE_PLACES));
   const db = () => createClient();
 
@@ -69,7 +72,7 @@ export function AdminLeave() {
       if (!live) return;
       const row = p.data as { plan: "free" | "paid"; tier: string | null; seat_limit: number | null; ends_on: string | null } | null;
       setForm({ plan: row?.plan ?? "free", tier: row?.tier ?? "", seats: row?.seat_limit == null ? "" : String(row.seat_limit), ends: row?.ends_on ?? "" });
-      const next: Record<FeatureKey, Choice> = { export: "plan", ai_scans: "plan", self_approve: "plan", audit_full: "plan" };
+      const next: Record<FeatureKey, Choice> = allPlan();
       for (const r of (f.data ?? []) as { feature: string; enabled: boolean }[]) if (isFeatureKey(r.feature)) next[r.feature] = r.enabled ? "on" : "off";
       setChoices(next);
     })();

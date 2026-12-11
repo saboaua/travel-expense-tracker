@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Briefcase, CalendarDays, ChevronRight, FileText, FolderKanban, Plane, Users } from "lucide-react";
+import { Briefcase, CalendarDays, CalendarRange, ChevronRight, FileText, FolderKanban, Plane, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { BusinessTabs } from "@/components/layout/BusinessTabs";
 import { Title } from "@/components/personal/FixedCosts";
@@ -26,11 +26,16 @@ export default function BusinessHubPage() {
     ...(perms.has("trips") ? [{ href: "/projects", title: "Projects", text: "Group trips and costs by project", icon: FolderKanban, tone: "projects" as const, testId: "biz-projects" }] : []),
     ...(perms.has("reports") ? [{ href: "/reports", title: "Reports", text: "Spending reports and exports", icon: FileText, tone: "reports" as const, testId: "biz-reports" }] : []),
   ];
+  // One business opens straight into it; with several, the list lets you choose
+  const oneOrg = leave.orgs.length === 1 ? leave.orgs[0].org.id : null;
   const team: Row[] = leaveOn ? [{
     href: "/business/leave", title: "Vacation & sick leave", icon: CalendarDays, tone: "people", testId: "biz-leave",
     text: leave.loading ? " " : leave.orgs.length === 0 ? "Start a business or join one you were invited to" : leave.orgs.length === 1 ? leave.orgs[0].org.name : `${leave.orgs.length} businesses`,
     right: waiting > 0 ? `${waiting} waiting` : undefined,
-  }] : [];
+  }, ...(leave.orgs.length > 0 ? [{
+    href: oneOrg ? `/business/leave/${oneOrg}?tab=schedule` : "/business/leave", title: "Schedule", icon: CalendarRange, tone: "projects" as const, testId: "biz-schedule",
+    text: "Who works when: office, remote and job sites",
+  }] : [])] : [];
 
   const group = (name: string, help: string, icon: LucideIcon, rows: Row[], id: string) => rows.length === 0 ? null : (
     <SetupCard icon={icon} title={name} help={help} end={<HeaderChip>{rows.length}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid={id}>
@@ -56,7 +61,7 @@ export default function BusinessHubPage() {
       <Title title="Business" sub="Trips, projects, reports and your team's vacation and sick leave." icon={Briefcase} tone="travel" />
       <BusinessTabs title="Business" />
       {loaded && work.length + team.length === 0 ? <EmptyState icon={FolderKanban} tone="projects" title="Nothing here yet">Your role has no business tools. Ask an admin to give you access.</EmptyState> : (
-        <div className="grid items-start gap-4 lg:grid-cols-2"><div className="space-y-4">{group("Work", "Trips, projects and reports", Plane, work, "biz-work")}</div><div className="space-y-4">{group("Team", "Your people and their time away", Users, team, "biz-team")}</div></div>
+        <div className="grid items-start gap-4 lg:grid-cols-2"><div className="space-y-4">{group("Work", "Trips, projects and reports", Plane, work, "biz-work")}</div><div className="space-y-4">{group("Team", "Your people, their time away and who works when", Users, team, "biz-team")}</div></div>
       )}
     </PageShell>
   );

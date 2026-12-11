@@ -7,7 +7,7 @@ import { Back } from "@/components/personal/FixedCosts";
 import { IconTile } from "@/components/ui/icon-tile";
 import { PageHeader } from "@/components/ui/page-header";
 import { initialsOf } from "@/lib/leave/card";
-import { CalendarClock, LayoutGrid, ListChecks, Settings } from "lucide-react";
+import { CalendarClock, CalendarRange, LayoutGrid, ListChecks, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { ApprovalsTab } from "@/components/leave/ApprovalsTab";
@@ -15,6 +15,7 @@ import { ManageTab } from "@/components/leave/ManageTab";
 import { Msg } from "@/components/leave/parts";
 import { OverviewTab } from "@/components/leave/OverviewTab";
 import { TimeOffTab } from "@/components/leave/TimeOffTab";
+import { ScheduleTab } from "@/components/schedule/ScheduleTab";
 import { leaveMessage } from "@/lib/leave/errors";
 import { ROLE_LABEL, can } from "@/lib/leave/permissions";
 import { sectionsFor } from "@/lib/leave/sections";
@@ -34,6 +35,7 @@ export function LeaveOrgPage({ id, tab: startTab, from, prefill }: { id: string;
   const options = useMemo(() => [
     { id: "overview", label: "Overview", icon: LayoutGrid, iconTone: "travel" as const },
     ...(asks ? [{ id: "timeoff", label: "Time off", icon: CalendarClock, iconTone: "spend" as const }] : []),
+    { id: "schedule", label: "Schedule", icon: CalendarRange, iconTone: "projects" as const },
     ...(answers ? [{ id: "approvals", label: "Approvals", icon: ListChecks, iconTone: "documents" as const, count: s.waiting + s.sickWaiting > 0 ? s.waiting + s.sickWaiting : undefined, badge: true }] : []),
     ...(manages ? [{ id: "manage", label: "Manage", icon: Settings, iconTone: "admin" as const }] : []),
   ], [asks, answers, manages, s.waiting, s.sickWaiting]);
@@ -60,9 +62,10 @@ export function LeaveOrgPage({ id, tab: startTab, from, prefill }: { id: string;
             </div>
           )}
           <Tabs options={options} value={active} onChange={setTab} label="Business sections" size="lg" />
-          <div role="tabpanel" className={active === "overview" || active === "timeoff" || active === "manage" ? "md:!max-w-none" : undefined} data-testid="leave-panel" aria-label={options.find((o) => o.id === active)?.label as string}>
+          <div role="tabpanel" className={active === "overview" || active === "timeoff" || active === "schedule" || active === "manage" ? "md:!max-w-none" : undefined} data-testid="leave-panel" aria-label={options.find((o) => o.id === active)?.label as string}>
             {active === "overview" && <OverviewTab s={s} go={setTab} />}
             {active === "timeoff" && asks && <TimeOffTab s={s} prefill={prefill} />}
+            {active === "schedule" && <ScheduleTab s={s} />}
             {active === "approvals" && answers && <ApprovalsTab s={s} />}
             {active === "manage" && manages && <ManageTab s={s} />}
           </div>

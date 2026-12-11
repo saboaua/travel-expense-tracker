@@ -1,11 +1,12 @@
 /** Business plans, feature switches and the places on the schedule. Mirrors the database functions so screens can explain a refusal before it happens. */
 
-export type FeatureKey = "export" | "ai_scans" | "self_approve" | "audit_full";
+export type FeatureKey = "export" | "ai_scans" | "self_approve" | "audit_full" | "schedule_tools";
 export const FEATURES: readonly { key: FeatureKey; label: string; hint: string }[] = [
   { key: "export", label: "Excel and PDF export", hint: "Download who took what, per person." },
   { key: "ai_scans", label: "AI receipt scans", hint: "Read receipts with AI instead of on-device text reading only." },
   { key: "self_approve", label: "Self-approve and mixed modes", hint: "People approve their own requests." },
   { key: "audit_full", label: "Full audit log", hint: "Every change, with who made it." },
+  { key: "schedule_tools", label: "Schedule tools", hint: "Copy a week of the schedule to the next." },
 ];
 export const isFeatureKey = (v: unknown): v is FeatureKey => FEATURES.some((f) => f.key === v);
 

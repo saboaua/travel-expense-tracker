@@ -116,7 +116,7 @@ export type OrgState = {
   loading: boolean; setup: boolean; missing: boolean; today: string; org: OrgRow | null; me: MemberRow | null; members: MemberRow[]; holidays: HolidayRow[]; closed: ClosedRow[]; rules: NoticeRule[]; roles: RoleRow[];
   plan: PlanRow | null; features: Record<FeatureKey, boolean>; requests: RequestRow[]; waiting: number; sick: SickRow[]; sickWaiting: number; mine: LedgerLine[]; /** every person's lines for this year (owner and HR get everyone's, others their own) */ ledger: (LedgerLine & { member_id: string })[]; used: number; limit: number; allowance: Map<string, number>; carried: Map<string, number>; reload: () => Promise<void>;
 };
-const NO_FEATURES: Record<FeatureKey, boolean> = { export: false, ai_scans: false, self_approve: false, audit_full: false };
+const NO_FEATURES: Record<FeatureKey, boolean> = { export: false, ai_scans: false, self_approve: false, audit_full: false, schedule_tools: false };
 
 /** Everything one business page needs. People, notices and balances come back only for the owner and HR; the database decides. */
 export function useLeaveOrg(orgId: string): OrgState {
