@@ -61,7 +61,7 @@ export function LeaveOrgPage({ id, tab: startTab, from, prefill }: { id: string;
               <Link href="/business/leave/plans" className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-bold text-primary-foreground" data-testid="leave-locked-renew">Renew Business Pro</Link>
             </div>
           )}
-          <Tabs options={options} value={active} onChange={setTab} label="Business sections" size="lg" />
+          <Tabs options={options} value={active} onChange={setTab} label="Business sections" size="lg" className="md:!max-w-none" />
           <div role="tabpanel" className={active === "overview" || active === "timeoff" || active === "schedule" || active === "manage" ? "md:!max-w-none" : undefined} data-testid="leave-panel" aria-label={options.find((o) => o.id === active)?.label as string}>
             {active === "overview" && <OverviewTab s={s} go={setTab} />}
             {active === "timeoff" && asks && <TimeOffTab s={s} prefill={prefill} />}
