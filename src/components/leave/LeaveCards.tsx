@@ -7,12 +7,12 @@ import { SetupCard } from "@/components/ui/setup-card";
 import { useAccess } from "@/lib/use-access";
 import { fmtDays } from "@/lib/leave/days";
 import { ROLE_LABEL } from "@/lib/leave/permissions";
-import { MyScheduleCard } from "@/components/schedule/MyScheduleCard";
+import { ScheduleStrip, ScheduleTile, useMySchedule } from "@/components/schedule/MySchedule";
 import { OrgLogo } from "@/components/leave/OrgLogo";
 import { firstNameOf, initialsOf, nextOffText, partWord, usedShare } from "@/lib/leave/card";
 import { shortDate } from "@/lib/holidays/format";
 import { useMyOrgs, type MyOrg } from "@/lib/leave/use-leave";
-import { todayISO } from "@/lib/utils";
+import { cn, todayISO } from "@/lib/utils";
 
 /**
  * On Home: a banner above everything for each business with requests waiting for your answer, then a card for each business
@@ -47,7 +47,6 @@ function Cards({ beside }: { beside?: React.ReactNode }) {
       {orgs.filter((o) => o.waiting > 0).map((o) => <WaitingBanner key={o.org.id} o={o} />)}
       <div className={GRID}>
         {orgs.map((o) => <OrgCard key={o.org.id} o={o} />)}
-        {orgs.map((o) => <MyScheduleCard key={o.org.id} o={o} />)}
         {beside}
       </div>
     </>
@@ -66,7 +65,9 @@ function WaitingBanner({ o: { org, waiting } }: { o: MyOrg }) {
 }
 
 /** One business on Home: your balance for the year, what you have booked, and the way to ask for more. */
-function OrgCard({ o: { org, me, left, used, total, next, pending } }: { o: MyOrg }) {
+function OrgCard({ o }: { o: MyOrg }) {
+  const { org, me, left, used, total, next, pending } = o;
+  const sched = useMySchedule(o);
   const today = todayISO();
   const first = firstNameOf(me);
   const year = today.slice(0, 4);
@@ -74,14 +75,15 @@ function OrgCard({ o: { org, me, left, used, total, next, pending } }: { o: MyOr
   const active = !!next && next.from <= today && next.to >= today;
   const oneDay = !!next && next.from === next.to;
   const sub = !next ? "" : oneDay ? [partWord(next.from_part === "full" ? next.to_part : next.from_part), `${fmtDays(next.days)} ${next.days === 1 ? "day" : "days"}`].filter(Boolean).join(" · ") : nextOffText(next);
+  const schedHref = `${base}&tab=schedule`;
   const usedPct = used != null && total ? usedShare(used, total) : 0;
   const waitPct = pending > 0 && total ? Math.min(100 - usedPct, usedShare(pending, total)) : 0;
   return (
     <SetupCard
       icon={org.logo ? undefined : Building2}
       iconNode={org.logo ? <OrgLogo logo={org.logo} className="h-[30px] w-[30px] border-0 p-0.5" /> : undefined}
-      title={`My Time Off \u00b7 ${org.name}`}
-      help={<span data-testid="leave-card-sub">{[first, ROLE_LABEL[me.role], year].filter(Boolean).join(" \u00b7 ")}</span>}
+      title={sched.show ? <>Time Off & Schedule<span className="hidden sm:inline"> {"\u00b7"} {org.name}</span></> : `My Time Off \u00b7 ${org.name}`}
+      help={<span data-testid="leave-card-sub">{sched.show && <span className="sm:hidden">{org.name} {"\u00b7"} </span>}{[first, ROLE_LABEL[me.role], year].filter(Boolean).join(" \u00b7 ")}</span>}
       end={<Link href={`${base}&tab=overview`} aria-label={`${org.name}, vacation and sick leave`} className="flex items-center gap-2 rounded-lg after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="leave-card">
         {left != null && <span className="text-right"><b className="block text-xl leading-none tabular-nums text-primary" data-testid="leave-card-left">{fmtDays(left)}</b><span className="text-xs text-muted-foreground">days left</span></span>}
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -101,20 +103,29 @@ function OrgCard({ o: { org, me, left, used, total, next, pending } }: { o: MyOr
           </p>
         </div>
       )}
-      {left != null && (
-        <div className="mt-4 flex items-center gap-3 border-t pt-4" data-testid="leave-card-next">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary" aria-hidden="true">{initialsOf(first || me.email)}</span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">{next ? `${active ? "Away today" : "Next time off"} \u2014 ${shortDate(active ? today : next.from)}` : "No time off booked"}</span>
-            <span className="block text-xs text-muted-foreground">{next ? sub : "Ask for some days when you need them"}</span>
-          </span>
-          {next && <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${active ? "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200" : "bg-muted text-muted-foreground"}`}>{active ? "Active" : "Upcoming"}</span>}
+      {(left != null || sched.show) && (
+        <div className={cn("mt-4 grid gap-2 border-t pt-4", left != null && sched.show && "sm:grid-cols-2")}>
+          {left != null && (
+            <div className={cn("flex min-w-0 items-center gap-3", sched.show && "rounded-xl border bg-muted/30 px-3 py-2.5")} data-testid="leave-card-next">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary" aria-hidden="true">{initialsOf(first || me.email)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{next ? `${active ? "Away today" : "Next time off"} \u2014 ${shortDate(active ? today : next.from)}` : "No time off booked"}</span>
+                <span className="block truncate text-xs text-muted-foreground">{next ? sub : "Ask for some days when you need them"}</span>
+              </span>
+              {next && <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${active ? "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200" : "bg-muted text-muted-foreground"}`}>{active ? "Active" : "Upcoming"}</span>}
+            </div>
+          )}
+          {sched.show && <ScheduleTile s={sched} href={schedHref} />}
         </div>
       )}
+      {sched.show && <ScheduleStrip s={sched} />}
       <div className="min-h-4 flex-1" />
-      <div className="relative z-10 flex items-center justify-between gap-3 border-t pt-3 mt-4">
-        <Link href={`${base}&tab=overview&history=1`} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="leave-card-history"><History className="h-4 w-4" aria-hidden="true" />See history</Link>
-        <Link href={`${base}&tab=timeoff`} className={buttonVariants({ size: "sm", className: "h-11 gap-1.5" })} data-testid="leave-card-request"><Plus className="h-4 w-4" aria-hidden="true" />Request time off</Link>
+      <div className="relative z-10 mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3">
+        <Link href={`${base}&tab=overview&history=1`} className="order-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:order-1 sm:mr-auto" data-testid="leave-card-history"><History className="h-4 w-4" aria-hidden="true" />See history</Link>
+        {sched.show && (
+          <Link href={schedHref} className={buttonVariants({ variant: "outline", size: "sm", className: "order-3 ml-auto h-11 max-sm:h-auto max-sm:min-h-11 max-sm:border-0 max-sm:bg-transparent max-sm:px-1 max-sm:text-primary max-sm:shadow-none sm:order-2 sm:ml-0" })} data-testid="sched-card-open">{sched.empty ? "Open schedule" : sched.manager ? "Edit schedule" : "Open schedule"}</Link>
+        )}
+        <Link href={`${base}&tab=timeoff`} className={buttonVariants({ size: "sm", className: "order-1 h-11 w-full gap-1.5 sm:order-3 sm:w-auto" })} data-testid="leave-card-request"><Plus className="h-4 w-4" aria-hidden="true" />Request time off</Link>
       </div>
     </SetupCard>
   );

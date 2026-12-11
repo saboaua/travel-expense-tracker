@@ -110,3 +110,20 @@ export function scheduleMix(shifts: readonly Pick<Shift, "kind">[]): { title: st
   const ids = kinds.map((k) => k.id).join();
   return { title: ids === "office,remote" ? "Hybrid" : "Mixed", text };
 }
+
+/** Short names for the schedule strip. */
+export const KIND_SHORT: Record<ShiftKind, string> = { office: "Office", remote: "Remote", site: "On-site" };
+
+/**
+ * What the dashboard card shows one person: the next shift still ahead (later today counts, one that has ended does not), the hours of that shift's week,
+ * and the next five days from today with their shifts. Only the shifts given are used (the published ones, for an employee).
+ */
+export function myUpcoming<T extends Shift>(shifts: readonly T[], memberId: string, today: string, now: string, days = 5) {
+  const mine = shifts.filter((s) => s.member_id === memberId).sort((a, b) => (a.shift_date + a.start_time < b.shift_date + b.start_time ? -1 : 1));
+  const ahead = (s: T) => s.shift_date > today || (s.shift_date === today && (s.end_time <= s.start_time || s.end_time.slice(0, 5) > now));
+  const next = mine.find(ahead) ?? null;
+  const ws = next ? weekStart(next.shift_date) : null;
+  const weekHrs = ws ? Math.round(mine.filter((s) => s.shift_date >= ws && s.shift_date <= addDaysISO(ws, 6)).reduce((h, s) => h + shiftHours(s.start_time, s.end_time), 0) * 100) / 100 : 0;
+  const strip = Array.from({ length: days }, (_, i) => { const date = addDaysISO(today, i); return { date, shifts: mine.filter((s) => s.shift_date === date) }; });
+  return { next, weekHrs, strip, assigned: strip.reduce((n, d) => n + d.shifts.length, 0) };
+}

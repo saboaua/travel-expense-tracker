@@ -1,4 +1,4 @@
-import { scheduleMix, myGlance, canEditSchedule, clashWith, dayShifts, offMap, overlaps, shiftHours, shiftRow, validateShift, weekDays, weekHours, weekStart, type Shift, type ShiftInput } from "../src/lib/schedule/shifts";
+import { myUpcoming, scheduleMix, myGlance, canEditSchedule, clashWith, dayShifts, offMap, overlaps, shiftHours, shiftRow, validateShift, weekDays, weekHours, weekStart, type Shift, type ShiftInput } from "../src/lib/schedule/shifts";
 let fail = 0;
 const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
 
@@ -59,6 +59,19 @@ eq("no shifts reads as not planned", scheduleMix([]).title, "Not planned");
 eq("office and remote is hybrid", scheduleMix([{ kind: "remote" }, { kind: "office" }, { kind: "office" }]), { title: "Hybrid", text: "Office · Remote" });
 eq("one place names it", scheduleMix([{ kind: "site" }]).title, "Job site");
 eq("with a job site it is mixed", scheduleMix([{ kind: "office" }, { kind: "site" }]).title, "Mixed");
+
+{
+  const mk = (id: string, d: string, a: string, b: string, kind: Shift["kind"] = "office"): Shift => ({ id, org_id: "o", member_id: "m1", shift_date: d, start_time: a, end_time: b, kind, place: null, address: null, notes: null, published: true });
+  const sh = [mk("a", "2026-12-11", "08:30", "12:30"), mk("b", "2026-12-14", "08:30", "17:00"), mk("c", "2026-12-15", "09:00", "17:00", "remote")];
+  const early = myUpcoming(sh, "m1", "2026-12-11", "09:00");
+  eq("a shift still running today is next", early.next?.id, "a");
+  const late = myUpcoming(sh, "m1", "2026-12-11", "13:00");
+  eq("a shift that ended is skipped", late.next?.id, "b");
+  eq("the week hours are those of the next shift's week", late.weekHrs, 16.5);
+  eq("the strip has five days from today", late.strip.map((d) => d.date), ["2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15"]);
+  eq("assigned counts shifts in the strip", late.assigned, 3);
+  eq("nothing ahead", myUpcoming([], "m1", "2026-12-11", "09:00").next, null);
+}
 
 if (fail) process.exit(1);
 console.log("schedule shifts ok");
