@@ -5,7 +5,7 @@ export type JobStatus = "requested" | "scheduled" | "done" | "cancelled";
 export const STATUS_LABEL: Record<JobStatus, string> = { requested: "Requested", scheduled: "Scheduled", done: "Done", cancelled: "Cancelled" };
 export type JobClient = { id: string; org_id: string; name: string; phone: string | null; email: string | null; address: string | null; notes: string | null; archived: boolean };
 export const CLIENT_COLS = "id, org_id, name, phone, email, address, notes, archived";
-export type Job = { id: string; client_id: string; client_name: string; client_phone: string | null; client_email: string | null; client_address: string | null; kind: string; job_date: string; start_time: string; end_time: string; address: string | null; notes: string | null; status: JobStatus; member_id: string | null; who: string | null };
+export type Job = { id: string; client_id: string; client_name: string; client_phone: string | null; client_email: string | null; client_address: string | null; kind: string; job_date: string; start_time: string; end_time: string; address: string | null; notes: string | null; status: JobStatus; member_id: string | null; who: string | null; /** where it came from: the owner typed it, or the client sent it from the booking link */ source?: "owner" | "link"; /** the private code of a requested job (managers only) */ request_token?: string | null };
 
 export type ClientInput = { name: string; phone: string; email: string; address: string; notes: string };
 const clean = (v: string) => v.trim();
@@ -75,6 +75,11 @@ export function jobsMessage(raw?: string | null): string {
   if (/client_limit/.test(raw)) return `The free plan holds ${FREE_CLIENTS} clients. Archive a client you no longer need, or upgrade to Business Pro for no limit.`;
   if (/not_allowed|row-level security|permission denied/i.test(raw)) return "Only owners, HR and approvers can change jobs and clients.";
   if (/violates foreign key/i.test(raw)) return "This client has jobs. Archive the client instead of deleting.";
+  if (/plan_feature/.test(raw)) return "The booking link is part of Business Pro.";
+  if (/slug_taken/.test(raw)) return "That link name is taken. Try another.";
+  if (/bad_slug/.test(raw)) return "Use 3 to 40 letters, numbers or dashes for the link name.";
+  if (/bad_hours/.test(raw)) return "Opening time has to be before closing time.";
+  if (/booking_save|job_booking/.test(raw)) return "The booking link is not set up yet. Ask the owner to run supabase/migration_jobs_3.sql.";
   if (/jobs_list|job_clients|jobs_set_trade|schema cache|does not exist/i.test(raw)) return "Jobs are not set up yet. Ask the owner to run supabase/migration_jobs_1.sql.";
   return "Could not save. Check your connection and try again.";
 }

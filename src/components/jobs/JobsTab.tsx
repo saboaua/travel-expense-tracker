@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ImagePlus, Lock, Plus, Users, Wrench } from "lucide-react";
+import { CalendarCheck, ImagePlus, Lock, Plus, Users, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Tabs } from "@/components/ui/tabs";
 import { Msg } from "@/components/leave/parts";
+import { BookingSheet } from "@/components/jobs/BookingSheet";
 import { ClientsSheet } from "@/components/jobs/ClientsSheet";
 import { InvoicesPanel } from "@/components/jobs/InvoicesPanel";
 import type { InvoiceStart } from "@/components/jobs/InvoiceSheet";
@@ -43,6 +44,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   const [range, setRange] = useState<Range>("today");
   const [open, setOpen] = useState<{ job?: Job } | null>(null);
   const [clientsOpen, setClientsOpen] = useState(false);
+  const [bookingOpen, setBookingOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -60,6 +62,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
     const list = jobs.jobs.filter((j) => (range === "today" ? j.job_date === s.today : range === "upcoming" ? j.job_date > s.today : j.job_date < s.today));
     return range === "past" ? [...list].reverse() : list;
   }, [jobs.jobs, range, s.today]);
+  const requests = useMemo(() => jobs.jobs.filter((j) => j.status === "requested" && j.job_date >= s.today), [jobs.jobs, s.today]);
   const groups = useMemo(() => {
     const m = new Map<string, Job[]>();
     for (const j of shown) m.set(j.job_date, [...(m.get(j.job_date) ?? []), j]);
@@ -105,7 +108,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   const add = () => setOpen({});
   const lockedPanel = (
     <EmptyState icon={Lock} tone="spend" title="Invoices are part of Business Pro" testId="jobs-pro">
-      Business Pro adds invoices and receipts, your materials list, sending to clients on WhatsApp or email, monthly revenue and statements, and unlimited clients.
+      Business Pro adds invoices and receipts, your booking link for clients, your materials list, sending to clients on WhatsApp or email, monthly revenue and statements, and unlimited clients.
     </EmptyState>
   );
   return (
@@ -124,6 +127,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
           <div className="flex flex-wrap gap-2">
             <Button type="button" className="h-11 gap-2" onClick={add} data-testid="jobs-new"><Plus className="h-4 w-4" aria-hidden="true" />New job</Button>
             <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => setClientsOpen(true)} data-testid="jobs-clients"><Users className="h-4 w-4" aria-hidden="true" />Clients</Button>
+            <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => setBookingOpen(true)} data-testid="jobs-booking"><CalendarCheck className="h-4 w-4" aria-hidden="true" />Booking link</Button>
           </div>
         )}
         {manager && room.full && <p className="rounded-xl bg-amber-50 p-3 text-[13px] text-amber-950 dark:bg-amber-950 dark:text-amber-50" data-testid="jobs-full">The free plan holds {FREE_CLIENTS} clients. Archive one you no longer need, or upgrade to Business Pro for no limit.</p>}
@@ -132,6 +136,12 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
             <ImagePlus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="min-w-0 flex-1 basis-40">Add your logo. It shows on your booking link, invoices and receipts.</span>
             <Button type="button" variant="outline" size="sm" className="h-9" onClick={goManage} data-testid="jobs-logo-add">Add logo</Button>
+          </div>
+        )}
+        {manager && requests.length > 0 && (
+          <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/40" data-testid="jobs-requests">
+            <p className="text-sm font-bold">Booking requests ({requests.length})</p>
+            {requests.map((j) => <JobCard key={j.id} j={j} trade={org.trade} onOpen={() => setOpen({ job: j })} />)}
           </div>
         )}
         <Tabs label="Which jobs" semantics="group" size="sm" fullWidth value={range} onChange={(v) => setRange(v as Range)} testIdPrefix="jobs-range"
@@ -153,8 +163,9 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
       </SetupCard>
       {open && (
         <JobSheet orgId={org.id} orgName={org.name} timezone={org.timezone} trade={org.trade ?? null} clients={clients.clients} people={people} job={open.job} canInvoice={pro} onInvoice={invoiceFromJob} date={range === "past" ? s.today : range === "upcoming" ? addDaysISO(s.today, 1) : s.today}
-          onClose={() => setOpen(null)} onSaved={(n) => { setOpen(null); setNote(n); setError(null); void jobs.reload(); void clients.reload(); }} />
+          onClose={() => setOpen(null)} onRefresh={() => void jobs.reload()} onSaved={(n) => { setOpen(null); setNote(n); setError(null); void jobs.reload(); void clients.reload(); }} />
       )}
+      {bookingOpen && <BookingSheet orgId={org.id} orgName={org.name} trade={org.trade ?? null} pro={s.features.booking} onClose={() => setBookingOpen(false)} onSaved={(n) => { setBookingOpen(false); setNote(n); setError(null); }} />}
       {clientsOpen && <ClientsSheet orgId={org.id} clients={clients.clients} unlimited={unlimited} onClose={() => setClientsOpen(false)} onChanged={() => void clients.reload()} />}
     </div>
   );

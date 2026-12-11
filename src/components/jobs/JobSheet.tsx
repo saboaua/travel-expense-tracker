@@ -12,14 +12,15 @@ import { Field, Msg } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { shortDate } from "@/lib/holidays/format";
 import { shareInvite } from "@/lib/jobs/invite";
+import { confirmMessage, declineMessage, trackingUrl } from "@/lib/jobs/booking";
 import { DURATIONS, STATUS_LABEL, clientRow, durationText, endAfter, jobInvite, jobRow, jobsMessage, minutesBetween, validateClient, validateJob, visitMessage, whatsappLink, type Job, type JobClient, type JobStatus } from "@/lib/jobs/jobs";
 import { tradeOf, typeOf } from "@/lib/jobs/trades";
 import { hhmm } from "@/lib/schedule/shifts";
 
 /** Add or change one job: the client (or a new one), the type of request, the day and time, who does it. A saved job can be sent to the client as a calendar invite or a WhatsApp message. */
-export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job, date, canInvoice, onInvoice, onClose, onSaved }: {
+export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job, date, canInvoice, onInvoice, onClose, onSaved, onRefresh }: {
   orgId: string; orgName: string; timezone: string; trade: string | null; clients: JobClient[]; people: { member_id: string; who: string }[];
-  job?: Job; date: string; /** Invoices are part of Business Pro */ canInvoice: boolean; onInvoice: (job: Job) => void; onClose: () => void; onSaved: (note: string) => void;
+  job?: Job; date: string; /** Invoices are part of Business Pro */ canInvoice: boolean; onInvoice: (job: Job) => void; onClose: () => void; onSaved: (note: string) => void; /** reload the list without closing the sheet */ onRefresh: () => void;
 }) {
   const confirm = useConfirm();
   const types = tradeOf(trade)?.types ?? [];
@@ -38,6 +39,9 @@ export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  /** a booking request the owner has just answered: the sheet stays open so the client can be told */
+  const [decided, setDecided] = useState<"scheduled" | "cancelled" | null>(null);
+  const waiting = job?.status === "requested" && !decided;
   const picked = clients.find((c) => c.id === clientId);
   const durations = [...new Set([...DURATIONS, mins])].sort((a, b) => a - b);
   const end = endAfter(start, mins);
@@ -45,7 +49,7 @@ export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job
 
   const pickKind = (k: string) => { setKind(k); if (!job) setMins(types.find((t) => t.id === k)?.minutes ?? mins); };
 
-  async function save(e: React.FormEvent) {
+  async function save(e: { preventDefault: () => void }, answer?: "scheduled" | "cancelled") {
     e.preventDefault();
     setBusy(true); setError(null);
     const supabase = createClient();
@@ -60,10 +64,14 @@ export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job
     const input = { client_id: cid, kind, job_date: day, start_time: start, end_time: end, member_id: who, address, notes };
     const bad = validateJob(input);
     if (bad) { setBusy(false); return setError(bad); }
-    const row = { ...jobRow(input), status };
+    const row = { ...jobRow(input), status: answer ?? status };
     const r = job ? await supabase.from("jobs").update(row).eq("id", job.id) : await supabase.from("jobs").insert({ ...row, org_id: orgId });
     setBusy(false);
     if (r.error) return setError(jobsMessage(r.error.message));
+    if (answer) {
+      setDecided(answer); setStatus(answer); setNote(answer === "scheduled" ? "Confirmed. Tell the client with the WhatsApp button." : "Declined. Tell the client with the WhatsApp button."); onRefresh();
+      return;
+    }
     onSaved(job ? "Job saved." : fresh ? "Client and job added." : "Job added.");
   }
 
@@ -87,12 +95,24 @@ export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job
     else if (how === "shared") setNote("Invite shared.");
   }
   const phone = job?.client_phone ?? picked?.phone ?? null;
-  const wa = view ? whatsappLink(phone, visitMessage({ ...view, address: address || null, start_time: start, end_time: end }, { business: orgName, typeLabel: label, dateText: shortDate(day) })) : "";
+  const track = job?.request_token ? trackingUrl(window.location.origin, job.request_token) : null;
+  const wa = view && track && (decided || job?.status === "scheduled" || job?.status === "cancelled") ? whatsappLink(phone, (decided ?? job?.status) === "cancelled" ? declineMessage({ client: view.client_name, business: orgName, link: track }) : confirmMessage({ client: view.client_name, business: orgName, typeLabel: label, dateText: shortDate(day), time: start, link: track }))
+    : view ? whatsappLink(phone, visitMessage({ ...view, address: address || null, start_time: start, end_time: end }, { business: orgName, typeLabel: label, dateText: shortDate(day) })) : "";
 
   return (
     <BottomSheet title={job ? "Change job" : "New job"} onClose={onClose} testId="job-sheet" tall>
       <form onSubmit={save} className="space-y-3" data-testid="job-form">
         <Msg error={error} note={note} testId="job" />
+        {waiting && (
+          <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-amber-950 dark:bg-amber-950 dark:text-amber-50" data-testid="job-request">
+            <p className="text-sm font-semibold">Booking request from {job?.client_name}</p>
+            <p className="text-[13px]">Not booked yet. Pick who does it and adjust the time if needed, then confirm. Declining frees the time.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="dangerOutline" className="h-11" disabled={busy} onClick={(e) => void save(e, "cancelled")} data-testid="job-decline">Decline</Button>
+              <Button type="button" className="h-11" disabled={busy} onClick={(e) => void save(e, "scheduled")} data-testid="job-confirm">Confirm</Button>
+            </div>
+          </div>
+        )}
         {fresh ? (
           <div className="space-y-2 rounded-xl border bg-muted/30 p-3" data-testid="job-newclient">
             <div className="flex items-center justify-between"><b className="text-sm">New client</b>{clients.some((c) => !c.archived) && <Button type="button" variant="ghost" size="sm" className="h-9" onClick={() => setFresh(false)}>Choose existing</Button>}</div>
