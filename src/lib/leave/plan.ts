@@ -1,12 +1,13 @@
 /** Business plans, feature switches and the places on the schedule. Mirrors the database functions so screens can explain a refusal before it happens. */
 
-export type FeatureKey = "export" | "ai_scans" | "self_approve" | "audit_full" | "schedule_tools";
+export type FeatureKey = "export" | "ai_scans" | "self_approve" | "audit_full" | "schedule_tools" | "jobs_unlimited";
 export const FEATURES: readonly { key: FeatureKey; label: string; hint: string }[] = [
   { key: "export", label: "Excel and PDF export", hint: "Download who took what, per person." },
   { key: "ai_scans", label: "AI receipt scans", hint: "Read receipts with AI instead of on-device text reading only." },
   { key: "self_approve", label: "Self-approve and mixed modes", hint: "People approve their own requests." },
   { key: "audit_full", label: "Full audit log", hint: "Every change, with who made it." },
   { key: "schedule_tools", label: "Schedule tools", hint: "Copy a week of the schedule to the next." },
+  { key: "jobs_unlimited", label: "Unlimited clients", hint: "Keep more than the free number of clients on Jobs." },
 ];
 export const isFeatureKey = (v: unknown): v is FeatureKey => FEATURES.some((f) => f.key === v);
 
@@ -44,3 +45,6 @@ export function inviteState(m: { status: "invited" | "joined" | "removed"; invit
   const left = m.invite_expires_at ? Math.ceil((Date.parse(m.invite_expires_at) - now.getTime()) / 86_400_000) : 0;
   return left > 0 ? { state: "invited", daysLeft: left } : { state: "expired", daysLeft: 0 };
 }
+
+/** Clients the free plan holds on Jobs. Mirrors jobs_free_clients() in the database. */
+export const FREE_CLIENTS = 10;

@@ -1,0 +1,51 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { CLIENT_COLS, type Job, type JobClient } from "@/lib/jobs/jobs";
+
+/** The jobs of a stretch of days (a manager gets all, anyone else their own). Without the migration `setup` is true. */
+export function useJobs(orgId: string, from: string, to: string) {
+  const [state, setState] = useState<{ loading: boolean; setup: boolean; jobs: Job[] }>({ loading: true, setup: false, jobs: [] });
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const reload = useCallback(async () => {
+    try {
+      const r = await createClient().rpc("jobs_list", { p_org: orgId, p_from: from, p_to: to });
+      if (!alive.current) return;
+      if (r.error) return setState((x) => ({ ...x, loading: false, setup: /jobs_list|schema cache|does not exist/i.test(r.error!.message) }));
+      setState({ loading: false, setup: false, jobs: (r.data ?? []) as unknown as Job[] });
+    } catch { if (alive.current) setState((x) => ({ ...x, loading: false })); }
+  }, [orgId, from, to]);
+  useEffect(() => { setState((x) => ({ ...x, loading: true })); void reload(); }, [reload]);
+  return { ...state, reload };
+}
+
+/** The clients of a business (managers only; the rest of the business reads none directly). */
+export function useClients(orgId: string, enabled: boolean) {
+  const [state, setState] = useState<{ loading: boolean; clients: JobClient[] }>({ loading: enabled, clients: [] });
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const reload = useCallback(async () => {
+    if (!enabled) return setState({ loading: false, clients: [] });
+    try {
+      const r = await createClient().from("job_clients").select(CLIENT_COLS).eq("org_id", orgId).order("name").limit(1000);
+      if (!alive.current) return;
+      setState({ loading: false, clients: (r.data ?? []) as unknown as JobClient[] });
+    } catch { if (alive.current) setState((x) => ({ ...x, loading: false })); }
+  }, [orgId, enabled]);
+  useEffect(() => { void reload(); }, [reload]);
+  return { ...state, reload };
+}
+
+/** Who a job can be given to (managers only): the people on the schedule who are not view only. */
+export function usePeople(orgId: string, enabled: boolean) {
+  const [people, setPeople] = useState<{ member_id: string; who: string }[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    void createClient().rpc("schedule_people", { p_org: orgId }).then((r) => { if (live) setPeople((r.data ?? []) as unknown as { member_id: string; who: string }[]); });
+    return () => { live = false; };
+  }, [orgId, enabled]);
+  return people;
+}
