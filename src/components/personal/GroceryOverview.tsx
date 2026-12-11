@@ -263,7 +263,7 @@ export function GroceryOverview({ area = "groceries", typeId }: { area?: "grocer
 
           </div>
           <div className="min-w-0 space-y-6">
-          <CardsThisMonth receipts={monthReceipts} month={month} currency={calc} label={typed ? rtype?.name ?? "Receipts" : shopping ? "Shopping" : "Groceries"} withSubs={shopping} />
+          <CardsThisMonth receipts={monthReceipts} month={month} currency={calc} label={typed ? rtype?.name ?? "Receipts" : shopping ? "Shopping" : "Groceries"} withSubs={shopping && !typed} />
           <SetupCard icon={Receipt} title={`Receipts in ${monthLabel(month)}`} help="Tap one to see the items" end={<HeaderChip>{shownReceipts.length}</HeaderChip>} bodyClassName="space-y-2">
               {removeError && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200">{removeError}</p>}
               <PaidFilter all={monthReceipts} shown={shownReceipts} filter={paidFilter} onChange={setPaidFilter} />
