@@ -20,6 +20,20 @@ const PULL_AT = 70;
 /** What the page's own back link and title say; used for the bar that stays at the top after the header has scrolled away. */
 type Bar = { title: string; href: string; back: string };
 
+/** True when a touch began in a popup, a menu, a field or something that scrolls on its own: those gestures belong to it, not to the page. */
+function touchIsOutsidePage(target: EventTarget | null, area: HTMLElement): boolean {
+  let el = target instanceof Element ? target : null;
+  while (el && el !== area) {
+    if (!area.contains(el) || el.hasAttribute("data-no-pull") || el.getAttribute("role") === "dialog") return true; // a portal lives outside the area in the DOM
+    const style = getComputedStyle(el);
+    if (style.position === "fixed") return true;
+    if (/(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight) return true;
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
+    el = el.parentElement;
+  }
+  return !el && !!target; // never reached the area: it came through a portal
+}
+
 /** Page content. On phones it is the scrolling area between the top of the screen and the bottom menu. */
 export function ScrollArea({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -52,9 +66,14 @@ export function ScrollArea({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const start = (e: React.TouchEvent) => { const el = e.currentTarget as HTMLElement; drag.current = canPull && !busy && el.scrollTop <= 0 ? e.touches[0].clientY : null; };
+  const start = (e: React.TouchEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    // React sends touches from a portal (a popup, a sheet) up through the page too, so a finger scrolling a form must not count as pulling the page.
+    drag.current = canPull && !busy && el.scrollTop <= 0 && !touchIsOutsidePage(e.target, el) ? e.touches[0].clientY : null;
+  };
   const move = (e: React.TouchEvent) => {
     if (drag.current == null) return;
+    if ((e.currentTarget as HTMLElement).scrollTop > 0) { drag.current = null; setPull(0); return; } // the page itself scrolled: not a pull
     const dy = e.touches[0].clientY - drag.current;
     if (dy <= 0) { setPull(0); return; }
     setPull(Math.min(110, dy * 0.5));
