@@ -89,7 +89,7 @@ export function BusinessPlans() {
   const ready = plans.length > 0 && (bankReady || btcReady || btcOpen);
   return (
     <div className={`${PAGE_WIDTH.formColumn} space-y-4 p-4 pb-28 md:p-8`}>
-      <Back href="/business/leave" text="Vacation & sick leave" />
+      <Back href="/business/leave" text="Your businesses" />
       <Title title="Business Pro plans" sub={btc.available ? "Pay by bank transfer or Bitcoin" : "Pay by bank transfer from your bank app"} icon={Crown} tone="badges" />
       {state === "loading" && <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>}
       {state === "setup" && <Msg error="Business Pro plans are not set up yet. Ask your admin." testId="bp-setup" />}

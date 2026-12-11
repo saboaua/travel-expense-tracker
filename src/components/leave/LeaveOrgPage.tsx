@@ -43,7 +43,7 @@ export function LeaveOrgPage({ id, tab: startTab, from, prefill }: { id: string;
 
   return (
     <div className={`${PAGE_WIDTH.formColumnSide} space-y-3 p-4 pb-28 md:p-8`}>
-      {from === "home" ? <Back href="/" text="Home" /> : <Back href="/business/leave" text="Vacation & sick leave" />}
+      {from === "home" ? <Back href="/" text="Home" /> : <Back href="/business" text="Business" />}
       {s.loading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : s.setup ? <Msg error={leaveMessage("setup")} testId="leave-setup" /> : s.missing || !s.org || !s.me ? (
         <p className="rounded-2xl border bg-card p-4 text-sm" data-testid="leave-missing">You are not part of this business. If you were invited, sign in with the email address the invite was sent to.</p>
       ) : (

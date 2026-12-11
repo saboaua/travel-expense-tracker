@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Briefcase, CalendarDays, CalendarRange, ChevronRight, FileText, FolderKanban, Plane, Users } from "lucide-react";
+import { Briefcase, ChevronRight, FileText, FolderKanban, Plane } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { BusinessTabs } from "@/components/layout/BusinessTabs";
 import { Title } from "@/components/personal/FixedCosts";
@@ -11,7 +11,7 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import type { IconTone } from "@/lib/icon-tones";
 import { useAccess } from "@/lib/use-access";
-import { useMyOrgs } from "@/lib/leave/use-leave";
+import { BusinessCards } from "@/components/leave/BusinessCards";
 
 type Row = { href: string; title: string; text: string; icon: typeof Plane; tone: IconTone; right?: string; testId: string };
 
@@ -19,24 +19,11 @@ type Row = { href: string; title: string; text: string; icon: typeof Plane; tone
 export default function BusinessHubPage() {
   const { perms, role, loaded } = useAccess("/business");
   const leaveOn = role === "admin" || perms.has("leave");
-  const leave = useMyOrgs();
-  const waiting = leave.orgs.reduce((n, o) => n + o.waiting, 0);
   const work: Row[] = [
     ...(perms.has("trips") ? [{ href: "/trips", title: "Trips", text: "Plan business trips and track their expenses", icon: Plane, tone: "travel" as const, testId: "biz-trips" }] : []),
     ...(perms.has("trips") ? [{ href: "/projects", title: "Projects", text: "Group trips and costs by project", icon: FolderKanban, tone: "projects" as const, testId: "biz-projects" }] : []),
     ...(perms.has("reports") ? [{ href: "/reports", title: "Reports", text: "Spending reports and exports", icon: FileText, tone: "reports" as const, testId: "biz-reports" }] : []),
   ];
-  // One business opens straight into it; with several, the list lets you choose
-  const oneOrg = leave.orgs.length === 1 ? leave.orgs[0].org.id : null;
-  const team: Row[] = leaveOn ? [{
-    href: "/business/leave", title: "Vacation & sick leave", icon: CalendarDays, tone: "people", testId: "biz-leave",
-    text: leave.loading ? " " : leave.orgs.length === 0 ? "Start a business or join one you were invited to" : leave.orgs.length === 1 ? leave.orgs[0].org.name : `${leave.orgs.length} businesses`,
-    right: waiting > 0 ? `${waiting} waiting` : undefined,
-  }, ...(leave.orgs.length > 0 ? [{
-    href: oneOrg ? `/business/leave/${oneOrg}?tab=schedule` : "/business/leave", title: "Schedule", icon: CalendarRange, tone: "projects" as const, testId: "biz-schedule",
-    text: "Who works when: office, remote and job sites",
-  }] : [])] : [];
-
   const group = (name: string, help: string, icon: LucideIcon, rows: Row[], id: string) => rows.length === 0 ? null : (
     <SetupCard icon={icon} title={name} help={help} end={<HeaderChip>{rows.length}</HeaderChip>} bodyClassName="space-y-0 p-0" data-testid={id}>
       <ul className="divide-y">
@@ -58,10 +45,10 @@ export default function BusinessHubPage() {
 
   return (
     <PageShell size="wide">
-      <Title title="Business" sub="Trips, projects, reports and your team's vacation and sick leave." icon={Briefcase} tone="travel" />
+      <Title title="Business" sub="Trips, projects and reports, and your business with its team leave and schedule." icon={Briefcase} tone="travel" />
       <BusinessTabs title="Business" />
-      {loaded && work.length + team.length === 0 ? <EmptyState icon={FolderKanban} tone="projects" title="Nothing here yet">Your role has no business tools. Ask an admin to give you access.</EmptyState> : (
-        <div className="grid items-start gap-4 lg:grid-cols-2"><div className="space-y-4">{group("Work", "Trips, projects and reports", Plane, work, "biz-work")}</div><div className="space-y-4">{group("Team", "Your people, their time away and who works when", Users, team, "biz-team")}</div></div>
+      {loaded && work.length === 0 && !leaveOn ? <EmptyState icon={FolderKanban} tone="projects" title="Nothing here yet">Your role has no business tools. Ask an admin to give you access.</EmptyState> : (
+        <div className="grid items-start gap-4 lg:grid-cols-2"><div className="space-y-4">{group("Work", "Trips, projects and reports", Plane, work, "biz-work")}</div><div className="space-y-4">{leaveOn && <BusinessCards />}</div></div>
       )}
     </PageShell>
   );
