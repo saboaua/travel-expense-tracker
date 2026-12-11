@@ -21,6 +21,7 @@ eq("no row gives the defaults", settingsFrom(null), BOOKING_DEFAULTS);
 
 eq("types offered: all when none chosen", bookableTypes("ac", []).map((t) => t.id), ["install", "repair", "service"]);
 eq("types offered: only the chosen ones", bookableTypes("ac", ["repair", "gone"]).map((t) => t.id), ["repair"]);
+eq("types offered: after a change of trade none match, so all", bookableTypes("pool", ["install"]).map((t) => t.id), ["service", "repair", "equipment"]);
 eq("types offered: no trade, none", bookableTypes(null, []), []);
 
 const req = { name: "Maria", phone: "+297 555 0101", email: "", address: "Wayaca 12", notes: "", kind: "install", day: "2026-12-20", time: "10:00" };

@@ -45,6 +45,8 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   const [open, setOpen] = useState<{ job?: Job } | null>(null);
   const [clientsOpen, setClientsOpen] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
+  /** the owner is choosing the kind of work again */
+  const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -84,19 +86,21 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
     setBusy(false);
     if (r.error) return setError(jobsMessage(r.error.message));
     await s.reload();
+    setChanging(false);
   }
 
   if (jobs.setup) return <EmptyState icon={Wrench} tone="projects" title="Jobs are not set up yet" testId="jobs-setup">The owner needs to run supabase/migration_jobs_1.sql in the Supabase SQL Editor.</EmptyState>;
 
-  if (!trade) {
+  if (!trade || (changing && owner)) {
     return (
       <div className="space-y-3" data-testid="jobs-trade">
         <Msg error={error} testId="jobs" />
         {owner ? (
-          <SetupCard icon={Wrench} title="What kind of work do you do?" help="This sets the types of request you can book. You can change it later." bodyClassName="grid gap-2 sm:grid-cols-2">
+          <SetupCard icon={Wrench} title="What kind of work do you do?" help={trade ? "Your jobs keep the type they have. Only new jobs and the booking link use the new types." : "This sets the types of request you can book. You can change it later."} bodyClassName="grid gap-2 sm:grid-cols-2">
+            {trade && <Button type="button" variant="ghost" className="h-11 justify-start sm:col-span-2" disabled={busy} onClick={() => setChanging(false)} data-testid="trade-back">Back to Jobs</Button>}
             {TRADES.map((t) => (
               <Button key={t.id} type="button" variant="outline" disabled={busy} onClick={() => void pickTrade(t.id)} className="h-auto min-h-14 flex-col items-start gap-0 whitespace-normal rounded-xl px-3 py-2 text-left" data-testid={`trade-${t.id}`}>
-                <b className="text-[15px]">{t.label}</b><span className="text-[13px] font-normal text-muted-foreground">{t.hint}</span>
+                <b className="text-[15px]">{t.label}{t.id === trade?.id ? " (current)" : ""}</b><span className="text-[13px] font-normal text-muted-foreground">{t.hint}</span>
               </Button>
             ))}
           </SetupCard>
@@ -116,6 +120,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
       <Msg error={error} note={note} testId="jobs" />
       <SetupCard icon={Wrench} title="Jobs" help={trade.label} data-testid="jobs-card"
         end={manager ? <HeaderChip>{unlimited ? `${active} clients` : `${active} of ${FREE_CLIENTS} clients`}</HeaderChip> : undefined} bodyClassName="space-y-3">
+        {owner && <Button type="button" variant="ghost" size="sm" className="h-9 justify-start px-2 text-[13px]" onClick={() => setChanging(true)} data-testid="jobs-change-trade">Type of work: {trade.label}. Change</Button>}
         {manager && (
           <Tabs label="Jobs section" semantics="group" size="sm" fullWidth value={section} onChange={(v) => setSection(v as Section)} testIdPrefix="jobs-section"
             options={[{ id: "jobs", label: "Jobs" }, { id: "invoices", label: "Invoices" }, { id: "materials", label: "Materials" }, { id: "revenue", label: "Revenue" }]} />

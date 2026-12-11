@@ -53,10 +53,12 @@ export const trackingUrl = (origin: string, token: string) => `${origin.replace(
 /** What the public page shows about a business. Never people, never amounts. */
 export type PublicInfo = { name: string; logo: string | null; phone: string | null; email: string | null; address: string | null; trade: string | null; timezone: string; today: string; kinds: string[]; intro: string | null; work_days: number[]; slot_minutes: number; min_notice_days: number; horizon_days: number; types: JobType[] };
 export type PublicSlot = { d: string; t: string };
-/** The job types a client may pick: the trade's types, narrowed to the ones the owner offers (none chosen = all). */
+/** The job types a client may pick: the trade's types, narrowed to the ones the owner offers (none chosen, or none left after a change of trade = all). */
 export function bookableTypes(trade: string | null | undefined, kinds: readonly string[]): JobType[] {
   const all = tradeOf(trade)?.types ?? [];
-  return kinds.length === 0 ? [...all] : all.filter((t) => kinds.includes(t.id));
+  const chosen = all.filter((t) => kinds.includes(t.id));
+  // None left after the owner changed the kind of work: offer all of the new ones
+  return kinds.length === 0 || chosen.length === 0 ? [...all] : chosen;
 }
 
 export type PublicStatus = { status: "requested" | "scheduled" | "done" | "cancelled"; kind: string; job_date: string; start_time: string; end_time: string; address: string | null; notes: string | null; client_name: string; today: string; id: string; business: { name: string; logo: string | null; phone: string | null; email: string | null; address: string | null; trade: string | null; timezone: string } };
