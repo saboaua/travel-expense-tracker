@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarPlus, FileText, Lock, MessageCircle } from "lucide-react";
+import { CalendarPlus, CheckCircle2, FileText, Lock, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Input } from "@/components/ui/input";
@@ -18,9 +18,9 @@ import { tradeOf, typeOf } from "@/lib/jobs/trades";
 import { hhmm } from "@/lib/schedule/shifts";
 
 /** Add or change one job: the client (or a new one), the type of request, the day and time, who does it. A saved job can be sent to the client as a calendar invite or a WhatsApp message. */
-export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job, date, canInvoice, onInvoice, onClose, onSaved, onRefresh }: {
+export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job, date, canInvoice, onInvoice, onComplete, onClose, onSaved, onRefresh }: {
   orgId: string; orgName: string; timezone: string; trade: string | null; clients: JobClient[]; people: { member_id: string; who: string }[];
-  job?: Job; date: string; /** Invoices are part of Business Pro */ canInvoice: boolean; onInvoice: (job: Job) => void; onClose: () => void; onSaved: (note: string) => void; /** reload the list without closing the sheet */ onRefresh: () => void;
+  job?: Job; date: string; /** Invoices are part of Business Pro */ canInvoice: boolean; onInvoice: (job: Job) => void; onComplete: (job: Job) => void; onClose: () => void; onSaved: (note: string) => void; /** reload the list without closing the sheet */ onRefresh: () => void;
 }) {
   const confirm = useConfirm();
   const types = tradeOf(trade)?.types ?? [];
@@ -139,6 +139,9 @@ export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job
         <Field id="jb-address" label={`Address${picked?.address && !address ? ` (${picked.address})` : ""}`}><Input id="jb-address" value={address} maxLength={200} onChange={(e) => setAddress(e.target.value)} className="h-12" placeholder={picked?.address ?? "Where the job is"} data-testid="jb-address" /></Field>
         <Field id="jb-notes" label="Note (optional)"><Input id="jb-notes" value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} className="h-12" placeholder="18,000 BTU split, second floor" data-testid="jb-notes" /></Field>
         {job && <Field id="jb-status" label="Status"><Select id="jb-status" value={status} onChange={(e) => setStatus(e.target.value as JobStatus)} className="h-12" data-testid="jb-status">{(Object.keys(STATUS_LABEL) as JobStatus[]).map((k) => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</Select></Field>}
+        {job && job.status !== "cancelled" && job.status !== "requested" && (
+          <Button type="button" variant="tint" className="h-11 w-full gap-2" onClick={() => onComplete(job)} data-testid="job-complete"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{job.status === "done" ? "See what was filled in" : "Finish job and add photos"}</Button>
+        )}
         {job && (
           <Button type="button" variant="tint" className="h-11 w-full gap-2" onClick={() => (canInvoice ? onInvoice({ ...job, kind, job_date: day, start_time: start, end_time: end }) : setError("Invoices are part of Business Pro."))} data-testid="job-invoice">
             {canInvoice ? <FileText className="h-4 w-4" aria-hidden="true" /> : <Lock className="h-4 w-4" aria-hidden="true" />}Create invoice

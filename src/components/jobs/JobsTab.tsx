@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarCheck, ImagePlus, Lock, Plus, Users, Wrench } from "lucide-react";
+import { CalendarCheck, ClipboardList, ImagePlus, Lock, Plus, Users, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 import { Tabs } from "@/components/ui/tabs";
 import { Msg } from "@/components/leave/parts";
 import { BookingSheet } from "@/components/jobs/BookingSheet";
+import { CompleteSheet } from "@/components/jobs/CompleteSheet";
+import { FieldsSheet } from "@/components/jobs/FieldsSheet";
 import { ClientsSheet } from "@/components/jobs/ClientsSheet";
 import { InvoicesPanel } from "@/components/jobs/InvoicesPanel";
 import type { InvoiceStart } from "@/components/jobs/InvoiceSheet";
@@ -21,7 +23,7 @@ import { canManageJobs, clientRoom, endAfter, jobsMessage, minutesBetween, type 
 import { round2 } from "@/lib/jobs/invoice";
 import { useInvoices, useMaterials } from "@/lib/jobs/use-invoices";
 import { TRADES, tradeOf, typeOf } from "@/lib/jobs/trades";
-import { useClients, useJobs, usePeople } from "@/lib/jobs/use-jobs";
+import { useClients, useFields, useJobs, usePeople } from "@/lib/jobs/use-jobs";
 import { FREE_CLIENTS } from "@/lib/leave/plan";
 import type { OrgState } from "@/lib/leave/use-leave";
 import { addDaysISO } from "@/lib/utils";
@@ -45,6 +47,8 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   const [open, setOpen] = useState<{ job?: Job } | null>(null);
   const [clientsOpen, setClientsOpen] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [completing, setCompleting] = useState<Job | null>(null);
   /** the owner is choosing the kind of work again */
   const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,6 +57,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   const jobs = useJobs(org.id, addDaysISO(s.today, -30), addDaysISO(s.today, 90));
   const clients = useClients(org.id, manager);
   const people = usePeople(org.id, manager);
+  const fields = useFields(org.id);
   const unlimited = s.features.jobs_unlimited;
   const pro = s.features.invoicing;
   const invoices = useInvoices(org.id, manager && pro);
@@ -132,6 +137,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
           <div className="flex flex-wrap gap-2">
             <Button type="button" className="h-11 gap-2" onClick={add} data-testid="jobs-new"><Plus className="h-4 w-4" aria-hidden="true" />New job</Button>
             <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => setClientsOpen(true)} data-testid="jobs-clients"><Users className="h-4 w-4" aria-hidden="true" />Clients</Button>
+            <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => setFormOpen(true)} data-testid="jobs-form"><ClipboardList className="h-4 w-4" aria-hidden="true" />Job form</Button>
             <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => setBookingOpen(true)} data-testid="jobs-booking"><CalendarCheck className="h-4 w-4" aria-hidden="true" />Booking link</Button>
           </div>
         )}
@@ -155,7 +161,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
           {groups.map(([date, list]) => (
             <div key={date} className="space-y-2">
               {range !== "today" && <p className="text-sm font-bold">{shortDate(date)}</p>}
-              {list.map((j) => <JobCard key={j.id} j={j} trade={org.trade} onOpen={manager ? () => setOpen({ job: j }) : undefined} />)}
+              {list.map((j) => <JobCard key={j.id} j={j} trade={org.trade} onOpen={manager ? () => setOpen({ job: j }) : j.status === "cancelled" ? undefined : () => setCompleting(j)} />)}
             </div>
           ))}
           {shown.length === 0 && !jobs.loading && (
@@ -167,9 +173,11 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
         </>}
       </SetupCard>
       {open && (
-        <JobSheet orgId={org.id} orgName={org.name} timezone={org.timezone} trade={org.trade ?? null} clients={clients.clients} people={people} job={open.job} canInvoice={pro} onInvoice={invoiceFromJob} date={range === "past" ? s.today : range === "upcoming" ? addDaysISO(s.today, 1) : s.today}
+        <JobSheet orgId={org.id} orgName={org.name} timezone={org.timezone} trade={org.trade ?? null} clients={clients.clients} people={people} job={open.job} canInvoice={pro} onInvoice={invoiceFromJob} onComplete={(j) => { setOpen(null); setCompleting(j); }} date={range === "past" ? s.today : range === "upcoming" ? addDaysISO(s.today, 1) : s.today}
           onClose={() => setOpen(null)} onRefresh={() => void jobs.reload()} onSaved={(n) => { setOpen(null); setNote(n); setError(null); void jobs.reload(); void clients.reload(); }} />
       )}
+      {formOpen && <FieldsSheet orgId={org.id} trade={org.trade ?? null} fields={fields.fields} onClose={() => setFormOpen(false)} onChanged={() => void fields.reload()} />}
+      {completing && <CompleteSheet orgId={org.id} job={completing} trade={org.trade ?? null} fields={fields.fields} onClose={() => setCompleting(null)} onDone={(n) => { setCompleting(null); setNote(n); setError(null); void jobs.reload(); }} />}
       {bookingOpen && <BookingSheet orgId={org.id} orgName={org.name} trade={org.trade ?? null} pro={s.features.booking} onClose={() => setBookingOpen(false)} onSaved={(n) => { setBookingOpen(false); setNote(n); setError(null); }} />}
       {clientsOpen && <ClientsSheet orgId={org.id} clients={clients.clients} unlimited={unlimited} onClose={() => setClientsOpen(false)} onChanged={() => void clients.reload()} />}
     </div>

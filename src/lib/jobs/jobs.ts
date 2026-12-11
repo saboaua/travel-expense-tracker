@@ -75,6 +75,9 @@ export function jobsMessage(raw?: string | null): string {
   if (/client_limit/.test(raw)) return `The free plan holds ${FREE_CLIENTS} clients. Archive a client you no longer need, or upgrade to Business Pro for no limit.`;
   if (/not_allowed|row-level security|permission denied/i.test(raw)) return "Only owners, HR and approvers can change jobs and clients.";
   if (/violates foreign key/i.test(raw)) return "This client has jobs. Archive the client instead of deleting.";
+  if (/field_required/.test(raw)) return "Fill in the fields marked required.";
+  if (/job_cancelled/.test(raw)) return "This job was cancelled.";
+  if (/bad_answers/.test(raw)) return "Those answers could not be saved. Remove the photos and add them again.";
   if (/plan_feature/.test(raw)) return "The booking link is part of Business Pro.";
   if (/slug_taken/.test(raw)) return "That link name is taken. Try another.";
   if (/bad_slug/.test(raw)) return "Use 3 to 40 letters, numbers or dashes for the link name.";

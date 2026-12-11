@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { CLIENT_COLS, type Job, type JobClient } from "@/lib/jobs/jobs";
+import { FIELD_COLS, type JobField } from "@/lib/jobs/fields";
 
 /** The jobs of a stretch of days (a manager gets all, anyone else their own). Without the migration `setup` is true. */
 export function useJobs(orgId: string, from: string, to: string) {
@@ -48,4 +49,19 @@ export function usePeople(orgId: string, enabled: boolean) {
     return () => { live = false; };
   }, [orgId, enabled]);
   return people;
+}
+
+/** The form fields of a business (everyone in it can read them; managers change them). */
+export function useFields(orgId: string) {
+  const [state, setState] = useState<{ loading: boolean; fields: JobField[] }>({ loading: true, fields: [] });
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const reload = useCallback(async () => {
+    try {
+      const r = await createClient().from("job_fields").select(FIELD_COLS).eq("org_id", orgId).order("sort").order("created_at").limit(200);
+      if (alive.current) setState({ loading: false, fields: (r.data ?? []) as unknown as JobField[] });
+    } catch { if (alive.current) setState((x) => ({ ...x, loading: false })); }
+  }, [orgId]);
+  useEffect(() => { void reload(); }, [reload]);
+  return { ...state, reload };
 }
