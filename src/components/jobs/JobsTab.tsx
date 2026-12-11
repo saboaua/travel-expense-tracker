@@ -12,6 +12,7 @@ import { InvoicesPanel } from "@/components/jobs/InvoicesPanel";
 import type { InvoiceStart } from "@/components/jobs/InvoiceSheet";
 import { JobSheet } from "@/components/jobs/JobSheet";
 import { MaterialsPanel } from "@/components/jobs/MaterialsPanel";
+import { RevenuePanel } from "@/components/jobs/RevenuePanel";
 import { JobCard } from "@/components/jobs/job-ui";
 import { createClient } from "@/lib/supabase/client";
 import { shortDate } from "@/lib/holidays/format";
@@ -25,7 +26,7 @@ import type { OrgState } from "@/lib/leave/use-leave";
 import { addDaysISO } from "@/lib/utils";
 
 type Range = "today" | "upcoming" | "past";
-type Section = "jobs" | "invoices" | "materials";
+type Section = "jobs" | "invoices" | "materials" | "revenue";
 
 /**
  * The jobs of a business: what is booked, for which client, and who does it. Owners, HR and approvers keep the clients and the jobs; everyone else sees the jobs given to them.
@@ -104,7 +105,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   const add = () => setOpen({});
   const lockedPanel = (
     <EmptyState icon={Lock} tone="spend" title="Invoices are part of Business Pro" testId="jobs-pro">
-      Business Pro adds invoices and receipts, your materials list, sending to clients on WhatsApp or email, and unlimited clients.
+      Business Pro adds invoices and receipts, your materials list, sending to clients on WhatsApp or email, monthly revenue and statements, and unlimited clients.
     </EmptyState>
   );
   return (
@@ -114,9 +115,10 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
         end={manager ? <HeaderChip>{unlimited ? `${active} clients` : `${active} of ${FREE_CLIENTS} clients`}</HeaderChip> : undefined} bodyClassName="space-y-3">
         {manager && (
           <Tabs label="Jobs section" semantics="group" size="sm" fullWidth value={section} onChange={(v) => setSection(v as Section)} testIdPrefix="jobs-section"
-            options={[{ id: "jobs", label: "Jobs" }, { id: "invoices", label: "Invoices" }, { id: "materials", label: "Materials" }]} />
+            options={[{ id: "jobs", label: "Jobs" }, { id: "invoices", label: "Invoices" }, { id: "materials", label: "Materials" }, { id: "revenue", label: "Revenue" }]} />
         )}
         {section === "invoices" && manager ? (pro ? <InvoicesPanel key={invoiceStart ? "start" : "plain"} org={org} owner={owner} clients={clients.clients} materials={materials.materials} invoices={invoices.invoices} start={invoiceStart} onStartUsed={() => setInvoiceStart(null)} onChanged={changed} /> : lockedPanel)
+          : section === "revenue" && manager ? (pro ? <RevenuePanel org={org} clients={clients.clients} invoices={invoices.invoices} /> : lockedPanel)
           : section === "materials" && manager ? (pro ? <MaterialsPanel orgId={org.id} currency={org.currency ?? "AWG"} materials={materials.materials} onChanged={changed} /> : lockedPanel) : <>
         {manager && (
           <div className="flex flex-wrap gap-2">
