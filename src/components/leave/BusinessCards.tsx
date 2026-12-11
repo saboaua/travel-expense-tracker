@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Briefcase, Building2, CalendarDays, CalendarRange, ChevronRight, Plus } from "lucide-react";
+import { Briefcase, Building2, ChevronRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IconTile } from "@/components/ui/icon-tile";
 import { SetupCard } from "@/components/ui/setup-card";
 import { OrgLogo } from "@/components/leave/OrgLogo";
 import { StartBusiness } from "@/components/leave/StartBusiness";
@@ -13,38 +12,47 @@ import { fmtDays } from "@/lib/leave/days";
 import { ROLE_LABEL } from "@/lib/leave/permissions";
 import { canStartBusiness } from "@/lib/leave/business-plans";
 import { useMyBusinessPlan, useMyOrgs, type MyOrg } from "@/lib/leave/use-leave";
-import type { IconTone } from "@/lib/icon-tones";
+import { useSchedule } from "@/lib/schedule/use-schedule";
+import { scheduleMix, weekStart } from "@/lib/schedule/shifts";
+import { addDaysISO, todayISO } from "@/lib/utils";
 
-type Part = { href: string; title: string; text: string; right?: string; icon: typeof CalendarDays; tone: IconTone; testId: string };
+/** One figure of the card: a small label, the value, and a line under it. */
+function Metric({ label, short, value, text, tone, testId }: { label: string; short: string; value: React.ReactNode; text: string; tone?: "blue"; testId: string }) {
+  return (
+    <div className="min-w-0 px-3 py-3 first:pl-4 last:pr-4 sm:px-4" data-testid={testId}>
+      <p className="truncate text-xs font-medium text-muted-foreground"><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span></p>
+      <p className={`mt-1 truncate text-[17px] font-bold leading-tight ${tone === "blue" ? "text-primary" : ""}`}>{value}</p>
+      <p className="mt-0.5 truncate text-xs text-muted-foreground">{text}</p>
+    </div>
+  );
+}
 
-/** One business and what it holds. The business is the card; vacation and sick leave and the schedule are its parts, and each opens straight into it. */
+/** One business, as a single card that opens it. Leave balance, waiting requests and the kind of schedule sit under the name. */
 function BusinessCard({ o, readOnly }: { o: MyOrg; readOnly: boolean }) {
   const base = `/business/leave/${o.org.id}`;
-  const parts: Part[] = [
-    { href: `${base}?tab=overview`, title: "Vacation & sick leave", icon: CalendarDays, tone: "people", testId: "biz-leave",
-      text: o.left != null ? `${fmtDays(o.left)} ${o.left === 1 ? "day" : "days"} left` : "Time off, balances and who is away", right: o.waiting > 0 ? `${o.waiting} waiting` : undefined },
-    { href: `${base}?tab=schedule`, title: "Schedule", icon: CalendarRange, tone: "projects", testId: "biz-schedule", text: "Shifts at the office, remote and on site" },
-  ];
+  const today = todayISO();
+  const from = weekStart(today);
+  const sched = useSchedule(o.org.id, from, addDaysISO(from, 6), false);
+  const mix = scheduleMix(sched.shifts);
+  const role = `${ROLE_LABEL[o.me.role]}${readOnly ? " · Read only" : ""}`;
   return (
-    <SetupCard
-      icon={o.org.logo ? undefined : Building2}
-      iconNode={o.org.logo ? <OrgLogo logo={o.org.logo} className="h-[30px] w-[30px] border-0 p-0.5" /> : undefined}
-      title={o.org.name} help={`${ROLE_LABEL[o.me.role]}${readOnly ? " · Read only" : ""}`} bodyClassName="space-y-0 p-0" data-testid="biz-card">
-      <ul className="divide-y">
-        {parts.map((t) => (
-          <li key={t.testId}>
-            <Link href={t.href} data-testid={t.testId} className="group flex min-h-[64px] min-w-0 items-center gap-3 px-4 py-2.5 hover:bg-accent/40">
-              <IconTile tone={t.tone} className="h-11 w-11"><t.icon className="h-[22px] w-[22px]" /></IconTile>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold leading-snug">{t.title}</span>
-                <span className="block text-[13px] text-muted-foreground">{t.text}{t.right ? <> {"·"} <span className="font-semibold text-primary">{t.right}</span></> : null}</span>
-              </span>
-              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </SetupCard>
+    <Link href={base} data-testid="biz-card" aria-label={`Open ${o.org.name}`} className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <SetupCard
+        icon={o.org.logo ? undefined : Building2}
+        iconNode={o.org.logo ? <OrgLogo logo={o.org.logo} className="h-[30px] w-[30px] border-0 p-0.5" /> : undefined}
+        title={o.org.name}
+        help={<>{role} · <span className="sm:hidden">Time & schedule</span><span className="hidden sm:inline">Time off & schedule</span></>}
+        end={<span className="inline-flex h-9 items-center gap-1 rounded-full border border-primary/30 bg-background px-4 text-sm font-semibold text-primary group-hover:bg-primary/5" data-testid="biz-open">Open<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>}
+        bodyClassName="p-0">
+        <div className="grid grid-cols-3 divide-x">
+          <Metric testId="biz-leave" label="Leave balance" short="Leave" value={o.left != null ? `${fmtDays(o.left)} ${o.left === 1 ? "day" : "days"}` : "—"} text="Vacation & sick" />
+          <Metric testId="biz-requests" label="Requests" short="Requests" tone={o.waiting > 0 ? "blue" : undefined}
+            value={o.waiting > 0 ? <><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-primary align-middle" aria-hidden="true" />{o.waiting} waiting</> : "None"}
+            text={o.waiting > 0 ? "Needs review" : "All clear"} />
+          <Metric testId="biz-schedule" label="Schedule" short="Schedule" value={sched.loading ? "…" : mix.title} text={sched.loading ? " " : mix.text} />
+        </div>
+      </SetupCard>
+    </Link>
   );
 }
 

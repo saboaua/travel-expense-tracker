@@ -100,3 +100,13 @@ export function myGlance<T extends Pick<Shift, "member_id" | "shift_date" | "sta
   const ended = (s: T) => s.end_time > s.start_time && s.end_time.slice(0, 5) <= now;
   return { today: todays, next, working, allDone: todays.length > 0 && todays.every(ended) };
 }
+
+/** What kind of work the week holds, in a word: one place, Hybrid for office and remote, or Mixed. */
+export function scheduleMix(shifts: readonly Pick<Shift, "kind">[]): { title: string; text: string } {
+  const kinds = SHIFT_KINDS.filter((k) => shifts.some((s) => s.kind === k.id));
+  if (kinds.length === 0) return { title: "Not planned", text: "No shifts this week" };
+  const text = kinds.map((k) => k.label).join(" · ");
+  if (kinds.length === 1) return { title: kinds[0].label, text: kinds[0].hint };
+  const ids = kinds.map((k) => k.id).join();
+  return { title: ids === "office,remote" ? "Hybrid" : "Mixed", text };
+}

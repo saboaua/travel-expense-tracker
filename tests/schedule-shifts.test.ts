@@ -1,4 +1,4 @@
-import { myGlance, canEditSchedule, clashWith, dayShifts, offMap, overlaps, shiftHours, shiftRow, validateShift, weekDays, weekHours, weekStart, type Shift, type ShiftInput } from "../src/lib/schedule/shifts";
+import { scheduleMix, myGlance, canEditSchedule, clashWith, dayShifts, offMap, overlaps, shiftHours, shiftRow, validateShift, weekDays, weekHours, weekStart, type Shift, type ShiftInput } from "../src/lib/schedule/shifts";
 let fail = 0;
 const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
 
@@ -54,6 +54,11 @@ eq("people working today", g.working, 2);
 eq("not done while a shift is running", g.allDone, false);
 eq("done once today's shifts have ended", myGlance([s("1", "m1", "2026-12-14", "08:00", "12:00")], "m1", "2026-12-14", "12:30").allDone, true);
 eq("nothing today and nothing booked", myGlance([], "m1", "2026-12-14", "09:00"), { today: [], next: [], working: 0, allDone: false });
+
+eq("no shifts reads as not planned", scheduleMix([]).title, "Not planned");
+eq("office and remote is hybrid", scheduleMix([{ kind: "remote" }, { kind: "office" }, { kind: "office" }]), { title: "Hybrid", text: "Office · Remote" });
+eq("one place names it", scheduleMix([{ kind: "site" }]).title, "Job site");
+eq("with a job site it is mixed", scheduleMix([{ kind: "office" }, { kind: "site" }]).title, "Mixed");
 
 if (fail) process.exit(1);
 console.log("schedule shifts ok");
