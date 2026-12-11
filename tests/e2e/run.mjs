@@ -3216,7 +3216,7 @@ try {
       assert((await page.locator('[data-testid="hol-name"]:visible').first().innerText()).length > 3, "the business dashboard shows the next holiday");
       assert((await page.locator('[data-testid="holiday-card"]:visible').count()) === 1, "the card shows once on the personal dashboard");
       await page.waitForFunction(() => /^\d+$/.test(document.querySelector('[data-testid="hol-days"]')?.textContent || ""));
-      assert((await page.locator('[data-testid="hol-next"]:visible').first().locator("li").count()) === 2, "the two holidays after it");
+      assert((await page.locator('[data-testid="hol-next"]:visible').count()) === 0, "the simple card has no list of the next holidays");
       assert(fake.table("holidays").some((r) => r.user_id === PAT && r.source === "builtin"), "Aruba's list was filled in by itself");
       await page.locator('[data-testid="hol-all-btn"]:visible').first().click();
       assert((await page.locator('[data-testid="hol-all"]:visible').first().locator("li").count()) >= 3, "see all shows the whole list");

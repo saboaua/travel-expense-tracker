@@ -22,7 +22,7 @@ import { useLeaveOrg, useMyBusinessPlan } from "@/lib/leave/use-leave";
 import Link from "next/link";
 
 /** One business: your days, the people, holidays and closed days, who is told, settings. The owner and HR see everything; others see their own part. */
-export function LeaveOrgPage({ id, tab: startTab, from }: { id: string; /** Which tab to open on (a card on the dashboard opens your time off, or the approvals waiting for you) */ tab?: string; /** Where you came from, so Back returns there */ from?: string }) {
+export function LeaveOrgPage({ id, tab: startTab, from, prefill }: { id: string; /** Days to fill in on the Time off tab (from the holiday card's tip) */ prefill?: { from: string; to: string }; /** Which tab to open on (a card on the dashboard opens your time off, or the approvals waiting for you) */ tab?: string; /** Where you came from, so Back returns there */ from?: string }) {
   const s = useLeaveOrg(id);
   const plan = useMyBusinessPlan();
   const locked = plan.plan.locked.includes(id);
@@ -62,7 +62,7 @@ export function LeaveOrgPage({ id, tab: startTab, from }: { id: string; /** Whic
           <Tabs options={options} value={active} onChange={setTab} label="Business sections" size="lg" />
           <div role="tabpanel" className={active === "overview" || active === "timeoff" || active === "manage" ? "md:!max-w-none" : undefined} data-testid="leave-panel" aria-label={options.find((o) => o.id === active)?.label as string}>
             {active === "overview" && <OverviewTab s={s} go={setTab} />}
-            {active === "timeoff" && asks && <TimeOffTab s={s} />}
+            {active === "timeoff" && asks && <TimeOffTab s={s} prefill={prefill} />}
             {active === "approvals" && answers && <ApprovalsTab s={s} />}
             {active === "manage" && manages && <ManageTab s={s} />}
           </div>

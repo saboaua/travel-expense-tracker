@@ -1,10 +1,13 @@
-import { DEFAULT_DISPLAY, readDisplay, toProfileRow } from "../src/lib/display-prefs";
+import { DEFAULT_DISPLAY, readDisplay, toProfileRow, toProfileRowBase } from "../src/lib/display-prefs";
 let fail = 0;
 const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
 eq("nothing stored gives the full welcome and the holiday card", readDisplay(null), DEFAULT_DISPLAY);
-eq("a profile row is read", readDisplay({ welcome_style: "simple", show_holiday_card: false }), { welcome: "simple", holidayCard: false });
-eq("a stored copy is read", readDisplay({ welcome: "simple", holidayCard: true }), { welcome: "simple", holidayCard: true });
+eq("a profile row is read", readDisplay({ welcome_style: "simple", show_holiday_card: false }), { welcome: "simple", holidayCard: false, holidayStyle: "simple" });
+eq("a stored copy is read", readDisplay({ welcome: "simple", holidayCard: true, holidayStyle: "full" }), { welcome: "simple", holidayCard: true, holidayStyle: "full" });
+eq("the card style comes from its column", readDisplay({ holiday_card_style: "full" }).holidayStyle, "full");
+eq("an odd card style falls back to simple", readDisplay({ holiday_card_style: "big" }).holidayStyle, "simple");
 eq("odd values fall back to the defaults", readDisplay({ welcome_style: "huge", show_holiday_card: "no" }), DEFAULT_DISPLAY);
-eq("saved as profile columns", toProfileRow({ welcome: "simple", holidayCard: false }), { welcome_style: "simple", show_holiday_card: false });
+eq("the card style is saved in its column", toProfileRow({ welcome: "simple", holidayCard: false, holidayStyle: "full" }).holiday_card_style, "full");
+eq("saved as profile columns", toProfileRowBase({ welcome: "simple", holidayCard: false, holidayStyle: "full" }), { welcome_style: "simple", show_holiday_card: false });
 if (fail) process.exit(1);
 console.log("display prefs ok");

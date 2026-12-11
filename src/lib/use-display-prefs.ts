@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { DEFAULT_DISPLAY, DISPLAY_COLS, DISPLAY_EVENT, DISPLAY_KEY, readDisplay, toProfileRow, type DisplayPrefs } from "@/lib/display-prefs";
+import { DEFAULT_DISPLAY, DISPLAY_COLS, DISPLAY_COLS_BASE, DISPLAY_EVENT, DISPLAY_KEY, readDisplay, toProfileRow, toProfileRowBase, type DisplayPrefs } from "@/lib/display-prefs";
 
 const stored = (): DisplayPrefs | null => { try { const t = localStorage.getItem(DISPLAY_KEY); return t ? readDisplay(JSON.parse(t)) : null; } catch { return null; } };
 const keep = (p: DisplayPrefs) => { try { localStorage.setItem(DISPLAY_KEY, JSON.stringify(p)); } catch { /* storage blocked: the profile still has it */ } };
@@ -23,9 +23,13 @@ export function useDisplayPrefs(): DisplayPrefs {
           const supabase = createClient();
           const { data: { session } } = await supabase.auth.getSession();
           if (!session) { asked = false; return; }
-          const r = await supabase.from("profiles").select(DISPLAY_COLS).eq("id", session.user.id).maybeSingle();
+          let r = await supabase.from("profiles").select(DISPLAY_COLS).eq("id", session.user.id).maybeSingle();
+          let old = false;
+          if (r.error && /column|schema cache/i.test(r.error.message)) { old = true; r = (await supabase.from("profiles").select(DISPLAY_COLS_BASE).eq("id", session.user.id).maybeSingle()) as unknown as typeof r; }
           if (r.error || !r.data) return; // not set up yet: the defaults stay
-          const p = readDisplay(r.data); keep(p);
+          const p = readDisplay(r.data);
+          if (old) p.holidayStyle = stored()?.holidayStyle ?? p.holidayStyle; // the database cannot hold it yet: this device remembers
+          keep(p);
           window.dispatchEvent(new CustomEvent(DISPLAY_EVENT, { detail: p }));
         } catch { asked = false; }
       })();
@@ -40,7 +44,9 @@ export async function saveDisplayPrefs(next: DisplayPrefs): Promise<string | nul
   const supabase = createClient();
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return "Sign in again to save this.";
-  const r = await supabase.from("profiles").update(toProfileRow(next)).eq("id", session.user.id);
+  let r = await supabase.from("profiles").update(toProfileRow(next)).eq("id", session.user.id);
+  // Without the newer column the card style is kept on this device only; everything else still saves
+  if (r.error && /holiday_card_style|schema cache/i.test(r.error.message)) r = await supabase.from("profiles").update(toProfileRowBase(next)).eq("id", session.user.id);
   if (r.error) return /column|schema cache/i.test(r.error.message) ? "This is not set up yet. Run supabase/migration_display_prefs.sql in the Supabase SQL Editor." : "Could not save. Check your connection and try again.";
   keep(next); window.dispatchEvent(new CustomEvent(DISPLAY_EVENT, { detail: next }));
   return null;

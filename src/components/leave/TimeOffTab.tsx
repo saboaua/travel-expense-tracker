@@ -34,24 +34,24 @@ export const postRequest = async (body: Record<string, unknown>): Promise<{ ok: 
 const TONE = { pending: "warn", approved: "good", declined: "plain", cancelled: "plain" } as const;
 
 /** Vacation or sick leave, one switch apart. */
-export function TimeOffTab({ s }: { s: OrgState }) {
+export function TimeOffTab({ s, prefill }: { s: OrgState; prefill?: { from: string; to: string } }) {
   const [kind, setKind] = useState<"vacation" | "sick">("vacation");
   return (
     <div className="space-y-3" data-testid="leave-timeoff-tab">
       <Tabs className="lg:max-w-[calc(50%-0.375rem)]" label="Kind of time off" value={kind} onChange={(v) => setKind(v as typeof kind)} size="lg" fullWidth semantics="group" options={[{ id: "vacation", label: "Vacation", icon: Palmtree, iconTone: "travel" }, { id: "sick", label: "Sick", icon: HeartPulse, iconTone: "security" }]} />
-      {kind === "vacation" ? <VacationPanel s={s} /> : <div className="max-w-2xl"><SickPanel s={s} /></div>}
+      {kind === "vacation" ? <VacationPanel s={s} prefill={prefill} /> : <div className="max-w-2xl"><SickPanel s={s} /></div>}
     </div>
   );
 }
 
 /** Ask for time off: pick the days, see what comes off before sending. Then your requests, with cancel while it is still possible. */
-function VacationPanel({ s }: { s: OrgState }) {
+function VacationPanel({ s, prefill }: { s: OrgState; prefill?: { from: string; to: string } }) {
   const me = s.me!;
   const confirm = useConfirm();
   const staff = can(me, "enter_vacation_for_others");
   const [forId, setForId] = useState(me.id);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [from, setFrom] = useState(prefill?.from ?? "");
+  const [to, setTo] = useState(prefill?.to ?? "");
   const [fromPart, setFromPart] = useState<DayPart>("full");
   const [toPart, setToPart] = useState<DayPart>("full");
   const [midPart, setMidPart] = useState<DayPart>("full");
