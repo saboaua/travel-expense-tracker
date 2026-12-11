@@ -2440,7 +2440,7 @@ try {
       const tracker = page.getByTestId("glance-tracker");
       await tracker.waitFor({ timeout: 60_000 });
       const t = await tracker.innerText();
-      assert(/Milk/.test(t) && /went up 9%/.test(t), `the tracker card names the item that went up (got: ${t})`);
+      assert(/Milk/.test(t) && /\+9%/.test(t), `the tracker card names the item that went up (got: ${t})`);
       assert(/1 cost more/.test(t), "and counts it");
       assert((await page.getByTestId("glance-best").count()) === 0, "no shopping list yet: no cheapest-store line");
       // Make a list on the Best prices page, then the second card appears
@@ -2452,7 +2452,7 @@ try {
       await page.goto(`${BASE}/`);
       const best = page.getByTestId("glance-best");
       await best.waitFor({ timeout: 60_000 });
-      assert(/cheapest for your list/.test(await best.innerText()), "the Prices card names the cheapest store for the list");
+      assert(/Cheapest for your list/.test(await best.innerText()), "the Prices card names the cheapest store for the list");
       assert((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), "the swipe row does not make the page scroll sideways");
       assert((await page.getByTestId("glance-prices").count()) === 1 && (await page.getByTestId("glance-prices").getByTestId("glance-tracker").count()) === 1, "Price tracker and Best prices are one Prices card");
       await page.setViewportSize({ width: 1100, height: 800 });
