@@ -10,6 +10,7 @@ import { initialsOf } from "@/lib/leave/card";
 import { CalendarClock, CalendarRange, LayoutGrid, ListChecks, Settings, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
+import { ModuleSwitcher, type Module } from "@/components/leave/ModuleSwitcher";
 import { ApprovalsTab } from "@/components/leave/ApprovalsTab";
 import { ManageTab } from "@/components/leave/ManageTab";
 import { Msg } from "@/components/leave/parts";
@@ -43,6 +44,8 @@ export function LeaveOrgPage({ id, tab: startTab, from, prefill }: { id: string;
     ...(answers ? [{ id: "approvals", label: "Approvals", icon: ListChecks, iconTone: "documents" as const, count: s.waiting + s.sickWaiting > 0 ? s.waiting + s.sickWaiting : undefined, badge: true }] : []),
     ...(manages ? [{ id: "manage", label: "Manage", icon: Settings, iconTone: "admin" as const }] : []),
   ], [asks, jobsOn, answers, manages, s.waiting, s.sickWaiting]);
+  const STATUS: Record<string, string> = { overview: "Your days and what is waiting", timeoff: "Ask for days off", schedule: "Shifts and who is working", jobs: "Clients, bookings and invoices", manage: "People, holidays and settings" };
+  const modules: Module[] = options.map((o) => ({ id: o.id, label: o.label, icon: o.icon, iconTone: o.iconTone, count: "count" in o ? o.count : undefined, status: o.id === "approvals" ? ("count" in o && o.count ? `${o.count} waiting for review` : "Nothing waiting for review") : STATUS[o.id] ?? "" }));
   const active = options.some((o) => o.id === tab) ? tab : "overview";
 
   return (
@@ -65,7 +68,8 @@ export function LeaveOrgPage({ id, tab: startTab, from, prefill }: { id: string;
               <Link href="/business/leave/plans" className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-bold text-primary-foreground" data-testid="leave-locked-renew">Renew Business Pro</Link>
             </div>
           )}
-          <Tabs options={options} value={active} onChange={setTab} label="Business sections" size="lg" className="md:!max-w-none" />
+          <ModuleSwitcher modules={modules} value={active} onChange={setTab} businessName={s.org.name} />
+          <div className="hidden md:block"><Tabs options={options} value={active} onChange={setTab} label="Business sections" size="lg" className="md:!max-w-none" /></div>
           <div role="tabpanel" className={active === "overview" || active === "timeoff" || active === "schedule" || active === "jobs" || active === "manage" ? "md:!max-w-none" : undefined} data-testid="leave-panel" aria-label={options.find((o) => o.id === active)?.label as string}>
             {active === "overview" && <OverviewTab s={s} go={setTab} />}
             {active === "timeoff" && asks && <TimeOffTab s={s} prefill={prefill} />}
