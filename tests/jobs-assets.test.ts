@@ -1,0 +1,13 @@
+import { ASSET_KINDS, assetKindOf, assetRow, blankAsset, specLine, validateAsset } from "../src/lib/jobs/assets";
+import { TRADES } from "../src/lib/jobs/trades";
+let fail = 0;
+const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
+eq("every trade has a kind of asset", TRADES.every((t) => !!ASSET_KINDS[t.id]), true);
+eq("names", [assetKindOf("pool").noun, assetKindOf("ac").plural, assetKindOf("septic").noun, assetKindOf(null).noun], ["Pool", "AC units", "Tank", "Place"]);
+eq("a name is required", validateAsset(blankAsset(), "pool"), 'Give the pool a name, like "Main pool" or "Bedroom".');
+eq("a number must be a number", validateAsset({ ...blankAsset(), label: "Main", specs: { gallons: "lots" } }, "pool"), "Volume (gallons) must be a number.");
+eq("a comma decimal is fine", validateAsset({ ...blankAsset(), label: "Main", specs: { gallons: "15000,5" } }, "pool"), null);
+eq("only this trade's details are saved, empty ones dropped", assetRow({ label: " Main ", specs: { gallons: "15000", kind: "Salt water", surface: " ", bogus: "x" }, access: " gate 4821 ", address: "" }, "pool"), { label: "Main", specs: { kind: "Salt water", gallons: "15000" }, access: "gate 4821", address: null });
+eq("one line summary", specLine({ specs: { gallons: "15000", kind: "Salt water" } }, "pool"), "Type Salt water, Volume 15000");
+if (fail) process.exit(1);
+console.log("jobs assets ok");

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { CLIENT_COLS, type Job, type JobClient } from "@/lib/jobs/jobs";
+import { ASSET_COLS, type JobAsset } from "@/lib/jobs/assets";
 import { FIELD_COLS, type JobField } from "@/lib/jobs/fields";
 
 /** The jobs of a stretch of days (a manager gets all, anyone else their own). Without the migration `setup` is true. */
@@ -64,4 +65,20 @@ export function useFields(orgId: string) {
   }, [orgId]);
   useEffect(() => { void reload(); }, [reload]);
   return { ...state, reload };
+}
+
+/** The things a business services for its clients (managers only). Empty until migration_jobs_8 has been run. */
+export function useAssets(orgId: string, enabled: boolean) {
+  const [assets, setAssets] = useState<JobAsset[]>([]);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const reload = useCallback(async () => {
+    if (!enabled) return setAssets([]);
+    try {
+      const r = await createClient().from("job_assets").select(ASSET_COLS).eq("org_id", orgId).order("label").limit(2000);
+      if (alive.current) setAssets(r.error ? [] : ((r.data ?? []) as unknown as JobAsset[]));
+    } catch { /* a missing table reads as no assets */ }
+  }, [orgId, enabled]);
+  useEffect(() => { void reload(); }, [reload]);
+  return { assets, reload };
 }

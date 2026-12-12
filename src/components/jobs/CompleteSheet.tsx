@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase/client";
 import { shortDate } from "@/lib/holidays/format";
 import { MAX_PHOTOS, answersPayload, fieldsFor, validateForm, valuesFromAnswers, type Answers, type JobField } from "@/lib/jobs/fields";
 import { durationText, jobsMessage, workedMinutes, type Job } from "@/lib/jobs/jobs";
+import { specLine } from "@/lib/jobs/assets";
 import { photoLinks, removeJobPhoto, uploadJobPhoto } from "@/lib/jobs/photos";
 import { typeOf } from "@/lib/jobs/trades";
 
@@ -35,7 +36,15 @@ export function CompleteSheet({ orgId, job, trade, fields, onClose, onDone, onSt
   const pick = useRef<{ field: string; el: HTMLInputElement | null }>({ field: "", el: null });
   /** photos already saved with the job: leaving them out of the form does not delete the file until the form is saved */
   const saved = useRef<Set<string>>(new Set());
-  const where = job.address || job.client_address;
+  const [asset, setAsset] = useState<{ label: string; specs: Record<string, string>; access: string | null; address: string | null } | null>(null);
+  const where = job.address || asset?.address || job.client_address;
+
+  useEffect(() => {
+    if (!job.asset_id) return;
+    let live = true;
+    void createClient().rpc("jobs_asset_of", { p_job: job.id }).then((r) => { if (live && !r.error) setAsset((r.data ?? null) as typeof asset); });
+    return () => { live = false; };
+  }, [job.id, job.asset_id]);
 
   useEffect(() => {
     if (job.status !== "done") return;
@@ -109,6 +118,12 @@ export function CompleteSheet({ orgId, job, trade, fields, onClose, onDone, onSt
           <p className="text-sm">{typeOf(trade, job.kind).label} · {shortDate(job.job_date)} · {job.start_time.slice(0, 5)}</p>
           {where && <p className="flex items-center gap-1 text-[13px] text-muted-foreground"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{where}</p>}
           {job.notes && <p className="text-[13px] text-muted-foreground">{job.notes}</p>}
+          {asset && (
+            <div className="rounded-lg bg-card p-2 text-[13px]" data-testid="job-asset">
+              <b>{asset.label}</b>{specLine(asset, trade) ? <span className="text-muted-foreground"> · {specLine(asset, trade)}</span> : null}
+              {asset.access && <p className="mt-0.5 font-medium">How to get in: {asset.access}</p>}
+            </div>
+          )}
           <GoButtons address={where} phone={job.client_phone} name={job.client_name} />
           {startedAt ? (
             <p className="text-[13px] text-muted-foreground" data-testid="job-timing">Started {new Date(startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}{workedMinutes(startedAt, job.done_at) != null ? `. Took ${durationText(workedMinutes(startedAt, job.done_at)!)}.` : ""}</p>

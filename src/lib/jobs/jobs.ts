@@ -5,7 +5,7 @@ export type JobStatus = "requested" | "scheduled" | "done" | "cancelled";
 export const STATUS_LABEL: Record<JobStatus, string> = { requested: "Requested", scheduled: "Scheduled", done: "Done", cancelled: "Cancelled" };
 export type JobClient = { id: string; org_id: string; name: string; phone: string | null; email: string | null; address: string | null; notes: string | null; archived: boolean };
 export const CLIENT_COLS = "id, org_id, name, phone, email, address, notes, archived";
-export type Job = { id: string; client_id: string; client_name: string; client_phone: string | null; client_email: string | null; client_address: string | null; kind: string; job_date: string; start_time: string; end_time: string; address: string | null; notes: string | null; status: JobStatus; member_id: string | null; who: string | null; /** where it came from: the owner typed it, or the client sent it from the booking link */ source?: "owner" | "link"; /** the private code of a requested job (managers only) */ request_token?: string | null; /** when the field person tapped Start, and when the job was finished */ started_at?: string | null; done_at?: string | null };
+export type Job = { id: string; client_id: string; client_name: string; client_phone: string | null; client_email: string | null; client_address: string | null; kind: string; job_date: string; start_time: string; end_time: string; address: string | null; notes: string | null; status: JobStatus; member_id: string | null; who: string | null; /** where it came from: the owner typed it, or the client sent it from the booking link */ source?: "owner" | "link"; /** the private code of a requested job (managers only) */ request_token?: string | null; /** when the field person tapped Start, and when the job was finished */ started_at?: string | null; done_at?: string | null; /** the pool, unit or tank this job is about */ asset_id?: string | null };
 
 export type ClientInput = { name: string; phone: string; email: string; address: string; notes: string };
 const clean = (v: string) => v.trim();
@@ -76,6 +76,8 @@ export function jobsMessage(raw?: string | null): string {
   if (/not_allowed|row-level security|permission denied/i.test(raw)) return "Only owners, HR and approvers can change jobs and clients.";
   if (/violates foreign key/i.test(raw)) return "This client has jobs. Archive the client instead of deleting.";
   if (/field_required/.test(raw)) return "Fill in the fields marked required.";
+  if (/too_many_assets/.test(raw)) return "A client can have up to 30 of these. Archive one you no longer service.";
+  if (/job_assets|asset_id|jobs_asset_of/.test(raw)) return "This part is not set up yet. Ask the owner to run supabase/migration_jobs_8.sql in the Supabase SQL Editor.";
   if (/job_cancelled/.test(raw)) return "This job was cancelled.";
   if (/job_not_open/.test(raw)) return "Only a booked job can be started.";
   if (/jobs_start|started_at/.test(raw)) return "Starting jobs is not set up yet. Ask the owner to run supabase/migration_jobs_7.sql in the Supabase SQL Editor.";

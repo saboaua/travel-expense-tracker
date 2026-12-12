@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 import { useConfirm } from "@/components/ui/confirm";
+import { assetKindOf, type JobAsset } from "@/lib/jobs/assets";
 import { GoButtons } from "@/components/jobs/job-ui";
 import { Field, Msg } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
@@ -19,14 +20,17 @@ import { tradeOf, typeOf } from "@/lib/jobs/trades";
 import { hhmm } from "@/lib/schedule/shifts";
 
 /** Add or change one job: the client (or a new one), the type of request, the day and time, who does it. A saved job can be sent to the client as a calendar invite or a WhatsApp message. */
-export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job, date, canInvoice, onInvoice, onComplete, onClose, onSaved, onRefresh }: {
-  orgId: string; orgName: string; timezone: string; trade: string | null; clients: JobClient[]; people: { member_id: string; who: string }[];
+export function JobSheet({ assets = [], orgId, orgName, timezone, trade, clients, people, job, date, canInvoice, onInvoice, onComplete, onClose, onSaved, onRefresh }: {
+  /** what the business services for its clients */ assets?: JobAsset[]; orgId: string; orgName: string; timezone: string; trade: string | null; clients: JobClient[]; people: { member_id: string; who: string }[];
   job?: Job; date: string; /** Invoices are part of Business Pro */ canInvoice: boolean; onInvoice: (job: Job) => void; onComplete: (job: Job) => void; onClose: () => void; onSaved: (note: string) => void; /** reload the list without closing the sheet */ onRefresh: () => void;
 }) {
   const confirm = useConfirm();
   const types = tradeOf(trade)?.types ?? [];
+  const assetsOfClient = assets.filter((a) => a.client_id === clientId && (!a.archived || a.id === assetId));
+  const assetKind = assetKindOf(trade);
   const first = types[0];
   const [clientId, setClientId] = useState(job?.client_id ?? "");
+  const [assetId, setAssetId] = useState(job?.asset_id ?? "");
   const [fresh, setFresh] = useState(!job && clients.filter((c) => !c.archived).length === 0);
   const [nc, setNc] = useState({ name: "", phone: "", email: "", address: "", notes: "" });
   const [kind, setKind] = useState(job?.kind ?? first?.id ?? "");
@@ -65,7 +69,7 @@ export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job
     const input = { client_id: cid, kind, job_date: day, start_time: start, end_time: end, member_id: who, address, notes };
     const bad = validateJob(input);
     if (bad) { setBusy(false); return setError(bad); }
-    const row = { ...jobRow(input), status: answer ?? status };
+    const row = { ...jobRow(input), asset_id: assetId && assetsOfClient.some((a) => a.id === assetId) ? assetId : null, status: answer ?? status };
     const r = job ? await supabase.from("jobs").update(row).eq("id", job.id) : await supabase.from("jobs").insert({ ...row, org_id: orgId });
     setBusy(false);
     if (r.error) return setError(jobsMessage(r.error.message));
@@ -123,11 +127,16 @@ export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job
           </div>
         ) : (
           <Field id="jb-client" label="Client">
-            <Select id="jb-client" value={clientId} onChange={(e) => { if (e.target.value === "__new") { setFresh(true); setClientId(""); } else setClientId(e.target.value); }} className="h-12" data-testid="jb-client">
+            <Select id="jb-client" value={clientId} onChange={(e) => { if (e.target.value === "__new") { setFresh(true); setClientId(""); } else { setClientId(e.target.value); const one = assets.filter((a) => a.client_id === e.target.value && !a.archived); setAssetId(one.length === 1 ? one[0].id : ""); } }} className="h-12" data-testid="jb-client">
               <option value="">Choose a client</option>
               {clients.filter((c) => !c.archived || c.id === clientId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               <option value="__new">Add a new client…</option>
             </Select>
+          </Field>
+        )}
+        {assetsOfClient.length > 0 && (
+          <Field id="jb-asset" label={assetKind.noun}>
+            <Select id="jb-asset" value={assetId} onChange={(e) => setAssetId(e.target.value)} className="h-12" data-testid="jb-asset"><option value="">Not set</option>{assetsOfClient.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</Select>
           </Field>
         )}
         <Tabs label="Type of request" semantics="group" size="md" fullWidth value={kind} onChange={pickKind} testIdPrefix="jb-kind" options={types.map((t) => ({ id: t.id, label: t.label }))} />

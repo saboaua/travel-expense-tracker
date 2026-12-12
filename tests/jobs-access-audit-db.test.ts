@@ -27,7 +27,7 @@ async function main() {
   const leave = readdirSync("supabase").filter((f) => /^migration_leave_\d+\.sql$/.test(f)).sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
   await db.exec(readFileSync("supabase/migration_pro_payments.sql", "utf8"));
   for (const f of leave) await db.exec(readFileSync(`supabase/${f}`, "utf8"));
-  for (const f of ["migration_schedule_1", "migration_jobs_1", "migration_jobs_2", "migration_jobs_3", "migration_jobs_4", "migration_jobs_5", "migration_jobs_6", "migration_business_1", "migration_jobs_7"]) await db.exec(readFileSync(`supabase/${f}.sql`, "utf8"));
+  for (const f of ["migration_schedule_1", "migration_jobs_1", "migration_jobs_2", "migration_jobs_3", "migration_jobs_4", "migration_jobs_5", "migration_jobs_6", "migration_business_1", "migration_jobs_7", "migration_jobs_8"]) await db.exec(readFileSync(`supabase/${f}.sql`, "utf8"));
   await db.exec(readFileSync("supabase/migration_jobs_5.sql", "utf8")); // twice is fine
 
   const org = (await as(OWNER, "select public.leave_create_org('Harbor Construction', 'AW', 'America/Aruba', false) as id")).rows[0].id as string;
@@ -35,7 +35,7 @@ async function main() {
   const m: Record<string, string> = {};
   for (const [u, role] of [[HR, "hr"], [BOSS, "approver"], [MARIA, "employee"], [JON, "employee"]] as const) { m[u] = (await add(`${email(u)}@example.com`, role)).rows[0].id; await as(u, "select public.leave_claim_invites()"); }
 
-  const tables = ["job_clients", "jobs", "job_fields", "job_materials", "invoices", "invoice_lines", "job_booking"];
+  const tables = ["job_clients", "job_assets", "jobs", "job_fields", "job_materials", "invoices", "invoice_lines", "job_booking"];
   for (const t of tables) {
     const r = await admin("select relrowsecurity as rls from pg_class where oid = $1::regclass", [`public.${t}`]);
     ok(`${t} has row security on`, r[0]?.rls === true);

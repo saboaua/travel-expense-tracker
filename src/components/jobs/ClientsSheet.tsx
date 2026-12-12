@@ -5,6 +5,8 @@ import { Archive, ArchiveRestore, Mail, MapPin, Phone, Plus, Search } from "luci
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Input } from "@/components/ui/input";
+import { AssetsSection } from "@/components/jobs/AssetsSection";
+import type { JobAsset } from "@/lib/jobs/assets";
 import { Field, Msg } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { clientRoom, clientRow, jobsMessage, validateClient, type ClientInput, type JobClient } from "@/lib/jobs/jobs";
@@ -13,7 +15,7 @@ import { FREE_CLIENTS } from "@/lib/leave/plan";
 const blank: ClientInput = { name: "", phone: "", email: "", address: "", notes: "" };
 
 /** The clients of a business: search them, add one, change one, or archive one you no longer need (archived clients keep their jobs and free a place on the free plan). */
-export function ClientsSheet({ orgId, clients, unlimited, onClose, onChanged }: { orgId: string; clients: JobClient[]; unlimited: boolean; onClose: () => void; onChanged: () => void }) {
+export function ClientsSheet({ orgId, clients, unlimited, trade, assets, onClose, onChanged, onAssetsChanged }: { orgId: string; clients: JobClient[]; unlimited: boolean; trade: string | null; assets: JobAsset[]; onClose: () => void; onChanged: () => void; onAssetsChanged: () => void }) {
   const [edit, setEdit] = useState<JobClient | "new" | null>(null);
   const [q, setQ] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -56,6 +58,7 @@ export function ClientsSheet({ orgId, clients, unlimited, onClose, onChanged }: 
           <Field id="cl-email" label="Email (optional)"><Input id="cl-email" type="email" value={form.email} maxLength={160} onChange={set("email")} className="h-12" data-testid="cl-email" /></Field>
           <Field id="cl-address" label="Address"><Input id="cl-address" value={form.address} maxLength={200} onChange={set("address")} className="h-12" data-testid="cl-address" /></Field>
           <Field id="cl-notes" label="Note (optional)"><Input id="cl-notes" value={form.notes} maxLength={500} onChange={set("notes")} className="h-12" placeholder="Gate code, dog in the yard" data-testid="cl-notes" /></Field>
+          {c && <AssetsSection orgId={orgId} clientId={c.id} trade={trade} assets={assets} onChanged={onAssetsChanged} />}
           <div className="flex gap-2 pt-1">
             {c && <Button type="button" variant="outline" className="h-11 gap-2" disabled={busy} onClick={() => void archive(c, !c.archived)} data-testid="cl-archive">{c.archived ? <ArchiveRestore className="h-4 w-4" aria-hidden="true" /> : <Archive className="h-4 w-4" aria-hidden="true" />}{c.archived ? "Bring back" : "Archive"}</Button>}
             <Button type="button" variant="outline" className="h-11 flex-1" disabled={busy} onClick={() => setEdit(null)}>Back</Button>

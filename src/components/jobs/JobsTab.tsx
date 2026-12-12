@@ -22,7 +22,7 @@ import { canManageJobs, clientRoom, endAfter, minutesBetween, type Job } from "@
 import { round2 } from "@/lib/jobs/invoice";
 import { useInvoices, useMaterials } from "@/lib/jobs/use-invoices";
 import { tradeOf, typeOf } from "@/lib/jobs/trades";
-import { useClients, useFields, useJobs, usePeople } from "@/lib/jobs/use-jobs";
+import { useAssets, useClients, useFields, useJobs, usePeople } from "@/lib/jobs/use-jobs";
 import { FREE_CLIENTS } from "@/lib/leave/plan";
 import type { OrgState } from "@/lib/leave/use-leave";
 import { addDaysISO } from "@/lib/utils";
@@ -54,6 +54,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   const clients = useClients(org.id, manager);
   const people = usePeople(org.id, manager);
   const fields = useFields(org.id);
+  const assets = useAssets(org.id, manager);
   const unlimited = s.features.jobs_unlimited;
   const pro = s.features.invoicing;
   const invoices = useInvoices(org.id, manager && pro);
@@ -150,13 +151,13 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
         </>}
       </SetupCard>
       {open && (
-        <JobSheet orgId={org.id} orgName={org.name} timezone={org.timezone} trade={org.trade ?? null} clients={clients.clients} people={people} job={open.job} canInvoice={pro} onInvoice={invoiceFromJob} onComplete={(j) => { setOpen(null); setCompleting(j); }} date={range === "past" ? s.today : range === "upcoming" ? addDaysISO(s.today, 1) : s.today}
+        <JobSheet assets={assets.assets} orgId={org.id} orgName={org.name} timezone={org.timezone} trade={org.trade ?? null} clients={clients.clients} people={people} job={open.job} canInvoice={pro} onInvoice={invoiceFromJob} onComplete={(j) => { setOpen(null); setCompleting(j); }} date={range === "past" ? s.today : range === "upcoming" ? addDaysISO(s.today, 1) : s.today}
           onClose={() => setOpen(null)} onRefresh={() => void jobs.reload()} onSaved={(n) => { setOpen(null); setNote(n); setError(null); void jobs.reload(); void clients.reload(); }} />
       )}
       {formOpen && <FieldsSheet orgId={org.id} trade={org.trade ?? null} fields={fields.fields} onClose={() => setFormOpen(false)} onChanged={() => void fields.reload()} />}
       {completing && <CompleteSheet orgId={org.id} job={completing} trade={org.trade ?? null} fields={fields.fields} onClose={() => setCompleting(null)} onStarted={() => void jobs.reload()} onDone={(n) => { setCompleting(null); setNote(n); setError(null); void jobs.reload(); }} />}
       {bookingOpen && <BookingSheet orgId={org.id} orgName={org.name} trade={org.trade ?? null} pro={s.features.booking} onClose={() => setBookingOpen(false)} onSaved={(n) => { setBookingOpen(false); setNote(n); setError(null); }} />}
-      {clientsOpen && <ClientsSheet orgId={org.id} clients={clients.clients} unlimited={unlimited} onClose={() => setClientsOpen(false)} onChanged={() => void clients.reload()} />}
+      {clientsOpen && <ClientsSheet orgId={org.id} clients={clients.clients} unlimited={unlimited} trade={org.trade ?? null} assets={assets.assets} onAssetsChanged={() => void assets.reload()} onClose={() => setClientsOpen(false)} onChanged={() => void clients.reload()} />}
     </div>
   );
 }
