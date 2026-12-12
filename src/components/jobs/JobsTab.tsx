@@ -16,7 +16,7 @@ import type { InvoiceStart } from "@/components/jobs/InvoiceSheet";
 import { JobSheet } from "@/components/jobs/JobSheet";
 import { MaterialsPanel } from "@/components/jobs/MaterialsPanel";
 import { PlansPanel } from "@/components/jobs/PlansPanel";
-import { RevenuePanel } from "@/components/jobs/RevenuePanel";
+import { RevenueTabs } from "@/components/jobs/RevenueTabs";
 import { GoButtons, JobCard } from "@/components/jobs/job-ui";
 import { shortDate } from "@/lib/holidays/format";
 import { canManageJobs, clientRoom, endAfter, minutesBetween, type Job } from "@/lib/jobs/jobs";
@@ -114,7 +114,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
         )}
         {section === "routes" && manager ? <PlansPanel orgId={org.id} trade={org.trade ?? null} pro={s.features.routes} today={s.today} clients={clients.clients} assets={assets.assets} people={people} plans={plans.plans} onChanged={(n) => { if (n) { setNote(n); setError(null); } void plans.reload(); void jobs.reload(); }} />
           : section === "invoices" && manager ? (pro ? <InvoicesPanel key={invoiceStart ? "start" : "plain"} org={org} owner={owner} clients={clients.clients} materials={materials.materials} invoices={invoices.invoices} start={invoiceStart} onStartUsed={() => setInvoiceStart(null)} onChanged={changed} /> : lockedPanel)
-          : section === "revenue" && manager ? (pro ? <RevenuePanel org={org} clients={clients.clients} invoices={invoices.invoices} /> : lockedPanel)
+          : section === "revenue" && manager ? (pro ? <RevenueTabs org={org} clients={clients.clients} invoices={invoices.invoices} /> : lockedPanel)
           : section === "materials" && manager ? (pro ? <MaterialsPanel orgId={org.id} currency={org.currency ?? "AWG"} materials={materials.materials} onChanged={changed} /> : lockedPanel) : <>
         {manager && (
           <div className="flex flex-wrap gap-2">
