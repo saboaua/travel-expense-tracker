@@ -18,7 +18,6 @@ import { OverviewTab } from "@/components/leave/OverviewTab";
 import { TimeOffTab } from "@/components/leave/TimeOffTab";
 import { JobsTab } from "@/components/jobs/JobsTab";
 import { ScheduleTab } from "@/components/schedule/ScheduleTab";
-import { canManageJobs } from "@/lib/jobs/jobs";
 import { leaveMessage } from "@/lib/leave/errors";
 import { ROLE_LABEL, can } from "@/lib/leave/permissions";
 import { sectionsFor } from "@/lib/leave/sections";
@@ -35,7 +34,7 @@ export function LeaveOrgPage({ id, tab: startTab, from, prefill }: { id: string;
   const manages = !!s.me && (sectionsFor(s.me.role, s.org?.hr_sections).length > 0 || can(s.me, "export")); // Manage also holds Export, for anyone who can export
   const asks = !!s.me && can(s.me, "request") && s.me.on_schedule;
   const answers = !!s.me && (can(s.me, "approve") || can(s.me, "confirm_sick") || s.me.role === "owner" || s.me.role === "hr"); // owner and HR always see Approvals: every request, answered or waiting
-  const jobsOn = !!s.me && (canManageJobs(s.me.role) || !!s.org?.trade); // managers always, so they can set it up; everyone else once the business has chosen its kind of work
+  const jobsOn = !!s.me && !!s.org?.trade; // Jobs is part of a business that chose a kind of work; a leave-and-schedule business adds it in Manage → Business
   const options = useMemo(() => [
     { id: "overview", label: "Overview", icon: LayoutGrid, iconTone: "travel" as const },
     ...(asks ? [{ id: "timeoff", label: "Time off", icon: CalendarClock, iconTone: "spend" as const }] : []),

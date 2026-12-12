@@ -9,6 +9,7 @@ const MESSAGES: Record<string, string> = {
   builtin_role: "The built-in roles can be renamed but not deleted.",
   role_exists: "You already have a role with that name.",
   bad_approver: "Pick an approver from the people in this business.",
+  bad_trade: "Choose one of the kinds of work in the list.",
   bad_name: "Enter a name for the business (up to 80 characters).",
   too_many: "The free plan has one business. Get a Business Pro plan to start more.",
   plan_ended: "This business is read only because your Business Pro plan ended. Renew the plan to change people again.",

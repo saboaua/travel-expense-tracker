@@ -17,12 +17,11 @@ import { JobSheet } from "@/components/jobs/JobSheet";
 import { MaterialsPanel } from "@/components/jobs/MaterialsPanel";
 import { RevenuePanel } from "@/components/jobs/RevenuePanel";
 import { JobCard } from "@/components/jobs/job-ui";
-import { createClient } from "@/lib/supabase/client";
 import { shortDate } from "@/lib/holidays/format";
-import { canManageJobs, clientRoom, endAfter, jobsMessage, minutesBetween, type Job } from "@/lib/jobs/jobs";
+import { canManageJobs, clientRoom, endAfter, minutesBetween, type Job } from "@/lib/jobs/jobs";
 import { round2 } from "@/lib/jobs/invoice";
 import { useInvoices, useMaterials } from "@/lib/jobs/use-invoices";
-import { TRADES, tradeOf, typeOf } from "@/lib/jobs/trades";
+import { tradeOf, typeOf } from "@/lib/jobs/trades";
 import { useClients, useFields, useJobs, usePeople } from "@/lib/jobs/use-jobs";
 import { FREE_CLIENTS } from "@/lib/leave/plan";
 import type { OrgState } from "@/lib/leave/use-leave";
@@ -33,7 +32,7 @@ type Section = "jobs" | "invoices" | "materials" | "revenue";
 
 /**
  * The jobs of a business: what is booked, for which client, and who does it. Owners, HR and approvers keep the clients and the jobs; everyone else sees the jobs given to them.
- * The owner first picks the kind of work (air conditioning, pool service...), which sets the job types.
+ * The kind of work (air conditioning, pool service...) is chosen when the business is started, or later in Manage → Business; it sets the job types.
  */
 export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) {
   const org = s.org!;
@@ -49,11 +48,6 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   const [bookingOpen, setBookingOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [completing, setCompleting] = useState<Job | null>(null);
-  /** the owner is choosing the kind of work again */
-  const [changing, setChanging] = useState(false);
-  /** the kind of work tapped in the picker; nothing is saved until it is confirmed */
-  const [picked, setPicked] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const jobs = useJobs(org.id, addDaysISO(s.today, -30), addDaysISO(s.today, 90));
@@ -87,35 +81,14 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   }
   const changed = (n?: string) => { if (n) { setNote(n); setError(null); } void invoices.reload(); void materials.reload(); };
 
-  async function pickTrade(id: string | null) {
-    setBusy(true); setError(null);
-    const r = await createClient().rpc("jobs_set_trade", { p_org: org.id, p_trade: id });
-    setBusy(false);
-    if (r.error) return setError(jobsMessage(r.error.message));
-    await s.reload();
-    setChanging(false); setPicked(null);
-  }
-
   if (jobs.setup) return <EmptyState icon={Wrench} tone="projects" title="Jobs are not set up yet" testId="jobs-setup">The owner needs to run supabase/migration_jobs_1.sql in the Supabase SQL Editor.</EmptyState>;
 
-  if (!trade || (changing && owner)) {
+  if (!trade) {
     return (
-      <div className="space-y-3" data-testid="jobs-trade">
-        <Msg error={error} testId="jobs" />
-        {owner ? (
-          <SetupCard icon={Wrench} title="What kind of work do you do?" help={trade ? "Choose a new kind of work and confirm. Cancel clears it, and Jobs stays without a kind of work until you choose one. Jobs you already made keep their type." : "This sets the types of request you can book. You can change it later."} bodyClassName="grid gap-2 sm:grid-cols-2">
-            {TRADES.map((t) => (
-              <Button key={t.id} type="button" variant={(picked ?? trade?.id) === t.id ? "tint" : "outline"} aria-pressed={(picked ?? trade?.id) === t.id} disabled={busy} onClick={() => setPicked(t.id)} className="h-auto min-h-14 flex-col items-start gap-0 whitespace-normal rounded-xl px-3 py-2 text-left" data-testid={`trade-${t.id}`}>
-                <b className="text-[15px]">{t.label}{t.id === trade?.id ? " (current)" : ""}</b><span className="text-[13px] font-normal text-muted-foreground">{t.hint}</span>
-              </Button>
-            ))}
-            <div className="flex gap-2 pt-1 sm:col-span-2">
-              {trade && <Button type="button" variant="outline" className="h-11 flex-1" disabled={busy} onClick={() => void pickTrade(null)} data-testid="trade-cancel">Cancel</Button>}
-              <Button type="button" className="h-11 flex-1" disabled={busy || !picked || picked === trade?.id} onClick={() => picked && void pickTrade(picked)} data-testid="trade-confirm">{picked ? `Use ${TRADES.find((x) => x.id === picked)?.label}` : "Choose one"}</Button>
-            </div>
-          </SetupCard>
-        ) : <EmptyState icon={Wrench} tone="projects" title="Jobs are not set up yet" testId="jobs-wait">Ask the owner to choose the kind of work this business does.</EmptyState>}
-      </div>
+      <EmptyState icon={Wrench} tone="projects" title="Jobs are not on for this business" testId="jobs-trade">
+        {owner ? "Open Manage → Business and choose the kind of work. Jobs, clients, invoices and a booking link are set up for you." : "Ask the owner to turn on Jobs for this business."}
+        {owner && <Button type="button" className="mt-3 h-11" onClick={goManage} data-testid="jobs-turn-on">Open Manage</Button>}
+      </EmptyState>
     );
   }
 
@@ -130,7 +103,6 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
       <Msg error={error} note={note} testId="jobs" />
       <SetupCard icon={Wrench} title="Jobs" help={trade.label} data-testid="jobs-card"
         end={manager ? <HeaderChip>{unlimited ? `${active} clients` : `${active} of ${FREE_CLIENTS} clients`}</HeaderChip> : undefined} bodyClassName="space-y-3">
-        {owner && <Button type="button" variant="ghost" size="sm" className="h-9 justify-start px-2 text-[13px]" onClick={() => setChanging(true)} data-testid="jobs-change-trade">Type of work: {trade.label}. Change</Button>}
         {manager && (
           <Tabs label="Jobs section" semantics="group" size="sm" fullWidth value={section} onChange={(v) => setSection(v as Section)} testIdPrefix="jobs-section"
             options={[{ id: "jobs", label: "Jobs" }, { id: "invoices", label: "Invoices" }, { id: "materials", label: "Materials" }, { id: "revenue", label: "Revenue" }]} />

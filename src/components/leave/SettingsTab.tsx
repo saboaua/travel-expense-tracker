@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, CalendarDays, ListChecks, ShieldCheck } from "lucide-react";
+import { CalendarDays, ListChecks, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -10,7 +10,6 @@ import { SECTIONS, cleanSections, type SectionId } from "@/lib/leave/sections";
 import { Field, Msg, Panel } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
-import { LogoPanel } from "@/components/leave/LogoPanel";
 import type { OrgState } from "@/lib/leave/use-leave";
 
 const MODES = [
@@ -20,10 +19,9 @@ const MODES = [
 ] as const;
 const num = (v: string, max: number) => { if (v.trim() === "") return null; const n = Number(v.replace(",", ".")); return Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n * 2) / 2 : NaN; };
 
-/** The business's name, how requests are approved, and the defaults for new people. */
+/** How requests are approved, and the defaults for new people. */
 export function SettingsTab({ s }: { s: OrgState }) {
   const org = s.org!;
-  const [name, setName] = useState(org.name);
   const [mode, setMode] = useState<string>(org.approval_mode);
   const [days, setDays] = useState(String(org.default_days));
   const [limit, setLimit] = useState(org.carry_limit == null ? "" : String(org.carry_limit));
@@ -36,13 +34,11 @@ export function SettingsTab({ s }: { s: OrgState }) {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const n = name.replace(/\s+/g, " ").trim();
     const d = num(days, 100), c = num(limit, 100);
-    if (!n) return setError("Enter a name for the business.");
     if (d == null || Number.isNaN(d)) return setError("Default days must be a number from 0 to 100.");
     if (c != null && Number.isNaN(c)) return setError("The carry-forward limit must be a number from 0 to 100, or empty for no limit.");
     setBusy(true); setError(null); setNote(null);
-    const r = await createClient().from("leave_orgs").update({ name: n.slice(0, 80), approval_mode: mode, default_days: d, carry_limit: c, carry_all: carryAll, ...(owner ? { hr_sections: hr } : {}) }).eq("id", org.id);
+    const r = await createClient().from("leave_orgs").update({ approval_mode: mode, default_days: d, carry_limit: c, carry_all: carryAll, ...(owner ? { hr_sections: hr } : {}) }).eq("id", org.id);
     setBusy(false);
     if (r.error) return setError(leaveMessage(leaveCode(r.error.message)));
     setNote("Saved.");
@@ -51,12 +47,8 @@ export function SettingsTab({ s }: { s: OrgState }) {
 
   return (
     <div className="space-y-3">
-    {owner && <LogoPanel s={s} />}
     <form onSubmit={save} className="space-y-3" data-testid="leave-settings">
       <Msg error={error} note={note} testId="settings" />
-      <Panel icon={Building2} title="Business" hint="The name your people see">
-        <Field id="ls-name" label="Name"><Input id="ls-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="h-12" data-testid="ls-name" /></Field>
-      </Panel>
       <Panel icon={ListChecks} title="How requests are approved" hint="Day counts and balance checks apply in every mode.">
         <Field id="ls-mode" label="Approval"><Select id="ls-mode" value={mode} onChange={(e) => setMode(e.target.value)} className="h-12" data-testid="ls-mode">{MODES.map((m) => <option key={m.id} value={m.id} disabled={m.paid && !s.features.self_approve && org.approval_mode !== m.id}>{m.label}{m.paid && !s.features.self_approve ? " (business plan)" : ""}</option>)}</Select></Field>
       </Panel>
