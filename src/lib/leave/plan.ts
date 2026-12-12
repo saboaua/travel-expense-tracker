@@ -27,6 +27,20 @@ export function resolveFeatures(plan: PlanRow | null | undefined, overrides: rea
   return out;
 }
 
+/** The database's own answer to "what can this business use" (leave_features), or the local working-out when the database has not got it yet (SQL not run). The database is the one that enforces, so its answer wins. */
+export function featuresFrom(server: unknown, fallback: Record<FeatureKey, boolean>): Record<FeatureKey, boolean> {
+  if (!server || typeof server !== "object") return fallback;
+  const o = server as Record<string, unknown>;
+  const out = { ...fallback };
+  for (const f of FEATURES) if (typeof o[f.key] === "boolean") out[f.key] = o[f.key] as boolean;
+  return out;
+}
+/** The places the database allows, or the local working-out. */
+export const placesFrom = (server: unknown, fallback: number): number => {
+  const n = server && typeof server === "object" ? (server as Record<string, unknown>)._places : null;
+  return typeof n === "number" && n > 0 ? n : fallback;
+};
+
 export const FREE_PLACES = 4;
 /** How many people can be on the schedule. A paid plan sets it (or is wide open), an admin grant can raise a free business, else the free number. */
 export function placesLimit(plan: PlanRow | null | undefined, freePlaces: number, today: string): number {

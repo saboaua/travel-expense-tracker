@@ -39,6 +39,12 @@ export const PLAN_FEATURES: PlanFeature[] = [
   { id: "leave_many", label: "More than one business", group: "business", tier: "business" },
   { id: "leave_approval", label: "Self-approve and mixed approval", group: "business", tier: "business" },
   { id: "leave_audit", label: "Full audit log, logo on exports", group: "business", tier: "business" },
+  { id: "jobs_free", label: "Jobs and up to 10 clients", group: "business", tier: "free" },
+  { id: "schedule_tools", label: "Schedule tools: copy a week to the next", group: "business", tier: "business" },
+  { id: "jobs_invoicing", label: "Invoices, receipts and a materials list", group: "business", tier: "business" },
+  { id: "jobs_revenue", label: "Monthly revenue and client statements", group: "business", tier: "business" },
+  { id: "jobs_booking", label: "Client booking link", group: "business", tier: "business" },
+  { id: "jobs_clients", label: "Unlimited clients", group: "business", tier: "business" },
 ];
 
 export const rankOf = (t: Tier) => TIER_RANK[t];

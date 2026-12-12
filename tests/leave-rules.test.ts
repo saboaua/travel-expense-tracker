@@ -1,7 +1,7 @@
 import { rangeText } from "../src/lib/leave/format";
 import { eachDay, fmtDays, halvesToDays, hasMiddle, isWeekend, partsOverlap, requestLines, totalHalves, validParts, type DayPart } from "../src/lib/leave/days";
 import { ASSIGNABLE_ROLES, can, canEditBalanceOf, canManage, offersApproveNow, selfApproves } from "../src/lib/leave/permissions";
-import { inviteState, paidActive, placesLimit, placesUsed, resolveFeatures } from "../src/lib/leave/plan";
+import { featuresFrom, placesFrom, inviteState, paidActive, placesLimit, placesUsed, resolveFeatures } from "../src/lib/leave/plan";
 import { balanceOf, proRate } from "../src/lib/leave/allowance";
 
 let failed = 0;
@@ -111,5 +111,11 @@ eq(balanceOf([{ kind: "allowance", days: 20 }, { kind: "taken", days: -3 }], 2.5
 eq(balanceOf([{ kind: "allowance", days: 10 }, { kind: "giveback", days: 1 }, { kind: "adjust", days: -2 }]).left, 9, "give-backs and adjustments");
 
 eq([offersApproveNow("approvers", { role: "owner" }), offersApproveNow("mixed", { role: "hr", approves_own: true }), offersApproveNow("mixed", { role: "hr" }), offersApproveNow("approvers", { role: "hr", approves_own: true })], [true, true, false, false], "who is offered Approve right away");
+{
+  const local = resolveFeatures(free, [], today);
+  eq(featuresFrom({ export: true, invoicing: true, booking: true, jobs_unlimited: true, _places: 1000 }, local), { ...local, export: true, invoicing: true, booking: true, jobs_unlimited: true }, "the database's answer wins over the local working-out");
+  eq([featuresFrom(null, local), featuresFrom("x", local), featuresFrom({ export: "yes" }, local)], [local, local, local], "without a usable answer the local one stays");
+  eq([placesFrom({ _places: 25 }, 4), placesFrom({}, 4), placesFrom(null, 4), placesFrom({ _places: 0 }, 4)], [25, 4, 4, 4], "places from the database, else local");
+}
 console.log(failed ? `${failed} FAILED` : "all passed");
 process.exit(failed ? 1 : 0);

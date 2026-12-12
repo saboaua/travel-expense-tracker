@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { leaveCode } from "@/lib/leave/errors";
 import { balanceOf, type LedgerLine } from "@/lib/leave/allowance";
 import type { Role } from "@/lib/leave/permissions";
-import { FREE_PLACES, placesLimit, placesUsed, resolveFeatures, type FeatureKey, type PlanRow } from "@/lib/leave/plan";
+import { FREE_PLACES, featuresFrom, placesFrom, placesLimit, placesUsed, resolveFeatures, type FeatureKey, type PlanRow } from "@/lib/leave/plan";
 import { NO_PLAN, type MyBusinessPlan } from "@/lib/leave/business-plans";
 import { todayISO } from "@/lib/utils";
 import type { DayPart } from "@/lib/leave/days";
@@ -134,7 +134,7 @@ export function useLeaveOrg(orgId: string): OrgState {
       const uid = session?.user.id;
       const year = Number(today.slice(0, 4));
       await runJobs(orgId); // adds what is due (closed days, new year, bonus); harmless to repeat
-      const [org, members, holidays, closed, rules, plan, over, free, ledger, reqs, wait, sickRows, sickWait, roleRows, names] = await Promise.all([
+      const [org, members, holidays, closed, rules, plan, over, free, ledger, reqs, wait, sickRows, sickWait, roleRows, names, now] = await Promise.all([
         supabase.from("leave_orgs").select(ORG_COLS).eq("id", orgId).maybeSingle(),
         loadMembers(supabase, orgId),
         supabase.from("leave_holidays").select("id, holiday_date, name, region, source").eq("org_id", orgId).gte("holiday_date", `${year}-01-01`).order("holiday_date", { ascending: true }).limit(800),
@@ -150,6 +150,7 @@ export function useLeaveOrg(orgId: string): OrgState {
         supabase.rpc("leave_sick_waiting", { p_org: orgId }),
         supabase.from("leave_roles").select("id, name, base, can_approve, can_export, approves_own, builtin").eq("org_id", orgId).order("name", { ascending: true }).limit(100),
         supabase.rpc("leave_member_names", { p_org: orgId }), // an error here (SQL not run yet) just means no profile names
+        supabase.rpc("leave_features", { p_org: orgId }), // what the database says this business can use; an error (SQL not run yet) falls back to working it out here
       ]);
       if (!alive.current) return;
       if (org.error) return setS((p) => ({ ...p, loading: false, setup: leaveCode(org.error!.message) === "setup" }));
@@ -157,6 +158,7 @@ export function useLeaveOrg(orgId: string): OrgState {
       const profile = new Map(((names.data ?? []) as { member_id: string; first_name: string | null; last_name: string | null }[]).map((n) => [n.member_id, n]));
       const list = ((members.data ?? []) as unknown as MemberRow[]).map((m) => ({ ...m, profile_first: profile.get(m.id)?.first_name ?? null, profile_last: profile.get(m.id)?.last_name ?? null }));
       const pl = (plan.data as unknown as PlanRow | null) ?? null;
+      const live = now.error ? null : (now.data as Record<string, unknown> | null);
       const freePlaces = Number((free.data as { free_places?: number } | null)?.free_places ?? FREE_PLACES);
       const allowance = new Map<string, number>(), carried = new Map<string, number>();
       const lines = (ledger.data ?? []) as unknown as { member_id: string; kind: LedgerLine["kind"]; days: number }[];
@@ -166,8 +168,8 @@ export function useLeaveOrg(orgId: string): OrgState {
       setS({
         loading: false, setup: false, missing: !o || !me, today, org: o, me, members: list,
         holidays: ((holidays.data ?? []) as unknown as HolidayRow[]), closed: ((closed.data ?? []) as unknown as ClosedRow[]), rules: ((rules.data ?? []) as unknown as NoticeRule[]), roles: ((roleRows.data ?? []) as unknown as RoleRow[]),
-        plan: pl, requests: ((reqs.data ?? []) as unknown as RequestRow[]).map((r) => ({ ...r, days: Number(r.days) })), waiting: Number(wait.data ?? 0), sick: ((sickRows.data ?? []) as unknown as SickRow[]).map((r) => ({ ...r, days: Number(r.days) })), sickWaiting: Number(sickWait.data ?? 0), mine, ledger: lines.map((l) => ({ member_id: l.member_id, kind: l.kind, days: Number(l.days) })), features: resolveFeatures(pl, (over.data ?? []) as unknown as { feature: FeatureKey; enabled: boolean }[], today),
-        used: placesUsed(list, new Date()), limit: placesLimit(pl, freePlaces, today), allowance, carried,
+        plan: pl, requests: ((reqs.data ?? []) as unknown as RequestRow[]).map((r) => ({ ...r, days: Number(r.days) })), waiting: Number(wait.data ?? 0), sick: ((sickRows.data ?? []) as unknown as SickRow[]).map((r) => ({ ...r, days: Number(r.days) })), sickWaiting: Number(sickWait.data ?? 0), mine, ledger: lines.map((l) => ({ member_id: l.member_id, kind: l.kind, days: Number(l.days) })), features: featuresFrom(live, resolveFeatures(pl, (over.data ?? []) as unknown as { feature: FeatureKey; enabled: boolean }[], today)),
+        used: placesUsed(list, new Date()), limit: placesFrom(live, placesLimit(pl, freePlaces, today)), allowance, carried,
       });
     } catch { if (alive.current) setS((p) => ({ ...p, loading: false })); }
   }, [orgId, today]);

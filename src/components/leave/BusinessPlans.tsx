@@ -16,10 +16,11 @@ import { withColumnFallback } from "@/lib/columns";
 import { PAYMENT_BASE_COLS, PAYMENT_BASE_SETTINGS_COLS, PAYMENT_COLS, PAYMENT_SETTINGS_COLS, userReference, type PayPeriod, type PaymentSettings, type PlanPayment } from "@/lib/payments";
 import { BUSINESS_PLAN_COLS, businessesText, onSale, placesText, planMonthsFree, planPeriods, planPrice, type BusinessPlan } from "@/lib/leave/business-plans";
 import { useMyBusinessPlan } from "@/lib/leave/use-leave";
+import { PLAN_FEATURES } from "@/lib/plan-tiers";
 import { cn, formatDate } from "@/lib/utils";
 
 const pick = "h-auto flex-1 flex-col items-stretch justify-start whitespace-normal rounded-2xl border-2 p-3 text-left font-normal md:h-auto";
-const FEATURES = ["More than one business", "Excel and PDF export", "AI receipt scans", "Self-approve and mixed approval", "Full audit log"];
+const FEATURES = ["More than one business", "Excel and PDF export", "AI receipt scans", "Self-approve and mixed approval", "Full audit log", ...PLAN_FEATURES.filter((f) => f.tier === "business" && (f.id === "schedule_tools" || f.id.startsWith("jobs_"))).map((f) => f.label)];
 
 /** Pick a Business Pro plan and pay for it the same way as Pro: bank transfer with a reference, or Bitcoin. The admin confirms when the money is in. */
 export function BusinessPlans() {
