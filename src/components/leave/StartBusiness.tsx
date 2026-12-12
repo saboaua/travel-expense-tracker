@@ -11,6 +11,7 @@ import { Field, Msg } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { COUNTRIES } from "@/lib/holidays/countries";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /** Start a business: the free plan has one, a Business Pro plan adds more. A business holds its vacation and sick leave and its work schedule. Used wherever a business can be started. */
 export function StartBusiness({ canStart, onClose, onCreated }: { canStart: boolean; onClose: () => void; onCreated: () => void | Promise<void> }) {
@@ -40,7 +41,7 @@ export function StartBusiness({ canStart, onClose, onCreated }: { canStart: bool
           <Msg error={error} />
           <Field id="leave-name" label="Business name"><Input id="leave-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="h-12" data-testid="leave-name" /></Field>
           <Field id="leave-country" label="Country for national holidays"><Select id="leave-country" value={country} onChange={(e) => setCountry(e.target.value)} className="h-12">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</Select></Field>
-          <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={onSchedule} onChange={(e) => setOnSchedule(e.target.checked)} className="h-5 w-5" data-testid="leave-me-on" /> Include me on the schedule</label>
+          <Checkbox checked={onSchedule} onChange={(e) => setOnSchedule(e.target.checked)} data-testid="leave-me-on">Include me on the schedule</Checkbox>
           <Button type="submit" className="h-11 w-full" disabled={busy} data-testid="leave-create-btn">Create business</Button>
         </form>
       ) : (

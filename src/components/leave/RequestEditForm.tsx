@@ -7,6 +7,7 @@ import { Field } from "@/components/leave/parts";
 import { RangePicker } from "@/components/leave/RangePicker";
 import { fmtDays, isIsoDate, hasMiddle, requestLines, totalHalves, validParts, type DayPart } from "@/lib/leave/days";
 import { rangeText } from "@/lib/leave/format";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export type EditValues = { from: string; to: string; fromPart: DayPart; toPart: DayPart; midPart: DayPart; note: string; /** "Approve right away" ticked (only when the form offers it) */ approveNow?: boolean };
 type Initial = { from_date: string; from_part: DayPart; to_date: string; to_part: DayPart; mid_part?: DayPart; note: string | null };
@@ -59,7 +60,7 @@ export function RequestEditForm({ initial, holidays, closed, left, minDate, onSa
       {intro && <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground" data-testid="ed-intro">{intro}</p>}
       <RangePicker idPrefix={idPrefix} testPrefix="ed" from={from} to={to} fromPart={fromPart} toPart={toPart} midPart={midPart} onRange={(f, t) => { setFrom(f); setTo(t); }} onFromPart={setFromPart} onToPart={setToPart} onMidPart={setMidPart} today={minDate ?? from} bounds={minDate ? { min: minDate } : undefined} holidays={holidays} closed={closed} lines={lines} />
       <Field id={id("note")} label="Note (optional)"><Input id={id("note")} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="ed-note" /></Field>
-      {offerApproveNow && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={approveNow} onChange={(e) => setApproveNow(e.target.checked)} className="h-5 w-5" data-testid="ed-approve-now" /> Approve right away</label>}
+      {offerApproveNow && <Checkbox checked={approveNow} onChange={(e) => setApproveNow(e.target.checked)} data-testid="ed-approve-now">Approve right away</Checkbox>}
       {ready && (
         <div className="rounded-xl bg-muted p-3 text-sm" aria-live="polite" data-testid="ed-preview">
           <b className="block text-[15px]" data-testid="ed-days">{fmtDays(days)} {days === 1 ? "day" : "days"} will come off</b>

@@ -28,6 +28,7 @@ import { browserBlobs } from "@/lib/offline-store";
 import { deleteRow, makeRowApi, saveRow } from "@/lib/row-outbox";
 import { useConfirm } from "@/components/ui/confirm";
 import { PAGE_WIDTH } from "@/components/layout/PageShell";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /** Add a bill, or change one (?id=). Saves on this phone first, so it works with no signal. */
 export function UtilityBillForm() {
@@ -248,11 +249,11 @@ export function UtilityBillForm() {
                 <div className="mt-3 space-y-2">
                   <label htmlFor="ub-auto-day" className="block text-xs text-muted-foreground">Payment day of the month <span>(short months use the last day)</span></label>
                   <Select id="ub-auto-day" value={autoDay} onChange={(e) => setAutoDay(e.target.value)}>{Array.from({ length: 31 }, (_, i) => <option key={i + 1} value={String(i + 1)}>{i + 1}</option>)}</Select>
-                  <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={autoEvery} onChange={(e) => setAutoEvery(e.target.checked)} className="h-5 w-5" data-testid="ub-auto-every" />Every month for {kindLabel(kind)}</label>
+                  <Checkbox checked={autoEvery} onChange={(e) => setAutoEvery(e.target.checked)} data-testid="ub-auto-every">Every month for {kindLabel(kind)}</Checkbox>
                   <p className="text-xs text-muted-foreground">On that day the bill is marked paid by itself and counts in that month.</p>
                 </div>
               ) : savedDay ? (
-                <label className="mt-2 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={stopEvery} onChange={(e) => setStopEvery(e.target.checked)} className="h-5 w-5" />Stop automatic payment for every {kindLabel(kind)} bill</label>
+                <Checkbox className="mt-2" checked={stopEvery} onChange={(e) => setStopEvery(e.target.checked)}>Stop automatic payment for every {kindLabel(kind)} bill</Checkbox>
               ) : null}
             </div>)}
         </div>

@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { useLimits } from "@/lib/use-limits";
 import { featureTier, planReaches, upgradePath } from "@/lib/limits";
 import { PROGRAMS, programOf, type AccountSettings, type ProgramId } from "@/lib/accounting";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export type ExportScope = { scope: "trip" | "bproject" | "year" | "month"; id?: string; year?: string; month?: string };
 type Preview = { label: string; programName: string; currency: string; expenses: number; already: number; entries: number; lines: number; debit: number; credit: number; balanced: boolean; missing: string[]; skippedNoUsd: number; categories: string[]; settings: AccountSettings; setupDone: boolean; ready: boolean };
@@ -123,7 +124,7 @@ export function AccountingExport({ target, className, children }: { target: Expo
               <p className="text-xs text-muted-foreground">Amounts are booked in USD. Expenses in another currency keep the original amount and rate in the description.</p>
               {pv.skippedNoUsd > 0 && <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-300"><TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{pv.skippedNoUsd} expense{pv.skippedNoUsd === 1 ? " has" : "s have"} no USD value and {pv.skippedNoUsd === 1 ? "is" : "are"} left out.</p>}
               {pv.already > 0 && (
-                <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={skip} onChange={(e) => { setSkip(e.target.checked); void load(program, e.target.checked); setDownloaded(false); }} data-testid="accounting-skip" />Skip expenses already exported</label>
+                <Checkbox checked={skip} onChange={(e) => { setSkip(e.target.checked); void load(program, e.target.checked); setDownloaded(false); }} data-testid="accounting-skip">Skip expenses already exported</Checkbox>
               )}
               {pv.entries === 0 ? <Alert variant="info">Nothing new to export.</Alert> : (
                 <a href={`/api/accounting/export?${qs(target, program, { skip: skip ? "1" : "0" })}`} download onClick={() => setDownloaded(true)} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-base font-bold text-primary-foreground" data-testid="accounting-download">

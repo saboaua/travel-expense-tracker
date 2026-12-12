@@ -12,6 +12,7 @@ import { Check, Crown, Lock, Briefcase, Users, List, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { extendedEndsOn, planSummary, type ManualPeriod, type PlanRow } from "@/lib/plans";
 import { METHOD_LABEL, priceFor, userReference, type PayMethod, type PaymentSettings } from "@/lib/payments";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type Biz = { plan_name: string; ends_on: string | null; source: string };
 type BizPlan = { id: string; name: string; businesses: number; seats: number | null };
@@ -145,7 +146,7 @@ export default function AdminPlansPage() {
           )}
           {(period === "monthly" || period === "yearly") && (
             <div className="space-y-3 rounded-xl border p-3" data-testid="plan-payment">
-              <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" className="h-5 w-5" checked={got} onChange={(e) => setGot(e.target.checked)} data-testid="plan-got-paid" />Payment received for this plan</label>
+              <Checkbox className="font-semibold" checked={got} onChange={(e) => setGot(e.target.checked)} data-testid="plan-got-paid">Payment received for this plan</Checkbox>
               {got && (
                 <>
                   <div className="grid grid-cols-2 gap-3">

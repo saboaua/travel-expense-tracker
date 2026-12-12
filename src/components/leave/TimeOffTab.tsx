@@ -22,6 +22,7 @@ import { personName } from "@/lib/leave/person";
 import { can, offersApproveNow } from "@/lib/leave/permissions";
 import { leaveMessage } from "@/lib/leave/errors";
 import type { OrgState, RequestRow } from "@/lib/leave/use-leave";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const WHY: Record<string, string> = { weekend: "weekend", holiday: "holiday", closed: "company closed" };
 export const postRequest = async (body: Record<string, unknown>): Promise<{ ok: true; status?: string } | { ok: false; error: string }> => {
@@ -147,7 +148,7 @@ function VacationPanel({ s, prefill }: { s: OrgState; prefill?: { from: string; 
           )}
           <RangePicker idPrefix="to" testPrefix="to" from={from} to={to} fromPart={fromPart} toPart={toPart} midPart={midPart} onRange={(f, t) => { setFrom(f); setTo(t); }} onFromPart={setFromPart} onToPart={setToPart} onMidPart={setMidPart} today={s.today} bounds={own ? { min: s.today } : undefined} holidays={holidays} closed={closed} lines={lines} />
           <Field id="to-note" label="Note (optional)"><Input id="to-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="h-12" data-testid="to-note" /></Field>
-          {own && offersApproveNow(s.features.self_approve && s.org ? s.org.approval_mode : "approvers", me) && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={approveNow} onChange={(e) => setApproveNow(e.target.checked)} className="h-5 w-5" data-testid="to-approve-now" /> Approve right away</label>}
+          {own && offersApproveNow(s.features.self_approve && s.org ? s.org.approval_mode : "approvers", me) && <Checkbox checked={approveNow} onChange={(e) => setApproveNow(e.target.checked)} data-testid="to-approve-now">Approve right away</Checkbox>}
           {ready && (
             <div className="rounded-xl bg-muted p-3 text-sm" data-testid="to-preview" aria-live="polite">
               <b className="block text-[15px]" data-testid="to-days">{fmtDays(days)} {days === 1 ? "day" : "days"} will come off</b>

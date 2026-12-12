@@ -24,6 +24,7 @@ import { EditIdentity, NameInputs } from "@/components/leave/PersonFields";
 import { initialsOf } from "@/lib/leave/card";
 import { RolesPanel, roleChoices, roleExtras, roleOf } from "@/components/leave/RolesPanel";
 import type { MemberRow, OrgState } from "@/lib/leave/use-leave";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const nameOf = personName;
 const toNum = (v: string): number | null => { if (v.trim() === "") return null; const n = Number(v.replace(",", ".")); return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 2) / 2 : NaN; };
@@ -189,7 +190,7 @@ export function PeopleTab({ s }: { s: OrgState }) {
             <Field id="lp-days" label="Days a year"><Input id="lp-days" inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} className="h-12" data-testid="lp-days" /></Field>
           </div>
           <Field id="lp-approver" label="Who approves their requests"><Select id="lp-approver" value={approver} onChange={(e) => setApprover(e.target.value)} className="h-12" data-testid="lp-approver"><option value="">Nobody yet</option>{approvers.map((a) => <option key={a.id} value={a.id}>{nameOf(a)}</option>)}</Select></Field>
-          {!linkOnly && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={onSchedule} onChange={(e) => setOnSchedule(e.target.checked)} className="h-5 w-5" /> On the vacation schedule</label>}
+          {!linkOnly && <Checkbox checked={onSchedule} onChange={(e) => setOnSchedule(e.target.checked)}>On the vacation schedule</Checkbox>}
           <Button type="submit" className="h-11 w-full" disabled={busy || !email.trim()} data-testid="lp-add">{linkOnly ? "Add and create link" : "Add and send invite"}</Button>
         </Panel>
       </form>
@@ -261,9 +262,9 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
         {isLink && <p className="text-xs text-muted-foreground">Link people never approve requests. Use the buttons on their row for the link and the code.</p>}
         {!isLink && <>
         {fixed && <p className="text-xs text-muted-foreground">These come from the role{roleExtras(fixed) ? ` (${roleExtras(fixed)})` : ""}. Change them in Roles.</p>}
-        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={fixed ? fixed.can_approve : canApprove} disabled={!!fixed} onChange={(e) => setCanApprove(e.target.checked)} className="h-5 w-5" /> Can approve</label>
-        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={fixed ? fixed.can_export : canExport} disabled={!!fixed} onChange={(e) => setCanExport(e.target.checked)} className="h-5 w-5" /> Can export</label>
-        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={fixed ? fixed.approves_own : approvesOwn} disabled={!!fixed} onChange={(e) => setApprovesOwn(e.target.checked)} className="h-5 w-5" /> Approves own requests</label>
+        <Checkbox checked={fixed ? fixed.can_approve : canApprove} disabled={!!fixed} onChange={(e) => setCanApprove(e.target.checked)}>Can approve</Checkbox>
+        <Checkbox checked={fixed ? fixed.can_export : canExport} disabled={!!fixed} onChange={(e) => setCanExport(e.target.checked)}>Can export</Checkbox>
+        <Checkbox checked={fixed ? fixed.approves_own : approvesOwn} disabled={!!fixed} onChange={(e) => setApprovesOwn(e.target.checked)}>Approves own requests</Checkbox>
         {approvesOwn && s.org && s.org.approval_mode !== "mixed" && s.org.approval_mode !== "self" && (
           <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-50" data-testid="approves-own-hint">
             This only works when requests are set to <b>Mixed</b>. They are set to &ldquo;Approvers answer every request&rdquo; now, so {same ? "your" : "this person’s"} requests still wait for another approver. Change it in Settings, under how requests are approved (a plan feature).
@@ -274,7 +275,7 @@ function EditPerson({ s, m, same, year, onDone, onError }: { s: OrgState; m: Mem
           </p>
         )}
         </>}
-        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={onSchedule} onChange={(e) => setOnSchedule(e.target.checked)} className="h-5 w-5" /> On the vacation schedule</label>
+        <Checkbox checked={onSchedule} onChange={(e) => setOnSchedule(e.target.checked)}>On the vacation schedule</Checkbox>
       </div>
       <Field id={`e-appr-${m.id}`} label="Who approves their requests"><Select id={`e-appr-${m.id}`} value={approver} onChange={(e) => setApprover(e.target.value)} className="h-12"><option value="">Nobody yet</option>{approvers.map((a) => <option key={a.id} value={a.id}>{nameOf(a)}</option>)}</Select></Field>
       {balanceOk ? (

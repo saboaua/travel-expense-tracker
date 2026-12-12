@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase/client";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 import { ASSIGNABLE_ROLES, ROLE_LABEL, isRole, type Role } from "@/lib/leave/permissions";
 import type { OrgState, RoleRow } from "@/lib/leave/use-leave";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /** What a role lets a person do, in plain words. */
 export const roleExtras = (r: Pick<RoleRow, "can_approve" | "can_export" | "approves_own">) => [r.can_approve && "can approve", r.can_export && "can export", r.approves_own && "approves own"].filter(Boolean).join(", ");
@@ -102,9 +103,9 @@ function RoleSheet({ s, role, onClose, onSaved }: { s: OrgState; role: RoleRow |
         <Field id="role-base" label="Works like"><Select id="role-base" value={base} disabled={!!role?.builtin} onChange={(e) => isRole(e.target.value) && setBase(e.target.value)} className="h-12" data-testid="role-base">{bases.map((b) => <option key={b} value={b}>{ROLE_LABEL[b]}</option>)}</Select></Field>
         <p className="text-xs text-muted-foreground">{role?.builtin ? "Its permissions stay as they are. You can rename it and set the extras a person starts with when you give them this role." : base === "hr" ? "Manages people, days, holidays and what HR is allowed to open." : base === "approver" ? "Answers requests and confirms sick leave." : base === "view" ? "Sees the team calendar only." : "Asks for time off and reports sick leave."}</p>
         <div className="space-y-1 text-sm">
-          {!view && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={canApprove} onChange={(e) => setCanApprove(e.target.checked)} className="h-5 w-5" /> Can approve</label>}
-          <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={canExport} onChange={(e) => setCanExport(e.target.checked)} className="h-5 w-5" /> Can export</label>
-          {!view && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={approvesOwn} onChange={(e) => setApprovesOwn(e.target.checked)} className="h-5 w-5" /> Approves own requests</label>}
+          {!view && <Checkbox checked={canApprove} onChange={(e) => setCanApprove(e.target.checked)}>Can approve</Checkbox>}
+          <Checkbox checked={canExport} onChange={(e) => setCanExport(e.target.checked)}>Can export</Checkbox>
+          {!view && <Checkbox checked={approvesOwn} onChange={(e) => setApprovesOwn(e.target.checked)}>Approves own requests</Checkbox>}
         </div>
         <Button className="h-11 w-full" disabled={busy} onClick={() => void save()} data-testid="role-save">Save role</Button>
       </div>
