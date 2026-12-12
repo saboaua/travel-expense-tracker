@@ -76,6 +76,7 @@ export function jobsMessage(raw?: string | null): string {
   if (/not_allowed|row-level security|permission denied/i.test(raw)) return "Only owners, HR and approvers can change jobs and clients.";
   if (/violates foreign key/i.test(raw)) return "This client has jobs. Archive the client instead of deleting.";
   if (/field_required/.test(raw)) return "Fill in the fields marked required.";
+  if (/job_plans|jobs_plan_/.test(raw)) return "Repeating visits are not set up yet. Ask the owner to run supabase/migration_jobs_9.sql in the Supabase SQL Editor.";
   if (/too_many_assets/.test(raw)) return "A client can have up to 30 of these. Archive one you no longer service.";
   if (/job_assets|asset_id|jobs_asset_of/.test(raw)) return "This part is not set up yet. Ask the owner to run supabase/migration_jobs_8.sql in the Supabase SQL Editor.";
   if (/job_cancelled/.test(raw)) return "This job was cancelled.";

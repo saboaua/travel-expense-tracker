@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { CLIENT_COLS, type Job, type JobClient } from "@/lib/jobs/jobs";
 import { ASSET_COLS, type JobAsset } from "@/lib/jobs/assets";
+import { PLAN_COLS, type JobPlan } from "@/lib/jobs/plans";
 import { FIELD_COLS, type JobField } from "@/lib/jobs/fields";
 
 /** The jobs of a stretch of days (a manager gets all, anyone else their own). Without the migration `setup` is true. */
@@ -81,4 +82,26 @@ export function useAssets(orgId: string, enabled: boolean) {
   }, [orgId, enabled]);
   useEffect(() => { void reload(); }, [reload]);
   return { assets, reload };
+}
+
+/** The repeating visits of a business (managers only). Making the upcoming visits is done once when the list opens. */
+export function usePlans(orgId: string, enabled: boolean, makeVisits: boolean, onMade?: () => void) {
+  const [plans, setPlans] = useState<JobPlan[]>([]);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const reload = useCallback(async () => {
+    if (!enabled) return setPlans([]);
+    try {
+      const r = await createClient().from("job_plans").select(PLAN_COLS).eq("org_id", orgId).eq("active", true).order("start_time").limit(1000);
+      if (alive.current) setPlans(r.error ? [] : ((r.data ?? []) as unknown as JobPlan[]));
+    } catch { /* a missing table reads as no plans */ }
+  }, [orgId, enabled]);
+  useEffect(() => { void reload(); }, [reload]);
+  const filled = useRef(false);
+  useEffect(() => {
+    if (!enabled || !makeVisits || filled.current) return;
+    filled.current = true;
+    void createClient().rpc("jobs_plan_fill", { p_org: orgId }).then((r) => { if (!r.error && typeof r.data === "number" && r.data > 0) onMade?.(); });
+  }, [orgId, enabled, makeVisits, onMade]);
+  return { plans, reload };
 }

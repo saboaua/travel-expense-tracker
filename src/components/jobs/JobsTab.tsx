@@ -15,20 +15,22 @@ import { InvoicesPanel } from "@/components/jobs/InvoicesPanel";
 import type { InvoiceStart } from "@/components/jobs/InvoiceSheet";
 import { JobSheet } from "@/components/jobs/JobSheet";
 import { MaterialsPanel } from "@/components/jobs/MaterialsPanel";
+import { PlansPanel } from "@/components/jobs/PlansPanel";
 import { RevenuePanel } from "@/components/jobs/RevenuePanel";
-import { JobCard } from "@/components/jobs/job-ui";
+import { GoButtons, JobCard } from "@/components/jobs/job-ui";
 import { shortDate } from "@/lib/holidays/format";
 import { canManageJobs, clientRoom, endAfter, minutesBetween, type Job } from "@/lib/jobs/jobs";
 import { round2 } from "@/lib/jobs/invoice";
 import { useInvoices, useMaterials } from "@/lib/jobs/use-invoices";
 import { tradeOf, typeOf } from "@/lib/jobs/trades";
-import { useAssets, useClients, useFields, useJobs, usePeople } from "@/lib/jobs/use-jobs";
+import { useAssets, useClients, useFields, useJobs, usePeople, usePlans } from "@/lib/jobs/use-jobs";
+import { nextStop } from "@/lib/jobs/plans";
 import { FREE_CLIENTS } from "@/lib/leave/plan";
 import type { OrgState } from "@/lib/leave/use-leave";
 import { addDaysISO } from "@/lib/utils";
 
 type Range = "today" | "upcoming" | "past";
-type Section = "jobs" | "invoices" | "materials" | "revenue";
+type Section = "jobs" | "routes" | "invoices" | "materials" | "revenue";
 
 /**
  * The jobs of a business: what is booked, for which client, and who does it. Owners, HR and approvers keep the clients and the jobs; everyone else sees the jobs given to them.
@@ -55,6 +57,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   const people = usePeople(org.id, manager);
   const fields = useFields(org.id);
   const assets = useAssets(org.id, manager);
+  const plans = usePlans(org.id, manager, manager && s.features.routes, () => void jobs.reload());
   const unlimited = s.features.jobs_unlimited;
   const pro = s.features.invoicing;
   const invoices = useInvoices(org.id, manager && pro);
@@ -66,6 +69,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
     const list = jobs.jobs.filter((j) => (range === "today" ? j.job_date === s.today : range === "upcoming" ? j.job_date > s.today : j.job_date < s.today));
     return range === "past" ? [...list].reverse() : list;
   }, [jobs.jobs, range, s.today]);
+  const next = useMemo(() => nextStop(jobs.jobs.filter((j) => j.job_date === s.today)), [jobs.jobs, s.today]);
   const requests = useMemo(() => jobs.jobs.filter((j) => j.status === "requested" && j.job_date >= s.today), [jobs.jobs, s.today]);
   const groups = useMemo(() => {
     const m = new Map<string, Job[]>();
@@ -106,9 +110,10 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
         end={manager ? <HeaderChip>{unlimited ? `${active} clients` : `${active} of ${FREE_CLIENTS} clients`}</HeaderChip> : undefined} bodyClassName="space-y-3">
         {manager && (
           <Tabs label="Jobs section" semantics="group" size="sm" fullWidth value={section} onChange={(v) => setSection(v as Section)} testIdPrefix="jobs-section"
-            options={[{ id: "jobs", label: "Jobs" }, { id: "invoices", label: "Invoices" }, { id: "materials", label: "Materials" }, { id: "revenue", label: "Revenue" }]} />
+            options={[{ id: "jobs", label: "Jobs" }, { id: "routes", label: "Routes" }, { id: "invoices", label: "Invoices" }, { id: "materials", label: "Materials" }, { id: "revenue", label: "Revenue" }]} />
         )}
-        {section === "invoices" && manager ? (pro ? <InvoicesPanel key={invoiceStart ? "start" : "plain"} org={org} owner={owner} clients={clients.clients} materials={materials.materials} invoices={invoices.invoices} start={invoiceStart} onStartUsed={() => setInvoiceStart(null)} onChanged={changed} /> : lockedPanel)
+        {section === "routes" && manager ? <PlansPanel orgId={org.id} trade={org.trade ?? null} pro={s.features.routes} today={s.today} clients={clients.clients} assets={assets.assets} people={people} plans={plans.plans} onChanged={(n) => { if (n) { setNote(n); setError(null); } void plans.reload(); void jobs.reload(); }} />
+          : section === "invoices" && manager ? (pro ? <InvoicesPanel key={invoiceStart ? "start" : "plain"} org={org} owner={owner} clients={clients.clients} materials={materials.materials} invoices={invoices.invoices} start={invoiceStart} onStartUsed={() => setInvoiceStart(null)} onChanged={changed} /> : lockedPanel)
           : section === "revenue" && manager ? (pro ? <RevenuePanel org={org} clients={clients.clients} invoices={invoices.invoices} /> : lockedPanel)
           : section === "materials" && manager ? (pro ? <MaterialsPanel orgId={org.id} currency={org.currency ?? "AWG"} materials={materials.materials} onChanged={changed} /> : lockedPanel) : <>
         {manager && (
@@ -135,6 +140,14 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
         )}
         <Tabs label="Which jobs" semantics="group" size="sm" fullWidth value={range} onChange={(v) => setRange(v as Range)} testIdPrefix="jobs-range"
           options={[{ id: "today", label: `Today${count("today") ? ` ${count("today")}` : ""}` }, { id: "upcoming", label: `Upcoming${count("upcoming") ? ` ${count("upcoming")}` : ""}` }, { id: "past", label: "Past" }]} />
+        {range === "today" && next && (
+          <div className="space-y-1 rounded-xl border border-primary/30 bg-primary/5 p-3" data-testid="jobs-next">
+            <p className="text-xs font-semibold text-muted-foreground">Next stop</p>
+            <p className="text-[15px] font-bold">{next.client_name} <span className="font-normal text-muted-foreground">at {next.start_time.slice(0, 5)}</span></p>
+            <GoButtons address={next.address || next.client_address} phone={next.client_phone} name={next.client_name} />
+            <Button type="button" className="mt-1 h-11 w-full" onClick={() => (manager ? setOpen({ job: next }) : setCompleting(next))} data-testid="jobs-next-open">Open job</Button>
+          </div>
+        )}
         <div className="space-y-3" data-testid="jobs-list">
           {groups.map(([date, list]) => (
             <div key={date} className="space-y-2">
