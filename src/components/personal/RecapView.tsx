@@ -17,7 +17,7 @@ export function RecapView({ recap, full = false, onDismiss }: { recap: Recap; fu
   const { currency } = recap;
   const total = recap.areas.reduce((t, [, v]) => t + v, 0) || 1;
   return (
-    <SetupCard icon={CalendarDays} title={`Your ${recap.label}`} help="How the month went" bodyClassName="p-4 md:p-5" data-testid="recap-card" data-state={recap.state} end={onDismiss ? <HeaderAction onClick={onDismiss} aria-label="Hide this recap" data-testid="recap-dismiss"><X className="h-4 w-4" aria-hidden="true" /></HeaderAction> : undefined}>
+    <SetupCard icon={CalendarDays} title={`Your ${recap.label}`} help="How the month went" bodyClassName="p-4 md:p-5" data-testid="recap-card" data-state={recap.state} end={onDismiss ? <HeaderAction onClick={onDismiss} aria-label="Hide this recap" data-testid="recap-dismiss" className="h-11 w-11 px-0 md:h-11"><X className="h-4 w-4" aria-hidden="true" /></HeaderAction> : undefined}>
       <div className="mt-1">
         <div className="flex items-baseline justify-between gap-3 text-[13px] text-muted-foreground">
           <span>Spent</span>

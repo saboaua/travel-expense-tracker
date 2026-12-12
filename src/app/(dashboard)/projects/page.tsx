@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Briefcase, CheckSquare, ChevronRight, Crown, FolderKanban, Lock, Plus } from "lucide-react";
+import { Briefcase, CheckSquare, ChevronRight, Crown, Lock, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/session";
 import { BusinessHeader, BusinessTabs } from "@/components/layout/BusinessTabs";
@@ -66,8 +66,7 @@ export default async function ProjectsPage() {
       <BusinessHeader
         title="Projects"
         description="Keep each client's receipts together and report on them"
-        icon={FolderKanban}
-        tone="projects"
+        section="projects"
         chips={cap.limit != null && !missing ? <span data-testid="project-meter"><StatusChip soft>{cap.count} of {cap.limit} {who.pro ? "" : "free "}active projects</StatusChip></span> : undefined}
         actions={cap.full ? undefined : <Link href="/projects/new"><Button className="w-full gap-2 sm:w-auto" data-testid="new-project"><Plus className="h-4 w-4" />New project</Button></Link>}
       />

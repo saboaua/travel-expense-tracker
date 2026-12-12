@@ -9,8 +9,12 @@ import type { LucideIcon } from "lucide-react";
 import { useAccess } from "@/lib/use-access";
 
 /** The title of the Business area, like the Personal page has: shown above the Trips / Projects / Reports switch. */
-export function BusinessHeader({ title = "Trips", description = "Plan business trips, track their expenses and export your travel reports.", icon = Plane, tone = "travel", chips, actions }: { title?: string; description?: string; icon?: LucideIcon; tone?: IconTone; chips?: React.ReactNode; actions?: React.ReactNode }) {
-  return <PageTitle title={title} sub={description} icon={icon} tone={tone} chips={chips} actions={actions} />;
+// A server page cannot hand an icon component to this client component, so it names its section and the icon and tone are picked here
+const SECTION: Record<"trips" | "projects" | "reports", { icon: LucideIcon; tone: IconTone }> = { trips: { icon: Plane, tone: "travel" }, projects: { icon: FolderKanban, tone: "projects" }, reports: { icon: FileText, tone: "reports" } };
+
+export function BusinessHeader({ title = "Trips", description = "Plan business trips, track their expenses and export your travel reports.", section, icon = Plane, tone = "travel", chips, actions }: { title?: string; description?: string; section?: "trips" | "projects" | "reports"; icon?: LucideIcon; tone?: IconTone; chips?: React.ReactNode; actions?: React.ReactNode }) {
+  const look = section ? SECTION[section] : { icon, tone };
+  return <PageTitle title={title} sub={description} icon={look.icon} tone={look.tone} chips={chips} actions={actions} />;
 }
 
 /**

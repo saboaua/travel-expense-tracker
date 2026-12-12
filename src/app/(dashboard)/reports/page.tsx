@@ -19,8 +19,8 @@ import { PROJECT_COLS, projectTotals, type BizProject } from "@/lib/business-pro
 import { loadLimits, whoIs } from "@/lib/limits-server";
 import { featureLocked, gateTier, upgradeName, upgradePath } from "@/lib/limits";
 import { AccountingExport } from "@/components/accounting/AccountingExport";
-import { AlertTriangle, ArrowDownRight, BarChart3, Calculator, Crown, ArrowUpRight, CalendarRange, Download, FileSpreadsheet, FileText, FolderKanban, PieChart, Plane, Receipt, Store, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
-import { Tabs } from "@/components/ui/tabs";
+import { AlertTriangle, ArrowDownRight, BarChart3, Calculator, Crown, ArrowUpRight, CalendarRange, Download, FileSpreadsheet, FolderKanban, PieChart, Plane, Receipt, Store, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
+import { YearTabs } from "@/components/reports/YearTabs";
 import { IconTile } from "@/components/ui/icon-tile";
 import { HeaderChip, SetupCard } from "@/components/ui/setup-card";
 
@@ -120,8 +120,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <BusinessHeader
         title="Business reports"
         description="See what your business trips cost and export your reports."
-        icon={FileText}
-        tone="reports"
+        section="reports"
         actions={reportsLocked ? (
           <Link href={upgradePath(reportsPlan)} className={cn(buttonVariants({ variant: "outline" }), "w-full sm:w-auto")} data-testid="year-excel-pro"><Crown className="h-4 w-4 text-amber-600" /> Export {year}</Link>
         ) : (
@@ -131,7 +130,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         )}
       />
       <BusinessTabs title="Reports" description="Business travel spending in USD, using the rate saved with each expense" />
-      <Tabs semantics="nav" label="Report year" value={String(year)} options={years.map((y) => ({ id: String(y), label: String(y), icon: CalendarRange, href: y === currentYear ? "/reports" : `/reports?year=${y}` }))} />
+      <YearTabs years={years} year={year} currentYear={currentYear} />
 
       {s.missingUsd > 0 && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100" role="status">
