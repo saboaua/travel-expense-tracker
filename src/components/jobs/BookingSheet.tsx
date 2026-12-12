@@ -83,8 +83,8 @@ export function BookingSheet({ orgId, orgName, trade, pro, onClose, onSaved }: {
           <div className="flex flex-wrap gap-2">{WEEKDAYS.map((d) => <ToggleChip key={d.n} on={v.work_days.includes(d.n)} onClick={() => toggleDay(d.n)} aria-label={d.long}>{d.short}</ToggleChip>)}</div>
         </fieldset>
         <div className="grid grid-cols-2 gap-2">
-          <Field id="bk-open" label="Opens"><Input id="bk-open" type="time" value={v.open_time} onChange={(e) => set({ open_time: e.target.value })} className="h-12" data-testid="booking-open" /></Field>
-          <Field id="bk-close" label="Closes"><Input id="bk-close" type="time" value={v.close_time} onChange={(e) => set({ close_time: e.target.value })} className="h-12" data-testid="booking-close" /></Field>
+          <Field id="bk-open" label="Opens" className="min-w-0"><Input id="bk-open" type="time" value={v.open_time} onChange={(e) => set({ open_time: e.target.value })} className="h-12 w-full min-w-0 max-w-full appearance-none" data-testid="booking-open" /></Field>
+          <Field id="bk-close" label="Closes" className="min-w-0"><Input id="bk-close" type="time" value={v.close_time} onChange={(e) => set({ close_time: e.target.value })} className="h-12 w-full min-w-0 max-w-full appearance-none" data-testid="booking-close" /></Field>
         </div>
         <Field id="bk-slot" label={`Visit length (${slotsPerDay(v)} times a day)`}>
           <Select id="bk-slot" value={v.slot_minutes} onChange={(e) => set({ slot_minutes: Number(e.target.value) })} className="h-12" data-testid="booking-slot">{SLOT_LENGTHS.map((m) => <option key={m} value={m}>{durationText(m)}</option>)}</Select>

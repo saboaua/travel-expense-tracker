@@ -131,8 +131,8 @@ export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job
         )}
         <Tabs label="Type of request" semantics="group" size="md" fullWidth value={kind} onChange={pickKind} testIdPrefix="jb-kind" options={types.map((t) => ({ id: t.id, label: t.label }))} />
         <div className="grid grid-cols-2 gap-2">
-          <Field id="jb-date" label="Day"><Input id="jb-date" type="date" value={day} onChange={(e) => setDay(e.target.value)} className="h-12" data-testid="jb-date" /></Field>
-          <Field id="jb-start" label="Starts"><Input id="jb-start" type="time" value={start} onChange={(e) => setStart(e.target.value)} className="h-12" data-testid="jb-start" /></Field>
+          <Field id="jb-date" label="Day" className="min-w-0"><Input id="jb-date" type="date" value={day} onChange={(e) => setDay(e.target.value)} className="h-12 w-full min-w-0 max-w-full appearance-none" data-testid="jb-date" /></Field>
+          <Field id="jb-start" label="Starts" className="min-w-0"><Input id="jb-start" type="time" value={start} onChange={(e) => setStart(e.target.value)} className="h-12 w-full min-w-0 max-w-full appearance-none" data-testid="jb-start" /></Field>
         </div>
         <Field id="jb-mins" label={`How long (ends ${end})`}><Select id="jb-mins" value={mins} onChange={(e) => setMins(Number(e.target.value))} className="h-12" data-testid="jb-mins">{durations.map((d) => <option key={d} value={d}>{durationText(d)}</option>)}</Select></Field>
         <Field id="jb-who" label="Who does the job"><Select id="jb-who" value={who} onChange={(e) => setWho(e.target.value)} className="h-12" data-testid="jb-who"><option value="">Not assigned yet</option>{people.map((p) => <option key={p.member_id} value={p.member_id}>{p.who}</option>)}</Select></Field>
