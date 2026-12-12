@@ -51,6 +51,8 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   const [completing, setCompleting] = useState<Job | null>(null);
   /** the owner is choosing the kind of work again */
   const [changing, setChanging] = useState(false);
+  /** the kind of work tapped in the picker; nothing is saved until it is confirmed */
+  const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -91,7 +93,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
     setBusy(false);
     if (r.error) return setError(jobsMessage(r.error.message));
     await s.reload();
-    setChanging(false);
+    setChanging(false); setPicked(null);
   }
 
   if (jobs.setup) return <EmptyState icon={Wrench} tone="projects" title="Jobs are not set up yet" testId="jobs-setup">The owner needs to run supabase/migration_jobs_1.sql in the Supabase SQL Editor.</EmptyState>;
@@ -102,12 +104,16 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
         <Msg error={error} testId="jobs" />
         {owner ? (
           <SetupCard icon={Wrench} title="What kind of work do you do?" help={trade ? "Your jobs keep the type they have. Only new jobs and the booking link use the new types." : "This sets the types of request you can book. You can change it later."} bodyClassName="grid gap-2 sm:grid-cols-2">
-            {trade && <Button type="button" variant="ghost" className="h-11 justify-start sm:col-span-2" disabled={busy} onClick={() => setChanging(false)} data-testid="trade-back">Back to Jobs</Button>}
+            {trade && <Button type="button" variant="ghost" className="h-11 justify-start sm:col-span-2" disabled={busy} onClick={() => { setChanging(false); setPicked(null); }} data-testid="trade-back">Back to Jobs</Button>}
             {TRADES.map((t) => (
-              <Button key={t.id} type="button" variant="outline" disabled={busy} onClick={() => void pickTrade(t.id)} className="h-auto min-h-14 flex-col items-start gap-0 whitespace-normal rounded-xl px-3 py-2 text-left" data-testid={`trade-${t.id}`}>
+              <Button key={t.id} type="button" variant={(picked ?? trade?.id) === t.id ? "tint" : "outline"} aria-pressed={(picked ?? trade?.id) === t.id} disabled={busy} onClick={() => setPicked(t.id)} className="h-auto min-h-14 flex-col items-start gap-0 whitespace-normal rounded-xl px-3 py-2 text-left" data-testid={`trade-${t.id}`}>
                 <b className="text-[15px]">{t.label}{t.id === trade?.id ? " (current)" : ""}</b><span className="text-[13px] font-normal text-muted-foreground">{t.hint}</span>
               </Button>
             ))}
+            <div className="flex gap-2 pt-1 sm:col-span-2">
+              {trade && <Button type="button" variant="outline" className="h-11 flex-1" disabled={busy} onClick={() => { setChanging(false); setPicked(null); }} data-testid="trade-cancel">Cancel</Button>}
+              <Button type="button" className="h-11 flex-1" disabled={busy || !picked || picked === trade?.id} onClick={() => picked && void pickTrade(picked)} data-testid="trade-confirm">{picked ? `Use ${TRADES.find((x) => x.id === picked)?.label}` : "Choose one"}</Button>
+            </div>
           </SetupCard>
         ) : <EmptyState icon={Wrench} tone="projects" title="Jobs are not set up yet" testId="jobs-wait">Ask the owner to choose the kind of work this business does.</EmptyState>}
       </div>

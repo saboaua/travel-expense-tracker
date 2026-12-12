@@ -41,7 +41,7 @@ async function main() {
   await admin("update leave_members set last_name = 'Fortin' where id = $1", [m[HR]]);
   await admin("update leave_members set first_name = 'Ronald', last_name = 'Croes' where id = $1", [m[JON]]);
   await admin("update profiles set first_name = 'Maria', last_name = 'Lopez' where id = $1", [MARIA]);
-  const q = (u: string, member: string) => admin(`insert into leave_requests (org_id, member_id, from_date, to_date, days, status) values ('${org}', '${member}', '2026-12-21', '2026-12-21', 1, 'approved')`);
+  const q = (_u: string, member: string) => admin(`insert into leave_requests (org_id, member_id, from_date, to_date, days, status) values ('${org}', '${member}', '2026-12-21', '2026-12-21', 1, 'approved')`);
   for (const [u, mem] of [[HR, m[HR]], [JON, m[JON]], [MARIA, m[MARIA]], [BOSS, m[BOSS]]] as const) await q(u, mem);
   const who = (await as(OWNER, `select who from leave_team_calendar('${org}', '2026-12-01', '2026-12-31') order by who`)).rows.map((r) => (r as { who: string }).who);
   eq("full names in the agenda", who, ["Maria Lopez", "Patrick Fortin", "Ronald Croes", "boss"]);
