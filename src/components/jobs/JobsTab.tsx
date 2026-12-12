@@ -87,7 +87,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
   }
   const changed = (n?: string) => { if (n) { setNote(n); setError(null); } void invoices.reload(); void materials.reload(); };
 
-  async function pickTrade(id: string) {
+  async function pickTrade(id: string | null) {
     setBusy(true); setError(null);
     const r = await createClient().rpc("jobs_set_trade", { p_org: org.id, p_trade: id });
     setBusy(false);
@@ -103,15 +103,14 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
       <div className="space-y-3" data-testid="jobs-trade">
         <Msg error={error} testId="jobs" />
         {owner ? (
-          <SetupCard icon={Wrench} title="What kind of work do you do?" help={trade ? "Your jobs keep the type they have. Only new jobs and the booking link use the new types." : "This sets the types of request you can book. You can change it later."} bodyClassName="grid gap-2 sm:grid-cols-2">
-            {trade && <Button type="button" variant="ghost" className="h-11 justify-start sm:col-span-2" disabled={busy} onClick={() => { setChanging(false); setPicked(null); }} data-testid="trade-back">Back to Jobs</Button>}
+          <SetupCard icon={Wrench} title="What kind of work do you do?" help={trade ? "Choose a new kind of work and confirm. Cancel clears it, and Jobs stays without a kind of work until you choose one. Jobs you already made keep their type." : "This sets the types of request you can book. You can change it later."} bodyClassName="grid gap-2 sm:grid-cols-2">
             {TRADES.map((t) => (
               <Button key={t.id} type="button" variant={(picked ?? trade?.id) === t.id ? "tint" : "outline"} aria-pressed={(picked ?? trade?.id) === t.id} disabled={busy} onClick={() => setPicked(t.id)} className="h-auto min-h-14 flex-col items-start gap-0 whitespace-normal rounded-xl px-3 py-2 text-left" data-testid={`trade-${t.id}`}>
                 <b className="text-[15px]">{t.label}{t.id === trade?.id ? " (current)" : ""}</b><span className="text-[13px] font-normal text-muted-foreground">{t.hint}</span>
               </Button>
             ))}
             <div className="flex gap-2 pt-1 sm:col-span-2">
-              {trade && <Button type="button" variant="outline" className="h-11 flex-1" disabled={busy} onClick={() => { setChanging(false); setPicked(null); }} data-testid="trade-cancel">Cancel</Button>}
+              {trade && <Button type="button" variant="outline" className="h-11 flex-1" disabled={busy} onClick={() => void pickTrade(null)} data-testid="trade-cancel">Cancel</Button>}
               <Button type="button" className="h-11 flex-1" disabled={busy || !picked || picked === trade?.id} onClick={() => picked && void pickTrade(picked)} data-testid="trade-confirm">{picked ? `Use ${TRADES.find((x) => x.id === picked)?.label}` : "Choose one"}</Button>
             </div>
           </SetupCard>

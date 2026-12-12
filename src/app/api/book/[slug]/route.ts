@@ -13,5 +13,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   if (r.error) return bookError("error", 500);
   const i = r.data as (Omit<PublicInfo, "types"> & { trade: string | null }) | null;
   if (!i) return bookError("not_found", 404);
-  return bookJson({ ...i, types: bookableTypes(i.trade, i.kinds) });
+  const types = bookableTypes(i.trade, i.kinds);
+  // No kind of work set (the owner cleared it): nothing to book yet
+  if (types.length === 0) return bookError("not_found", 404);
+  return bookJson({ ...i, types });
 }
