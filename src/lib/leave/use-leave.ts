@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { leaveCode } from "@/lib/leave/errors";
 import { balanceOf, type LedgerLine } from "@/lib/leave/allowance";
 import type { Role } from "@/lib/leave/permissions";
-import { FREE_PLACES, featuresFrom, placesFrom, placesLimit, placesUsed, resolveFeatures, type FeatureKey, type PlanRow } from "@/lib/leave/plan";
+import { FEATURES, FREE_PLACES, featuresFrom, placesFrom, placesLimit, placesUsed, resolveFeatures, type FeatureKey, type PlanRow } from "@/lib/leave/plan";
 import { NO_PLAN, type MyBusinessPlan } from "@/lib/leave/business-plans";
 import { todayISO } from "@/lib/utils";
 import type { DayPart } from "@/lib/leave/days";
@@ -158,7 +158,12 @@ export function useLeaveOrg(orgId: string): OrgState {
       const profile = new Map(((names.data ?? []) as { member_id: string; first_name: string | null; last_name: string | null }[]).map((n) => [n.member_id, n]));
       const list = ((members.data ?? []) as unknown as MemberRow[]).map((m) => ({ ...m, profile_first: profile.get(m.id)?.first_name ?? null, profile_last: profile.get(m.id)?.last_name ?? null }));
       const pl = (plan.data as unknown as PlanRow | null) ?? null;
-      const live = now.error ? null : (now.data as Record<string, unknown> | null);
+      let live = now.error ? null : (now.data as Record<string, unknown> | null);
+      if (!live && uid && o && o.owner_id === uid) {
+        // The database's answer is not available (the function is not there yet): an admin who owns the business has everything, as the database rule says
+        const prof = await supabase.from("profiles").select("role").eq("id", uid).maybeSingle();
+        if ((prof.data as { role?: string } | null)?.role === "admin") live = { ...Object.fromEntries(FEATURES.map((f) => [f.key, true])), _places: 1000 };
+      }
       const freePlaces = Number((free.data as { free_places?: number } | null)?.free_places ?? FREE_PLACES);
       const allowance = new Map<string, number>(), carried = new Map<string, number>();
       const lines = (ledger.data ?? []) as unknown as { member_id: string; kind: LedgerLine["kind"]; days: number }[];
