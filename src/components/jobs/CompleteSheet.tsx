@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, MapPin, Phone, X } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Camera, CheckCircle2, MapPin, Play, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 import { Field, Msg } from "@/components/leave/parts";
-import { StatusPill } from "@/components/jobs/job-ui";
+import { GoButtons, StatusPill } from "@/components/jobs/job-ui";
 import { createClient } from "@/lib/supabase/client";
 import { shortDate } from "@/lib/holidays/format";
 import { MAX_PHOTOS, answersPayload, fieldsFor, validateForm, valuesFromAnswers, type Answers, type JobField } from "@/lib/jobs/fields";
-import { jobsMessage, type Job } from "@/lib/jobs/jobs";
+import { durationText, jobsMessage, workedMinutes, type Job } from "@/lib/jobs/jobs";
 import { photoLinks, removeJobPhoto, uploadJobPhoto } from "@/lib/jobs/photos";
 import { typeOf } from "@/lib/jobs/trades";
 
@@ -22,13 +22,14 @@ const Thumb = ({ src }: { src: string }) => <img src={src} alt="Job photo" class
 /**
  * Finishing a job, for the person it was given to (and managers): the owner's questions, photos, and a comments box. A finished job opens again with its answers, so it can be corrected.
  */
-export function CompleteSheet({ orgId, job, trade, fields, onClose, onDone }: { orgId: string; job: Job; trade: string | null; fields: JobField[]; onClose: () => void; onDone: (note: string) => void }) {
+export function CompleteSheet({ orgId, job, trade, fields, onClose, onDone, onStarted }: { orgId: string; job: Job; trade: string | null; fields: JobField[]; onClose: () => void; onDone: (note: string) => void; onStarted?: () => void }) {
   const mine = fieldsFor(fields, job.kind);
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [notes, setNotes] = useState("");
   const [links, setLinks] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(job.status === "done");
   const [busy, setBusy] = useState(false);
+  const [startedAt, setStartedAt] = useState<string | null>(job.started_at ?? null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pick = useRef<{ field: string; el: HTMLInputElement | null }>({ field: "", el: null });
@@ -80,6 +81,14 @@ export function CompleteSheet({ orgId, job, trade, fields, onClose, onDone }: { 
     if (!saved.current.has(path)) void removeJobPhoto(path);
   }
 
+  async function start() {
+    setBusy(true); setError(null);
+    const r = await createClient().rpc("jobs_start", { p_job: job.id });
+    setBusy(false);
+    if (r.error) return setError(jobsMessage(r.error.message));
+    setStartedAt(typeof r.data === "string" ? r.data : new Date().toISOString());
+    onStarted?.();
+  }
   async function finish(e: React.FormEvent) {
     e.preventDefault();
     const bad = validateForm(mine, values);
@@ -100,7 +109,12 @@ export function CompleteSheet({ orgId, job, trade, fields, onClose, onDone }: { 
           <p className="text-sm">{typeOf(trade, job.kind).label} · {shortDate(job.job_date)} · {job.start_time.slice(0, 5)}</p>
           {where && <p className="flex items-center gap-1 text-[13px] text-muted-foreground"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{where}</p>}
           {job.notes && <p className="text-[13px] text-muted-foreground">{job.notes}</p>}
-          {job.client_phone && <a href={`tel:${job.client_phone.replace(/[^\d+]/g, "")}`} className={buttonVariants({ variant: "outline", size: "sm", className: "mt-1 gap-2" })}><Phone className="h-4 w-4" aria-hidden="true" />Call {job.client_name.split(" ")[0]}</a>}
+          <GoButtons address={where} phone={job.client_phone} name={job.client_name} />
+          {startedAt ? (
+            <p className="text-[13px] text-muted-foreground" data-testid="job-timing">Started {new Date(startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}{workedMinutes(startedAt, job.done_at) != null ? `. Took ${durationText(workedMinutes(startedAt, job.done_at)!)}.` : ""}</p>
+          ) : job.status === "scheduled" ? (
+            <Button type="button" className="h-11 gap-2" disabled={busy} onClick={() => void start()} data-testid="job-start"><Play className="h-4 w-4" aria-hidden="true" />Start job</Button>
+          ) : null}
         </div>
         <Msg error={error} testId="complete" />
         {loading ? <div className="h-24 animate-pulse rounded-xl bg-muted" role="status" aria-label="Loading" /> : <>

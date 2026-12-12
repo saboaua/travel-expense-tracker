@@ -1,0 +1,12 @@
+import { mapsLink, telLink, workedMinutes, jobsMessage } from "../src/lib/jobs/jobs";
+let fail = 0;
+const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
+eq("maps link encodes the address", mapsLink(" Palm Beach 12, Noord & more "), "https://www.google.com/maps/dir/?api=1&destination=Palm%20Beach%2012%2C%20Noord%20%26%20more");
+eq("no address, no link", [mapsLink(null), mapsLink("  "), mapsLink(undefined)], ["", "", ""]);
+eq("tel keeps digits and plus", telLink("+297 555-1234"), "tel:+2975551234");
+eq("a short or empty number gives no call link", [telLink("123"), telLink(null), telLink("")], ["", "", ""]);
+eq("minutes between start and finish", workedMinutes("2026-12-12T13:00:00Z", "2026-12-12T14:05:00Z"), 65);
+eq("not started or backwards or over a day gives nothing", [workedMinutes(null, "2026-12-12T14:00:00Z"), workedMinutes("2026-12-12T14:00:00Z", "2026-12-12T13:00:00Z"), workedMinutes("2026-12-10T14:00:00Z", "2026-12-12T13:00:00Z")], [null, null, null]);
+eq("a job that is not open cannot be started", jobsMessage("job_not_open"), "Only a booked job can be started.");
+if (fail) process.exit(1);
+console.log("jobs go ok");

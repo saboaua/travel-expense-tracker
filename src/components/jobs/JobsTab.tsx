@@ -154,7 +154,7 @@ export function JobsTab({ s, goManage }: { s: OrgState; goManage: () => void }) 
           onClose={() => setOpen(null)} onRefresh={() => void jobs.reload()} onSaved={(n) => { setOpen(null); setNote(n); setError(null); void jobs.reload(); void clients.reload(); }} />
       )}
       {formOpen && <FieldsSheet orgId={org.id} trade={org.trade ?? null} fields={fields.fields} onClose={() => setFormOpen(false)} onChanged={() => void fields.reload()} />}
-      {completing && <CompleteSheet orgId={org.id} job={completing} trade={org.trade ?? null} fields={fields.fields} onClose={() => setCompleting(null)} onDone={(n) => { setCompleting(null); setNote(n); setError(null); void jobs.reload(); }} />}
+      {completing && <CompleteSheet orgId={org.id} job={completing} trade={org.trade ?? null} fields={fields.fields} onClose={() => setCompleting(null)} onStarted={() => void jobs.reload()} onDone={(n) => { setCompleting(null); setNote(n); setError(null); void jobs.reload(); }} />}
       {bookingOpen && <BookingSheet orgId={org.id} orgName={org.name} trade={org.trade ?? null} pro={s.features.booking} onClose={() => setBookingOpen(false)} onSaved={(n) => { setBookingOpen(false); setNote(n); setError(null); }} />}
       {clientsOpen && <ClientsSheet orgId={org.id} clients={clients.clients} unlimited={unlimited} onClose={() => setClientsOpen(false)} onChanged={() => void clients.reload()} />}
     </div>

@@ -1,8 +1,8 @@
 "use client";
 
-import { MapPin, UserRound } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { STATUS_LABEL, type Job, type JobStatus } from "@/lib/jobs/jobs";
+import { MapPin, Navigation, Phone, UserRound } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { STATUS_LABEL, mapsLink, telLink, type Job, type JobStatus } from "@/lib/jobs/jobs";
 import { typeOf, type JobTone } from "@/lib/jobs/trades";
 import { hhmm } from "@/lib/schedule/shifts";
 import { cn } from "@/lib/utils";
@@ -45,4 +45,16 @@ export function JobCard({ j, trade, onOpen }: { j: Job; trade: string | null | u
   return onOpen
     ? <Button type="button" variant="ghost" onClick={onOpen} className={cn(cls, "h-auto justify-start whitespace-normal font-normal hover:bg-accent/40 md:h-auto")} data-testid="job-card">{body}</Button>
     : <div className={cls} data-testid="job-card">{body}</div>;
+}
+
+/** Directions in Google Maps and a call to the client: what the person on the road needs from a job. Shows only what the job has. */
+export function GoButtons({ address, phone, name }: { address: string | null | undefined; phone: string | null | undefined; name: string }) {
+  const map = mapsLink(address), tel = telLink(phone);
+  if (!map && !tel) return null;
+  return (
+    <div className="flex flex-wrap gap-2 pt-1" data-testid="job-go">
+      {map && <a href={map} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", className: "h-11 gap-2" })} data-testid="job-directions"><Navigation className="h-4 w-4" aria-hidden="true" />Directions</a>}
+      {tel && <a href={tel} className={buttonVariants({ variant: "outline", className: "h-11 gap-2" })} data-testid="job-call"><Phone className="h-4 w-4" aria-hidden="true" />Call {name.split(" ")[0]}</a>}
+    </div>
+  );
 }

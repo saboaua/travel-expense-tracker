@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 import { useConfirm } from "@/components/ui/confirm";
+import { GoButtons } from "@/components/jobs/job-ui";
 import { Field, Msg } from "@/components/leave/parts";
 import { createClient } from "@/lib/supabase/client";
 import { shortDate } from "@/lib/holidays/format";
@@ -147,6 +148,7 @@ export function JobSheet({ orgId, orgName, timezone, trade, clients, people, job
             {canInvoice ? <FileText className="h-4 w-4" aria-hidden="true" /> : <Lock className="h-4 w-4" aria-hidden="true" />}Create invoice
           </Button>
         )}
+        {job && <GoButtons address={address || job.client_address} phone={phone} name={job.client_name} />}
         {job && (
           <div className="grid grid-cols-2 gap-2" data-testid="job-tell">
             <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => void invite()} data-testid="job-invite"><CalendarPlus className="h-4 w-4" aria-hidden="true" />Calendar invite</Button>

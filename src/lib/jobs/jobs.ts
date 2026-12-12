@@ -5,7 +5,7 @@ export type JobStatus = "requested" | "scheduled" | "done" | "cancelled";
 export const STATUS_LABEL: Record<JobStatus, string> = { requested: "Requested", scheduled: "Scheduled", done: "Done", cancelled: "Cancelled" };
 export type JobClient = { id: string; org_id: string; name: string; phone: string | null; email: string | null; address: string | null; notes: string | null; archived: boolean };
 export const CLIENT_COLS = "id, org_id, name, phone, email, address, notes, archived";
-export type Job = { id: string; client_id: string; client_name: string; client_phone: string | null; client_email: string | null; client_address: string | null; kind: string; job_date: string; start_time: string; end_time: string; address: string | null; notes: string | null; status: JobStatus; member_id: string | null; who: string | null; /** where it came from: the owner typed it, or the client sent it from the booking link */ source?: "owner" | "link"; /** the private code of a requested job (managers only) */ request_token?: string | null };
+export type Job = { id: string; client_id: string; client_name: string; client_phone: string | null; client_email: string | null; client_address: string | null; kind: string; job_date: string; start_time: string; end_time: string; address: string | null; notes: string | null; status: JobStatus; member_id: string | null; who: string | null; /** where it came from: the owner typed it, or the client sent it from the booking link */ source?: "owner" | "link"; /** the private code of a requested job (managers only) */ request_token?: string | null; /** when the field person tapped Start, and when the job was finished */ started_at?: string | null; done_at?: string | null };
 
 export type ClientInput = { name: string; phone: string; email: string; address: string; notes: string };
 const clean = (v: string) => v.trim();
@@ -77,6 +77,8 @@ export function jobsMessage(raw?: string | null): string {
   if (/violates foreign key/i.test(raw)) return "This client has jobs. Archive the client instead of deleting.";
   if (/field_required/.test(raw)) return "Fill in the fields marked required.";
   if (/job_cancelled/.test(raw)) return "This job was cancelled.";
+  if (/job_not_open/.test(raw)) return "Only a booked job can be started.";
+  if (/jobs_start|started_at/.test(raw)) return "Starting jobs is not set up yet. Ask the owner to run supabase/migration_jobs_7.sql in the Supabase SQL Editor.";
   if (/bad_answers/.test(raw)) return "Those answers could not be saved. Remove the photos and add them again.";
   if (/plan_feature/.test(raw)) return "The booking link is part of Business Pro.";
   if (/slug_taken/.test(raw)) return "That link name is taken. Try another.";
@@ -91,3 +93,14 @@ export function jobsMessage(raw?: string | null): string {
 export const canManageJobs = (role: string | undefined) => role === "owner" || role === "hr" || role === "approver";
 export const DURATIONS = [30, 60, 90, 120, 180, 240, 360, 480] as const;
 export const durationText = (m: number) => (m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`);
+
+/** A Google Maps link that opens directions to the address, in the Maps app on a phone. Empty when there is no address. */
+export const mapsLink = (address: string | null | undefined) => (address && address.trim() ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address.trim())}` : "");
+/** A link that starts a phone call. Empty when the number has too few digits. */
+export const telLink = (phone: string | null | undefined) => { const n = (phone ?? "").replace(/[^\d+]/g, ""); return n.replace(/\D/g, "").length >= 6 ? `tel:${n}` : ""; };
+/** Minutes between the start tap and the finish, or null when the job was not started or the times do not make sense (over a day, or backwards). */
+export function workedMinutes(startedAt: string | null | undefined, doneAt: string | null | undefined): number | null {
+  if (!startedAt || !doneAt) return null;
+  const m = Math.round((new Date(doneAt).getTime() - new Date(startedAt).getTime()) / 60000);
+  return Number.isFinite(m) && m >= 0 && m <= 24 * 60 ? m : null;
+}
