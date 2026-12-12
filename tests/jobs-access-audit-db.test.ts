@@ -27,7 +27,7 @@ async function main() {
   const leave = readdirSync("supabase").filter((f) => /^migration_leave_\d+\.sql$/.test(f)).sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
   await db.exec(readFileSync("supabase/migration_pro_payments.sql", "utf8"));
   for (const f of leave) await db.exec(readFileSync(`supabase/${f}`, "utf8"));
-  for (const f of ["migration_schedule_1", "migration_jobs_1", "migration_jobs_2", "migration_jobs_3", "migration_jobs_4", "migration_jobs_5", "migration_jobs_6", "migration_business_1", "migration_jobs_7", "migration_jobs_8", "migration_jobs_9"]) await db.exec(readFileSync(`supabase/${f}.sql`, "utf8"));
+  for (const f of ["migration_schedule_1", "migration_jobs_1", "migration_jobs_2", "migration_jobs_3", "migration_jobs_4", "migration_jobs_5", "migration_jobs_6", "migration_business_1", "migration_jobs_7", "migration_jobs_8", "migration_jobs_9", "migration_jobs_10"]) await db.exec(readFileSync(`supabase/${f}.sql`, "utf8"));
   await db.exec(readFileSync("supabase/migration_jobs_5.sql", "utf8")); // twice is fine
 
   const org = (await as(OWNER, "select public.leave_create_org('Harbor Construction', 'AW', 'America/Aruba', false) as id")).rows[0].id as string;
@@ -42,13 +42,13 @@ async function main() {
     const pol = await admin("select count(*)::int as n from pg_policies where schemaname = 'public' and tablename = $1 and 'anon' = any (roles::text[])", [t]);
     ok(`${t} has no policy for anon`, pol[0].n === 0);
   }
-  const fns = await admin("select p.oid::regprocedure::text as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (p.proname like 'jobs\\_%' or p.proname like 'invoice\\_%' or p.proname like 'booking\\_%' or p.proname like 'job\\_%' or p.proname in ('leave_features', 'leave_start_business', 'leave_owner_is_admin', 'leave_team_calendar', 'leave_team_sick'))");
+  const fns = await admin("select p.oid::regprocedure::text as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (p.proname like 'jobs\\_%' or p.proname like 'invoice\\_%' or p.proname like 'booking\\_%' or p.proname like 'job\\_%' or p.proname in ('leave_features', 'leave_start_business', 'report_public', 'report_logo', 'leave_owner_is_admin', 'leave_team_calendar', 'leave_team_sick'))");
   for (const f of fns) {
     const sig = f.sig as string;
     const anon = (await admin("select has_function_privilege('anon', $1::regprocedure, 'execute') as ok", [sig]))[0].ok;
     ok(`${sig} is not callable by anon`, !anon);
     const authed = (await admin("select has_function_privilege('authenticated', $1::regprocedure, 'execute') as ok", [sig]))[0].ok;
-    if (/^public\.booking_(org|info|open_slots|slots|request|status|cancel)\(/.test(sig) || /leave_owner_is_admin|jobs_(can_edit|my_member|client_ok|free_clients|photo_ok)\(/.test(sig) && false) ok(`${sig} is server only (not callable by signed-in users)`, !authed);
+    if (/^public\.(booking_(org|info|open_slots|slots|request|status|cancel)|report_(public|logo))\(/.test(sig) || /leave_owner_is_admin|jobs_(can_edit|my_member|client_ok|free_clients|photo_ok)\(/.test(sig) && false) ok(`${sig} is server only (not callable by signed-in users)`, !authed);
   }
   console.log(`checked ${tables.length} tables and ${fns.length} functions`);
   if (fail) process.exit(1);

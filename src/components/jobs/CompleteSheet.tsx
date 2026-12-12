@@ -8,6 +8,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 import { Field, Msg } from "@/components/leave/parts";
+import { ReportSheet } from "@/components/jobs/ReportSheet";
 import { GoButtons, StatusPill } from "@/components/jobs/job-ui";
 import { createClient } from "@/lib/supabase/client";
 import { shortDate } from "@/lib/holidays/format";
@@ -23,13 +24,15 @@ const Thumb = ({ src }: { src: string }) => <img src={src} alt="Job photo" class
 /**
  * Finishing a job, for the person it was given to (and managers): the owner's questions, photos, and a comments box. A finished job opens again with its answers, so it can be corrected.
  */
-export function CompleteSheet({ orgId, job, trade, fields, onClose, onDone, onStarted }: { orgId: string; job: Job; trade: string | null; fields: JobField[]; onClose: () => void; onDone: (note: string) => void; onStarted?: () => void }) {
+export function CompleteSheet({ orgId, job, trade, fields, onClose, onDone, onStarted, reports = false, autoEmail = false }: { /** service reports are on (Business Pro) */ reports?: boolean; /** email the report as soon as the job is finished */ autoEmail?: boolean; orgId: string; job: Job; trade: string | null; fields: JobField[]; onClose: () => void; onDone: (note: string) => void; onStarted?: () => void }) {
   const mine = fieldsFor(fields, job.kind);
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [notes, setNotes] = useState("");
   const [links, setLinks] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(job.status === "done");
   const [busy, setBusy] = useState(false);
+  /** the report sheet, with the note to give once it is closed */
+  const [sending, setSending] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState<string | null>(job.started_at ?? null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,10 +109,13 @@ export function CompleteSheet({ orgId, job, trade, fields, onClose, onDone, onSt
     const r = await createClient().rpc("jobs_finish", { p_job: job.id, p_answers: answersPayload(mine, values), p_notes: notes });
     setBusy(false);
     if (r.error) return setError(jobsMessage(r.error.message));
-    onDone(job.status === "done" ? "Job updated." : "Job finished.");
+    const msg = job.status === "done" ? "Job updated." : "Job finished.";
+    if (reports && job.status !== "done") return setSending(msg);
+    onDone(msg);
   }
 
   const done = job.status === "done";
+  if (sending !== null) return <ReportSheet jobId={job.id} clientName={job.client_name} autoEmail={autoEmail && sending !== ""} onClose={() => onDone(sending)} />;
   return (
     <BottomSheet title={done ? "Finished job" : "Finish job"} onClose={onClose} testId="complete-sheet" tall>
       <form onSubmit={finish} className="space-y-4" data-testid="complete-form">
@@ -159,6 +165,7 @@ export function CompleteSheet({ orgId, job, trade, fields, onClose, onDone, onSt
         </>}
         <div className="flex gap-2 pt-1">
           <Button type="button" variant="outline" className="h-11 flex-1" disabled={busy} onClick={onClose}>Close</Button>
+          {done && reports && <Button type="button" variant="outline" className="h-11 flex-1" disabled={busy} onClick={() => setSending("")} data-testid="complete-report">Send report</Button>}
           <Button type="submit" className="h-11 flex-1 gap-2" disabled={busy || loading || uploading} data-testid="complete-save"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{done ? "Save changes" : "Finish job"}</Button>
         </div>
       </form>

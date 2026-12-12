@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, Phone, Wrench } from "lucide-react";
+import { Building2, FileText, Phone, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { DetailsFields, emailProblem, type Details } from "@/components/jobs/DetailsFields";
 import { TradePicker } from "@/components/jobs/TradePicker";
 import { Field, Msg, Panel } from "@/components/leave/parts";
@@ -21,6 +22,8 @@ export function BusinessPanel({ s }: { s: OrgState }) {
   const trade = tradeOf(org.trade);
   const [name, setName] = useState(org.name);
   const [d, setD] = useState<Details>({ phone: org.contact_phone ?? "", email: org.contact_email ?? "", address: org.contact_address ?? "", pay: org.pay_instructions ?? "", currency: org.currency ?? "AWG" });
+  const [autoEmail, setAutoEmail] = useState(!!org.report_auto_email);
+  const [reportNote, setReportNote] = useState(org.report_note ?? "");
   const [changing, setChanging] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,6 +44,15 @@ export function BusinessPanel({ s }: { s: OrgState }) {
     setBusy(false);
     if (b.error) return setError(jobsMessage(b.error.message));
     setNote("Saved.");
+    await s.reload();
+  }
+
+  async function saveReport() {
+    setBusy(true); setError(null); setNote(null);
+    const r = await createClient().rpc("jobs_report_settings", { p_org: org.id, p_auto_email: autoEmail, p_note: reportNote });
+    setBusy(false);
+    if (r.error) return setError(jobsMessage(r.error.message));
+    setNote("Report settings saved.");
     await s.reload();
   }
 
@@ -71,6 +83,16 @@ export function BusinessPanel({ s }: { s: OrgState }) {
         </Panel>
         <div className="flex justify-end"><Button type="submit" className="h-12 w-full sm:w-auto sm:px-8" disabled={busy} data-testid="business-save">Save business</Button></div>
       </form>
+      {trade && (
+        <Panel icon={FileText} title="Service report" hint="What the client gets when a job is finished: a page with your logo, what was done and the photos. Business Pro." testId="business-report">
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/50 p-3">
+            <span className="min-w-0 text-sm"><b className="block">Email it as soon as a job is finished</b><span className="block text-xs text-muted-foreground">Only when the client has an email address. You can always send it yourself by email, WhatsApp or Telegram.</span></span>
+            <Switch checked={autoEmail} onChange={setAutoEmail} label="Email the report as soon as a job is finished" testId="report-auto" />
+          </div>
+          <Field id="rp-note" label="A line at the end of every report"><Input id="rp-note" value={reportNote} maxLength={300} onChange={(e) => setReportNote(e.target.value)} className="h-12" placeholder="Thank you! Questions? Reply to this message." data-testid="report-note" /></Field>
+          <div className="flex justify-end"><Button type="button" variant="outline" className="h-11" disabled={busy} onClick={() => void saveReport()} data-testid="report-save">Save</Button></div>
+        </Panel>
+      )}
       <Panel icon={Wrench} title="Kind of work" hint={trade ? "Jobs is on for this business" : "Jobs is off. Add it to book jobs, clients and invoices."} testId="business-trade">
         {!changing ? (
           <div className="flex flex-wrap items-center gap-3">

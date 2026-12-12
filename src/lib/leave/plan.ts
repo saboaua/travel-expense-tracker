@@ -1,6 +1,6 @@
 /** Business plans, feature switches and the places on the schedule. Mirrors the database functions so screens can explain a refusal before it happens. */
 
-export type FeatureKey = "export" | "ai_scans" | "self_approve" | "audit_full" | "schedule_tools" | "jobs_unlimited" | "invoicing" | "booking" | "routes";
+export type FeatureKey = "export" | "ai_scans" | "self_approve" | "audit_full" | "schedule_tools" | "jobs_unlimited" | "invoicing" | "booking" | "routes" | "reports";
 export const FEATURES: readonly { key: FeatureKey; label: string; hint: string }[] = [
   { key: "export", label: "Excel and PDF export", hint: "Download who took what, per person." },
   { key: "ai_scans", label: "AI receipt scans", hint: "Read receipts with AI instead of on-device text reading only." },
@@ -11,6 +11,7 @@ export const FEATURES: readonly { key: FeatureKey; label: string; hint: string }
   { key: "jobs_unlimited", label: "Unlimited clients", hint: "Keep more than the free number of clients on Jobs." },
   { key: "booking", label: "Client booking link", hint: "A page where clients pick a day and time and send you a request." },
   { key: "routes", label: "Repeating visits and routes", hint: "Weekly or monthly visits that are made for you, with each person's route for the day." },
+  { key: "reports", label: "Service reports for clients", hint: "When a job is done, send the client a page with what was done, readings and photos, under your logo." },
 ];
 export const isFeatureKey = (v: unknown): v is FeatureKey => FEATURES.some((f) => f.key === v);
 

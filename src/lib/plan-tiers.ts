@@ -43,6 +43,7 @@ export const PLAN_FEATURES: PlanFeature[] = [
   { id: "schedule_tools", label: "Schedule tools: copy a week to the next", group: "business", tier: "business" },
   { id: "jobs_invoicing", label: "Invoices, receipts and a materials list", group: "business", tier: "business" },
   { id: "jobs_revenue", label: "Monthly revenue and client statements", group: "business", tier: "business" },
+  { id: "jobs_reports", label: "Service reports sent to clients", group: "business", tier: "business" },
   { id: "jobs_routes", label: "Repeating visits and routes", group: "business", tier: "business" },
   { id: "jobs_booking", label: "Client booking link", group: "business", tier: "business" },
   { id: "jobs_clients", label: "Unlimited clients", group: "business", tier: "business" },
