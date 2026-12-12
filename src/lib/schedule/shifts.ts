@@ -10,7 +10,6 @@ export const SHIFT_KINDS: readonly { id: ShiftKind; label: string; hint: string;
 export const kindLabel = (k: ShiftKind) => SHIFT_KINDS.find((x) => x.id === k)?.label ?? "Office";
 
 export type Shift = { id: string; org_id: string; member_id: string; shift_date: string; start_time: string; end_time: string; kind: ShiftKind; place: string | null; address: string | null; notes: string | null; published: boolean };
-export const SHIFT_COLS = "id, org_id, member_id, shift_date, start_time, end_time, kind, place, address, notes, published";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}(:\d{2})?$/;
@@ -89,17 +88,6 @@ export function weekHours(shifts: readonly Shift[]): Map<string, number> {
   return m;
 }
 export const unpublishedCount = (shifts: readonly Shift[]) => shifts.filter((s) => !s.published).length;
-
-/** What the dashboard shows one person: their shifts today, their next ones, and how many people work today. Only the shifts given are used (the published ones, for an employee). */
-export function myGlance<T extends Pick<Shift, "member_id" | "shift_date" | "start_time" | "end_time">>(shifts: readonly T[], memberId: string, today: string, now: string, limit = 3) {
-  const mine = shifts.filter((s) => s.member_id === memberId).sort((a, b) => (a.shift_date + a.start_time < b.shift_date + b.start_time ? -1 : 1));
-  const todays = mine.filter((s) => s.shift_date === today);
-  // a shift that ended earlier today is done: it is not "next"
-  const next = mine.filter((s) => s.shift_date > today).slice(0, limit);
-  const working = new Set(shifts.filter((s) => s.shift_date === today).map((s) => s.member_id)).size;
-  const ended = (s: T) => s.end_time > s.start_time && s.end_time.slice(0, 5) <= now;
-  return { today: todays, next, working, allDone: todays.length > 0 && todays.every(ended) };
-}
 
 /** What kind of work the week holds, in a word: one place, Hybrid for office and remote, or Mixed. */
 export function scheduleMix(shifts: readonly Pick<Shift, "kind">[]): { title: string; text: string } {

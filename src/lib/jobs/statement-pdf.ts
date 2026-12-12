@@ -1,11 +1,8 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { moneyText } from "@/lib/jobs/invoice";
-import type { PdfBusiness, PdfClient } from "@/lib/jobs/invoice-pdf";
+import { BLUE, INK, LINE, MARK, MUTED, SOFT, drawBusinessMark, safe, type PdfBusiness, type PdfClient } from "@/lib/jobs/pdf-kit";
 import { monthName, type MonthSummary, type Statement } from "@/lib/jobs/revenue";
 
-const safe = (s: string) => s.replace(/[^\x20-\x7E\xA0-\xFF]/g, "?");
-const BLUE = rgb(0.114, 0.365, 0.949), INK = rgb(0.06, 0.09, 0.16), MUTED = rgb(0.39, 0.45, 0.55), LINE = rgb(0.89, 0.91, 0.94), SOFT = rgb(0.91, 0.94, 1);
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 
 async function frame(business: PdfBusiness, title: string, sub: string) {
   const pdf = await PDFDocument.create();
@@ -16,11 +13,8 @@ async function frame(business: PdfBusiness, title: string, sub: string) {
   const txt = (s: string, x: number, size = 10, f = font, color = INK) => page.drawText(safe(s), { x, y, size, font: f, color });
   const right = (s: string, xr: number, size = 10, f = font, color = INK) => page.drawText(safe(s), { x: xr - f.widthOfTextAtSize(safe(s), size), y, size, font: f, color });
   const need = (h: number) => { if (y - h < M) { page = pdf.addPage([W, H]); y = H - M; } };
-  let img = null;
-  if (business.logo) { try { img = business.logo.type === "png" ? await pdf.embedPng(business.logo.bytes) : await pdf.embedJpg(business.logo.bytes); } catch { img = null; } }
-  const L = 52;
-  if (img) { const s = Math.min(L / img.width, L / img.height); page.drawImage(img, { x: M, y: y - img.height * s, width: img.width * s, height: img.height * s }); }
-  else { page.drawCircle({ x: M + L / 2, y: y - L / 2, size: L / 2, color: SOFT, borderColor: BLUE, borderWidth: 1 }); const t = initials(business.name); page.drawText(t, { x: M + L / 2 - bold.widthOfTextAtSize(t, 17) / 2, y: y - L / 2 - 6, size: 17, font: bold, color: BLUE }); }
+  const L = MARK;
+  await drawBusinessMark(pdf, page, bold, business, M, y);
   const tx = M + L + 14;
   y -= 14; txt(business.name, tx, 15, bold);
   for (const l of [business.address, business.phone, business.email].filter(Boolean) as string[]) { y -= 13; txt(l, tx, 9, font, MUTED); }

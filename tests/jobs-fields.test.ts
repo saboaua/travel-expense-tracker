@@ -1,4 +1,4 @@
-import { SUGGESTED, answersPayload, fieldRow, fieldsFor, fitSize, isAnswered, missingSuggested, parseOptions, photoPath, reportLines, validateField, validateForm, valuesFromAnswers, type JobField } from "../src/lib/jobs/fields";
+import { SUGGESTED, answersPayload, fieldRow, fieldsFor, fitSize, isAnswered, missingSuggested, parseOptions, photoPath, validateField, validateForm, valuesFromAnswers, type JobField } from "../src/lib/jobs/fields";
 import { TRADES } from "../src/lib/jobs/trades";
 import { jobsMessage } from "../src/lib/jobs/jobs";
 let fail = 0;
@@ -25,7 +25,6 @@ eq("payload keeps label and type, numbers as numbers, skips the empty", answersP
 eq("yes and no both count as answers", answersPayload([f("y", "Filter cleaned", "yesno")], { y: false }), { y: { l: "Filter cleaned", t: "yesno", v: false } });
 eq("values back from answers", valuesFromAnswers({ a: { l: "pH", t: "number", v: 7.4 } }), { a: 7.4 });
 eq("no answers, no values", [valuesFromAnswers(null), valuesFromAnswers(undefined)], [{}, {}]);
-eq("report lines in words", reportLines({ a: { l: "pH", t: "number", v: 7.4 }, y: { l: "Filter cleaned", t: "yesno", v: false }, p: { l: "Photos", t: "photo", v: ["x", "y"] }, e: { l: "Empty", t: "text", v: "" } }).map((l) => [l.label, l.text, l.photos.length]), [["pH", "7.4", 0], ["Filter cleaned", "No", 0], ["Photos", "2 photos", 2]]);
 
 for (const t of TRADES) {
   const s = SUGGESTED[t.id];

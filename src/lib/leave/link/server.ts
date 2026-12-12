@@ -1,4 +1,5 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { serviceDb as sharedServiceDb } from "@/lib/service-db";
 import type { NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { sameOrigin } from "@/lib/sharing-server";
@@ -8,12 +9,8 @@ import { gone, linkJson, lockedOut, serverError, tooMany, wrongCode } from "./er
 import { afterWrongCode } from "./state";
 import { leaveCode, leaveMessage } from "@/lib/leave/errors";
 
-/** The one database client for these routes: service role, server only. */
-export function serviceDb(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-}
+/** The one database client for these routes: service role, server only (the same client as everywhere else). */
+export const serviceDb = (): SupabaseClient | null => sharedServiceDb() as unknown as SupabaseClient | null;
 
 export type LinkMember = { id: string; org_id: string; email: string; first_name: string | null; last_name: string | null; role: string; days_per_year: number | null };
 export type LinkAccess = { member_id: string; token_enc: string; totp_enc: string | null; totp_confirmed_at: string | null; totp_last_step: number | null; failed: number; locked_at: string | null; opened_at: string | null };

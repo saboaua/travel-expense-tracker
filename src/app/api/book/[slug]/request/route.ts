@@ -18,6 +18,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const ctx = await openBooking(request, "request", 12, 3600);
   if (ctx instanceof Response) return ctx;
   if (!(await rateLimit(`book:request:slug:${slug}`, 200, 3600))) return bookError("busy", 429);
+  // A request is a few hundred characters: refuse anything much bigger before reading it
+  if (Number(request.headers.get("content-length") ?? 0) > 8000) return bookError("bad_input", 413);
   let b: Record<string, unknown>;
   try { b = (await request.json()) as Record<string, unknown>; } catch { return bookError("bad_input", 400); }
   // A hidden field only a script fills in: pretend it worked

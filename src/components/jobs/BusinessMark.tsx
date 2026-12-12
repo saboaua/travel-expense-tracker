@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { initialsOf } from "@/lib/jobs/booking";
+import { initialsOf } from "@/lib/leave/card";
 
 /** The business's logo, or a round placeholder with its initials when it has none. Used on the booking link and the client's tracking page. */
 export function BusinessMark({ name, logo, className }: { name: string; logo?: string | null; className?: string }) {

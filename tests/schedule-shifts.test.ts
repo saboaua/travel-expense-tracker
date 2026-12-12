@@ -1,4 +1,4 @@
-import { myUpcoming, scheduleMix, myGlance, canEditSchedule, clashWith, dayShifts, offMap, overlaps, shiftHours, shiftRow, validateShift, weekDays, weekHours, weekStart, type Shift, type ShiftInput } from "../src/lib/schedule/shifts";
+import { myUpcoming, scheduleMix, canEditSchedule, clashWith, dayShifts, offMap, overlaps, shiftHours, shiftRow, validateShift, weekDays, weekHours, weekStart, type Shift, type ShiftInput } from "../src/lib/schedule/shifts";
 let fail = 0;
 const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
 
@@ -47,13 +47,6 @@ eq("a waiting request is not a day off yet", off.get("m1")?.has("2027-01-04"), f
 eq("someone else's day off", off.get("m2")?.get("2026-12-14"), "away");
 eq("managers edit, others read", ["owner", "hr", "approver", "employee", "view"].map(canEditSchedule), [true, true, true, false, false]);
 
-const g = myGlance([s("1", "m1", "2026-12-14", "08:00", "12:00"), s("2", "m2", "2026-12-14", "08:00", "12:00"), s("3", "m1", "2026-12-15", "09:00", "17:00"), s("4", "m1", "2026-12-16", "09:00", "17:00"), s("5", "m1", "2026-12-17", "09:00", "17:00"), s("6", "m1", "2026-12-18", "09:00", "17:00"), s("7", "m3", "2026-12-13", "09:00", "17:00")], "m1", "2026-12-14", "09:30");
-eq("my shifts today", g.today.map((x) => x.id), ["1"]);
-eq("my next shifts, three at most, in order", g.next.map((x) => x.id), ["3", "4", "5"]);
-eq("people working today", g.working, 2);
-eq("not done while a shift is running", g.allDone, false);
-eq("done once today's shifts have ended", myGlance([s("1", "m1", "2026-12-14", "08:00", "12:00")], "m1", "2026-12-14", "12:30").allDone, true);
-eq("nothing today and nothing booked", myGlance([], "m1", "2026-12-14", "09:00"), { today: [], next: [], working: 0, allDone: false });
 
 eq("no shifts reads as not planned", scheduleMix([]).title, "Not planned");
 eq("office and remote is hybrid", scheduleMix([{ kind: "remote" }, { kind: "office" }, { kind: "office" }]), { title: "Hybrid", text: "Office · Remote" });

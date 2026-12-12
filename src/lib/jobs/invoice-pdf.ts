@@ -1,12 +1,8 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
+import { BLUE, INK, LINE, MARK, MUTED, SOFT, drawBusinessMark, safe, type PdfBusiness, type PdfClient } from "@/lib/jobs/pdf-kit";
 import { invoiceNo, invoiceTotals, lineAmount, METHOD_WORD, moneyText, type Invoice, type InvoiceLine } from "@/lib/jobs/invoice";
 
-export type PdfBusiness = { name: string; logo?: { bytes: Uint8Array; type: "png" | "jpg" } | null; phone?: string | null; email?: string | null; address?: string | null; pay?: string | null };
-export type PdfClient = { name: string; phone?: string | null; email?: string | null; address?: string | null };
-
-// The standard PDF fonts cover Latin-1 only; anything else prints as "?"
-const safe = (s: string) => s.replace(/[^\x20-\x7E\xA0-\xFF]/g, "?");
-const BLUE = rgb(0.114, 0.365, 0.949), INK = rgb(0.06, 0.09, 0.16), MUTED = rgb(0.39, 0.45, 0.55), LINE = rgb(0.89, 0.91, 0.94), SOFT = rgb(0.91, 0.94, 1);
+export type { PdfBusiness, PdfClient };
 
 function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
   const out: string[] = [];
@@ -20,7 +16,6 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
   }
   return out;
 }
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 
 /** An invoice as an A4 PDF, or its receipt (the same page with a PAID mark and the payment details) when `receipt` is true. The logo is the business's, or a round placeholder with its initials. */
 export async function buildInvoicePdf(o: { business: PdfBusiness; client: PdfClient; invoice: Invoice; lines: readonly InvoiceLine[]; receipt?: boolean }): Promise<Uint8Array> {
@@ -36,15 +31,8 @@ export async function buildInvoicePdf(o: { business: PdfBusiness; client: PdfCli
   const need = (h: number) => { if (y - h < M) { page = pdf.addPage([W, H]); y = H - M; } };
 
   // header: logo or placeholder, business name and contact on the left; title and number on the right
-  let img: PDFImage | null = null;
-  if (b.logo) { try { img = b.logo.type === "png" ? await pdf.embedPng(b.logo.bytes) : await pdf.embedJpg(b.logo.bytes); } catch { img = null; } }
-  const L = 52;
-  if (img) { const s = Math.min(L / img.width, L / img.height); page.drawImage(img, { x: M, y: y - img.height * s, width: img.width * s, height: img.height * s }); }
-  else {
-    page.drawCircle({ x: M + L / 2, y: y - L / 2, size: L / 2, color: SOFT, borderColor: BLUE, borderWidth: 1 });
-    const t = initials(b.name);
-    page.drawText(t, { x: M + L / 2 - bold.widthOfTextAtSize(t, 17) / 2, y: y - L / 2 - 6, size: 17, font: bold, color: BLUE });
-  }
+  const L = MARK;
+  await drawBusinessMark(pdf, page, bold, b, M, y);
   const tx = M + L + 14;
   y -= 14; txt(b.name, tx, 15, bold);
   for (const l of [b.address, b.phone, b.email].filter(Boolean) as string[]) { y -= 13; txt(l, tx, 9, font, MUTED); }

@@ -29,6 +29,7 @@ async function main() {
   await db.exec(readFileSync("supabase/migration_schedule_1.sql", "utf8"));
   await db.exec(readFileSync("supabase/migration_jobs_1.sql", "utf8"));
   await db.exec(readFileSync("supabase/migration_jobs_1.sql", "utf8")); // twice is fine
+  await db.exec(readFileSync("supabase/migration_jobs_6.sql", "utf8")); // the access clean-up changes nothing a person can do
 
   const org = (await as(OWNER, "select public.leave_create_org('Harbor Construction', 'AW', 'America/Aruba', false) as id")).rows[0].id as string;
   const add = (e: string, role: string) => as<{ id: string }>(OWNER, `select public.leave_add_member('${org}', '${e}', '${role}') as id`);

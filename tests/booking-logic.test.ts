@@ -1,4 +1,4 @@
-import { bookableTypes, confirmMessage, dayText, declineMessage, initialsOf, monthCells, publicMessage, settingsFrom, slotsPerDay, slugify, trackingUrl, validateRequest, validateSettings, BOOKING_DEFAULTS } from "../src/lib/jobs/booking";
+import { bookableTypes, confirmMessage, dayText, declineMessage, monthCells, publicMessage, settingsFrom, slotsPerDay, slugify, trackingUrl, validateRequest, validateSettings, BOOKING_DEFAULTS } from "../src/lib/jobs/booking";
 import { jobsMessage } from "../src/lib/jobs/jobs";
 let fail = 0;
 const eq = (m: string, a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fail++; console.error(`FAIL ${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); } };
@@ -40,7 +40,6 @@ eq("decline message points to the page", declineMessage({ client: "Maria", busin
 eq("december 2026 grid starts on a Tuesday", [monthCells(2026, 11).slice(0, 3), monthCells(2026, 11).length], [[null, "2026-12-01", "2026-12-02"], 32]);
 eq("a month starting Monday has no blanks", monthCells(2026, 5)[0], "2026-06-01");
 eq("day text", [dayText("2026-12-20"), dayText("2026-12-20", false)], ["Sunday, December 20", "Sun, Dec 20"]);
-eq("initials", [initialsOf("Cool Breeze AC"), initialsOf("  "), initialsOf("solo")], ["CB", "?", "S"]);
 
 if (fail) process.exit(1);
 console.log("booking logic ok");

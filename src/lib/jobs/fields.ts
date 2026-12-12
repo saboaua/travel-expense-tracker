@@ -54,14 +54,6 @@ export function valuesFromAnswers(answers: Answers | null | undefined): Record<s
   return out;
 }
 
-/** A finished job as lines to read: label and the answer in words. Photos are listed apart. */
-export function reportLines(answers: Answers | null | undefined): { id: string; label: string; text: string; photos: string[] }[] {
-  return Object.entries(answers ?? {}).filter(([, a]) => a && typeof a === "object" && "v" in a && isAnswered(a.v)).map(([id, a]) => ({
-    id, label: a.l, photos: a.t === "photo" && Array.isArray(a.v) ? (a.v as string[]) : [],
-    text: a.t === "yesno" ? (a.v ? "Yes" : "No") : a.t === "photo" ? `${(a.v as unknown[]).length} photo${(a.v as unknown[]).length === 1 ? "" : "s"}` : String(a.v),
-  }));
-}
-
 export type Suggested = { label: string; field_type: FieldType; options?: string[]; required?: boolean };
 const PHOTO: Suggested = { label: "Photos of the finished work", field_type: "photo" };
 /** A starting form for each kind of work. The owner adds them with one tap and changes anything. */

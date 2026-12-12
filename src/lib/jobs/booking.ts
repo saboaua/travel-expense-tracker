@@ -117,4 +117,3 @@ export function monthCells(year: number, month0: number): (string | null)[] {
 /** "Tuesday, March 4" for a day (2026-03-04). */
 export const dayText = (d: string, long = true) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: long ? "long" : "short", month: long ? "long" : "short", day: "numeric", timeZone: "UTC" });
 export const monthTitle = (year: number, month0: number) => new Date(Date.UTC(year, month0, 1)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
-export const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
